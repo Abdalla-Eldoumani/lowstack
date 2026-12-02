@@ -17,7 +17,8 @@ registers, memory and pins change.
 - Each lesson asks for a prediction, gives a task and hints, and checks the result against what
   the machine did.
 - Sign-up, a course map, assignments, an instructor view, plans and preferences.
-- Keyboard use, high contrast, reduced motion, three text sizes, and layouts from phone to desktop.
+- Dark and light themes, keyboard use, high contrast, reduced motion, three text sizes, and layouts
+  from phone to desktop.
 
 ## What is not real yet
 
@@ -56,5 +57,6 @@ compiler must refuse.
 
 ## Fonts
 
-IBM Plex Sans, IBM Plex Sans Condensed and IBM Plex Mono, SIL Open Font License 1.1, from the
-`@fontsource` packages. The licence for each family is in `src/fonts/`.
+Atkinson Hyperlegible Next and Atkinson Hyperlegible Mono, SIL Open Font License 1.1, from the
+`@fontsource` packages. Their 0 and O, and their 1, l and I, are easy to tell apart, which matters
+when you read addresses. The licence for each family is in `src/fonts/`.
