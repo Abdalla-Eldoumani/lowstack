@@ -1,7 +1,7 @@
 // The lesson workspace: editor, compiled listing, machine state, transport,
 // prediction gate, hints, state-based checks and assignment hand-in.
 (function () {
-  const E = window.LSEngine, K = window.LSCompile, { S, C, $, $$, esc, save, icon, toast, say, dialog, online, fmtDate, COURSE } = window.LS;
+  const E = window.LSEngine, K = window.LSCompile, { S, C, $, $$, esc, save, icon, toast, say, dialog, online, fmtDate, COURSE, trace, textEnd } = window.LS;
   const hex = E.hex, inRam = v => v >= E.RAM_BASE && v < E.STACK_TOP;
   const regName = r => (r === 13 ? 'sp' : r === 14 ? 'lr' : r === 15 ? 'pc' : 'r' + r);
   const signed = v => (v > 0x7fffffff ? v - 0x100000000 : v);
@@ -21,7 +21,7 @@
     W = { lesson, src: p.src || startSrc(lesson), predicted: p.predicted || null, hints: 0, tab: 'code', timer: null, resistor: '330', dirty: false,
       assign: S.assign ? S.assignments.find(a => a.id === S.assign && a.lesson === lesson.id) : null };
     S.assign = null;
-    const c = hi(lesson), file = { c: 'main.c', rust: 'main.rs', asm: 'main.s · ARM assembly' }[lesson.kind];
+    const c = hi(lesson), file = { c: 'main.c', rust: 'main.rs', asm: 'main.s' }[lesson.kind];
     main.innerHTML = `<div class="work" data-tab="code" data-kind="${lesson.kind}">
       <header class="work-h"><a class="crumb" href="#home">${icon('back')} Course map</a><h1><span class="num">${lesson.num}</span> ${esc(lesson.title)}</h1>
         ${W.assign ? `<p class="tag warn">${esc(W.assign.title)} · due ${fmtDate(W.assign.due)} · ${W.assign.points} points</p>` : ''}
@@ -29,7 +29,7 @@
       <section class="col lesson-col scroll" id="p-lesson" aria-label="Lesson"><p class="goal">${esc(lesson.goal)}</p>${lesson.intro.map(t => `<p>${esc(t)}</p>`).join('')}
         <div id="predict"></div><div class="card"><span class="cap">Your task</span><p>${esc(lesson.task)}</p><div id="hints"></div></div><div id="tests"></div></section>
       <section class="col code-col" id="p-code" aria-label="Code">
-        <div class="pane"><header class="pane-h"><span class="cap">${file}</span><span class="grow"></span>${c ? '<button class="btn small ghost" data-w="notes">What’s supported</button>' : ''}<button class="btn small ghost" data-w="resetcode">Reset code</button></header>
+        <div class="pane"><header class="pane-h"><span class="cap file">${file}</span><span class="grow"></span>${c ? '<button class="btn small ghost" data-w="notes">What’s supported</button>' : ''}<button class="btn small ghost" data-w="resetcode">Reset code</button></header>
           <div class="code scroll" id="ed"><div class="gutter" aria-hidden="true"></div><div class="code-body"><div class="band next"></div><div class="band ran"></div><pre class="ink" aria-hidden="true"></pre><textarea spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off" aria-label="${LANG[lesson.kind]} source code" aria-describedby="errs"></textarea></div></div></div>
         ${c ? '<div class="pane"><header class="pane-h"><span class="cap">Compiled assembly</span></header><ol class="asm scroll" id="asm" aria-label="Instructions"></ol></div>' : ''}
         ${lesson.cNote ? `<div class="pane note"><header class="pane-h"><span class="cap">The same thing in C</span></header><pre>${esc(lesson.cNote)}</pre></div>` : ''}
@@ -70,10 +70,10 @@
   const gated = () => W.gate >= 0 && !W.predicted;
 
   // Replays the run up to pos to rebuild the call stack, name stack slots, and list every store with the slot it hit.
-  function frames(pos) {
-    const st = W.result.steps, ins = W.prog.ins, stack = [{ fn: '_start', base: E.STACK_TOP, r7: null }], labels = new Map(), mem = new Map(), writes = [], vars = {};
+  function frames(pos, prog = W.prog, result = W.result) {
+    const st = result.steps, ins = prog.ins, stack = [{ fn: '_start', base: E.STACK_TOP, r7: null }], labels = new Map(), mem = new Map(), writes = [], vars = {};
     let sp = E.STACK_TOP, r7 = 0, callerWrites = 0;
-    const slots = f => (f.r7 === null ? [] : W.prog.vars.filter(v => v.fn === f.fn).map(v => [f.r7 + v.off, v.name]));
+    const slots = f => (f.r7 === null ? [] : prog.vars.filter(v => v.fn === f.fn).map(v => [f.r7 + v.off, v.name]));
     const nameOf = a => { for (let i = stack.length - 1; i > 0; i--) { const hit = slots(stack[i]).find(([b]) => b === a); if (hit) return hit[1]; } return labels.get(a) || ''; };
     for (let k = 0; k < pos; k++) {
       const s = st[k], x = ins[s.i], top = stack[stack.length - 1];
@@ -104,7 +104,7 @@
   function paintEditor() {
     const ed = $('#ed'), bad = new Set(W.errors.filter(e => e.line != null).map(e => e.line));
     $('.gutter', ed).innerHTML = W.src.split('\n').map((_, i) => `<span class="${bad.has(i) ? 'bad' : ''}" data-line="${i}" title="Run to line ${i + 1}">${i + 1}</span>`).join('');
-    $('.ink', ed).innerHTML = tint(W.src, W.lesson.kind) + '\n';
+    $('.ink', ed).innerHTML = W.src.split('\n').map(l => `<span class="l">${tint(l, W.lesson.kind)}</span>`).join('\n') + '\n';
     const live = W.m && !W.dirty, set = (sel, n) => { const b = $(sel, ed); b.classList.toggle('on', n >= 0); b.style.setProperty('--l', n); };
     set('.band.next', live ? srcLine(W.m.current()) : -1); set('.band.ran', live ? srcLine(W.m.previous()) : -1);
   }
@@ -133,8 +133,8 @@
       ? `<table class="state regs2"><tbody>${[0, 1, 2, 3].map(i => `<tr>${[regs[i], regs[i + 4]].map(r => { const ch = regChg.has(r) && r !== 15 ? ' class="chg"' : ''; return `<th scope="row"${ch}>${regName(r)}</th><td${ch}>${describe(m.reg[r], F, r < 7)}${ch ? '<span class="sr"> changed</span>' : ''}</td>`; }).join('')}</tr>`).join('')}</tbody></table>`
       : `<table class="state"><tbody>${regs.map(r => `<tr class="${regChg.has(r) && r !== 15 ? 'chg' : ''}"><th scope="row">${regName(r)}</th><td>${describe(m.reg[r], F, r < 7)}${regChg.has(r) && r !== 15 ? `<span class="was">was ${inRam(regChg.get(r)) || regChg.get(r) > 0xffff ? hex(regChg.get(r)) : signed(regChg.get(r))}</span>` : ''}</td></tr>`).join('')}</tbody></table>`}
       ${L.kind === 'asm' && !L.board ? `<p class="flags" aria-label="Condition flags">${['n', 'z', 'c', 'v'].map(f => `<span class="${m.flags[f] ? 'set' : ''}">${f.toUpperCase()} ${m.flags[f] ? 1 : 0}</span>`).join('')}<small>Set by the last arithmetic step. bne jumps while Z is 0.</small></p>` : ''}</section>`;
-    const row = (a, name, cls = '') => { const v = m.word(a), w = m.lastWriter(a), lab = name === 'return address' ? (() => { const t = W.prog.ins[W.prog.byAddr[v & ~1]]; return `${hex(v)} <span class="ptr ${t ? '' : 'lost'}">${t ? (t.loc ? 'back to line ' + t.loc : 'back to the start-up code') : 'no instruction at this address'}</span>`; })() : describe(v, F, !/^saved/.test(name || ''));
-      return `<tr class="${memChg.has(a) ? 'chg' : ''} ${cls}"><td class="ad">${hex(a)}</td><th scope="row">${esc(name || '')}</th><td>${w !== null && !W.dirty ? `<button class="who" data-who="${a}" title="Go to the step that wrote this value">${lab}</button>` : lab}${memChg.has(a) ? `<span class="was">was ${inRam(memChg.get(a)) ? hex(memChg.get(a)) : signed(memChg.get(a))}</span>` : ''}</td></tr>`; };
+    const row = (a, name, cls = '') => { const v = m.word(a), w = m.lastWriter(a), age = w === null || W.dirty || cls ? 0 : m.pos - 1 - w, warm = age > 0 && age < 6, lab = name === 'return address' ? (() => { const t = W.prog.ins[W.prog.byAddr[v & ~1]]; return `${hex(v)} <span class="ptr ${t ? '' : 'lost'}">${t ? (t.loc ? 'back to line ' + t.loc : 'back to start-up') : 'no instruction at this address'}</span>`; })() : describe(v, F, !/^saved/.test(name || ''));
+      return `<tr class="${memChg.has(a) ? 'chg' : warm ? 'warm' : ''} ${cls}"${warm ? ` style="--age:${age}"` : ''}><td class="ad">${hex(a)}</td><th scope="row">${esc(name || '')}</th><td>${w !== null && !W.dirty ? `<button class="who" data-who="${a}" title="Go to the step that wrote this value">${lab}</button>` : lab}${memChg.has(a) ? `<span class="was">was ${inRam(memChg.get(a)) ? hex(memChg.get(a)) : signed(memChg.get(a))}</span>` : ''}</td></tr>`; };
     if (hi(L)) {
       let body = '';
       F.stack.forEach((f, i) => {
@@ -144,10 +144,10 @@
       });
       let dead = ''; for (let a = F.sp - 4, n = 0; a >= W.low && n < 8; a -= 4, n++) if (m.lastWriter(a) !== null) dead += row(a, '', 'dead');
       h += `<section class="panel"><header class="panel-h"><h2>Stack</h2><p>One block per call, highest address at the top. Select a value to jump to the step that wrote it.</p></header>
-        ${body || dead ? `<table class="state mem"><thead><tr><th>Address</th><th>Name</th><th>Value</th></tr></thead><tbody>${body}${dead ? `<tr class="fr"><th colspan="3" scope="colgroup">Released <span class="fine">below sp, old values remain until overwritten</span></th></tr>${dead}` : ''}</tbody></table>` : '<p class="fine pad">Nothing on the stack yet. Step to watch main build its frame.</p>'}</section>`;
+        ${body || dead ? `<table class="state mem"><colgroup><col class="c-ad"><col class="c-nm"><col></colgroup><thead><tr><th>Address</th><th>Name</th><th>Value</th></tr></thead><tbody>${body}${dead ? `<tr class="fr"><th colspan="3" scope="colgroup">Released <span class="fine">Below sp. Old values stay until something overwrites them.</span></th></tr>${dead}` : ''}</tbody></table>` : '<p class="fine pad">Nothing on the stack yet. Step to watch main build its frame.</p>'}</section>`;
       if (W.prog.data.length) { const starts = Object.entries(W.prog.labels).filter(([, a]) => inRam(a)).sort((p, q) => p[1] - q[1]);
         const gname = a => { const [n, b] = starts.filter(([, v]) => v <= a).pop() || ['data', a], many = W.prog.data.filter(d => d.addr >= b && !starts.some(([, v]) => v > b && v <= d.addr)).length > 1; return many ? `${n}[${(a - b) / 4}]` : n; };
-        h += `<section class="panel"><header class="panel-h"><h2>Globals</h2><p>Declared outside every function. Each keeps one address for the whole run.</p></header><table class="state mem"><thead><tr><th>Address</th><th>Name</th><th>Value</th></tr></thead><tbody>${W.prog.data.map(d => row(d.addr, gname(d.addr))).join('')}</tbody></table></section>`; }
+        h += `<section class="panel"><header class="panel-h"><h2>Globals</h2><p>Declared outside every function. Each keeps one address for the whole run.</p></header><table class="state mem"><colgroup><col class="c-ad"><col class="c-nm"><col></colgroup><thead><tr><th>Address</th><th>Name</th><th>Value</th></tr></thead><tbody>${W.prog.data.map(d => row(d.addr, gname(d.addr))).join('')}</tbody></table></section>`; }
     } else if (W.prog.data.length) {
       const rd = prev && prev.rd ? prev.rd : null, base = W.prog.data[0].addr, name = W.labelAt[base] || 'data';
       h += `<section class="panel"><header class="panel-h"><h2>Memory, byte by byte</h2><p>Each number takes 4 bytes, lowest byte first. The outlined bytes are what the last load read.</p></header>
@@ -176,7 +176,7 @@
   }
   function narrate(html) {
     const m = W.m, s = m.previous(), t = v => (html ? `<b>${v}</b>` : v);
-    if (!s) return `Ready. Step runs one instruction${hi(W.lesson) ? `, and Line runs one line of ${LANG[W.lesson.kind]}` : ''}. Whatever a step changes is marked in copper.`;
+    if (!s) return `Ready. Step runs one instruction${hi(W.lesson) ? `, and Line runs one line of ${LANG[W.lesson.kind]}` : ''}. Whatever a step changes is marked in gold.`;
     const x = W.prog.ins[s.i], F = frames(m.pos), nm = a => { const n = F.names.get(a & ~3); return n ? ` (${n.name} in ${n.fn})` : ''; }, show = v => (inRam(v) || v > 0xffff ? hex(v) : signed(v)), p = [];
     if (s.fault) return `${html ? `<code>${esc(x.text)}</code>` : x.text} stopped the program. ${s.fault.panic ? 'The check before the array access failed: ' : ''}${s.fault.msg}${s.fault.panic ? '.' : ''}`;
     if (s.rd && x.op !== 'pop') p.push(`read ${s.rd[1]} byte${s.rd[1] > 1 ? 's' : ''} at ${hex(s.rd[0])}${nm(s.rd[0])}`);
@@ -206,7 +206,7 @@
   }
   function paintTransport() {
     const len = W.result ? W.result.steps.length : 0, pos = W.m ? W.m.pos : 0, sc = $('#scrub');
-    sc.max = len; sc.value = pos; sc.disabled = !W.m; sc.setAttribute('aria-valuetext', `step ${pos} of ${len}`);
+    sc.max = len; sc.value = pos; sc.disabled = !W.m; sc.style.setProperty('--p', (len ? pos / len * 100 : 0) + '%'); sc.setAttribute('aria-valuetext', `step ${pos} of ${len}`);
     $('#count').textContent = W.dirty ? 'edited' : `${pos} / ${len}`;
     const stuck = W.m && gated() && pos === W.gate;
     $$('[data-w="step"],[data-w="line"]').forEach(b => { b.disabled = !!W.m && !W.dirty && (pos >= len || stuck); });
@@ -221,11 +221,14 @@
   function wire() {
     const svg = $('.wire'); if (!svg || !W) return; svg.innerHTML = '';
     if (window.innerWidth < 1180 || !W.m || W.dirty) return;
-    const box = $('.work').getBoundingClientRect();
-    const rect = sel => { const el = $(sel); if (!el) return null; const r = el.getBoundingClientRect(), s = el.closest('.scroll').getBoundingClientRect(); return r.height && r.top >= s.top - 2 && r.bottom <= s.bottom + 2 ? r : null; };
-    const a = rect('#ed .band.ran.on'), b = rect('#asm li.ran'), c = rect('.mach-col .mem .chg, .mach-col .bytes tr:has(.rd)') || rect('.mach-col .chg');
-    const link = (p, q) => { const x1 = p.right - 28 - box.left, y1 = p.top + p.height / 2 - box.top, x2 = q.left + 4 - box.left, y2 = q.top + q.height / 2 - box.top, mx = (x1 + x2) / 2; return `<path d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}"/><circle cx="${x1}" cy="${y1}" r="3"/><circle cx="${x2}" cy="${y2}" r="3"/>`; };
-    svg.innerHTML = hi(W.lesson) ? (a && b ? link(a, b) : '') + (b && c ? link(b, c) : '') : a && c ? link(a, c) : '';
+    const seen = el => { if (!el) return null; const r = el.getBoundingClientRect(), s = el.closest('.scroll').getBoundingClientRect(); return r.height && r.top >= s.top - 2 && r.bottom <= s.bottom + 2 ? r : null; };
+    const mid = r => r.top + r.height / 2, out = (el, r) => [Math.min(textEnd(el).right + 10, r.right - 8), mid(r)];
+    const a = seen($('#ed .band.ran.on')), al = a && $$('#ed .ink .l')[srcLine(W.m.previous())], bl = $('#asm li.ran'), b = seen(bl);
+    const reg = $('.mach-col .chg'), c = seen($('.mach-col .mem .chg, .mach-col .bytes tr:has(.rd)')) || seen(reg && reg.closest('tr'));
+    const links = [];
+    if (hi(W.lesson)) { if (a && al && b) links.push([...out(al, a), b.left + 2, mid(b)]); if (b && c) links.push([...out($('code', bl), b), c.left + 2, mid(c)]); }
+    else if (a && al && c) links.push([...out(al, a), c.left + 2, mid(c)]);
+    trace(svg, links);
   }
   function paint() {
     paintEditor(); paintAsm(); paintMachine(); paintLesson(); paintTransport();
@@ -329,5 +332,5 @@
   window.addEventListener('resize', () => requestAnimationFrame(wire));
   document.addEventListener('scroll', () => requestAnimationFrame(wire), true);
 
-  window.LSWork = { open, leave };
+  window.LSWork = { open, leave, frames, tint };
 })();
