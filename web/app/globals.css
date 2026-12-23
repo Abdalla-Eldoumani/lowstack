@@ -1,0 +1,340 @@
+/*
+  Direction: a timing diagram. White ground, black ink, and variables as the coloured wires of a
+  ribbon cable. Colour never decorates. It says which variable you are looking at, and it is the
+  same in the code, in memory and on the timeline.
+
+  The wires follow the resistor colour code, brown first, which is how ribbon cables are made.
+
+  One typeface with two voices. What the machine says is set straight and monospaced. What a
+  person says is set in the casual cut of the same family.
+*/
+
+:root {
+  color-scheme: light;
+
+  --paper: #ffffff;
+  --shade: #eff2f4;
+  --rule: #c6ccd1;
+  --ink: #000000;
+  --soft: #4a525a;
+  --link: #1a56c4;
+  --good: #14733a;
+  --bad: #b3141f;
+  --mark: #ffe98a;
+  --on-ink: #ffffff;
+  --good-fill: #14733a;
+  --bad-fill: #b3141f;
+
+  --wire-1: #8b4a1c;
+  --wire-2: #d22630;
+  --wire-3: #ea7000;
+  --wire-4: #f4c400;
+  --wire-5: #1f9346;
+  --wire-6: #2160d3;
+  --wire-7: #8b44c4;
+  --wire-8: #858d94;
+  --wire-9: #ffffff;
+  --wire-0: #1a1a1a;
+  --wire-edge: rgb(0 0 0 / 0.55);
+
+  --s1: 0.25rem;
+  --s2: 0.5rem;
+  --s3: 0.75rem;
+  --s4: 1rem;
+  --s5: 1.5rem;
+  --s6: 2rem;
+  --s7: 3rem;
+  --s8: 5rem;
+
+  /* Controls you press are rounded a little. Boxes that stand for memory are not. */
+  --r-key: 0.5rem;
+  --r-tag: 0.25rem;
+
+  --quick: 90ms;
+  --step: 160ms;
+  --draw: 280ms;
+  --settle: 420ms;
+  --out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --through: cubic-bezier(0.6, 0, 0.3, 1);
+
+  --bar: 5.25rem;
+  /* Free space on both sides of everything. */
+  --edge: 1.15rem;
+}
+@media (min-width: 48rem) {
+  :root {
+    --edge: 2.5rem;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --paper: #1b2024;
+    --shade: #262c31;
+    --rule: #4a535b;
+    --ink: #f2f4f5;
+    --soft: #b4bdc5;
+    --link: #8db6ff;
+    --good: #6fd296;
+    --bad: #ff9a9a;
+    --mark: #6a5600;
+    --on-ink: #14181b;
+    --wire-1: #b9723f;
+    --wire-2: #f0555d;
+    --wire-3: #ff9433;
+    --wire-4: #f7d03c;
+    --wire-5: #45bd70;
+    --wire-6: #6a9cff;
+    --wire-7: #b982ea;
+    --wire-8: #9aa3ab;
+    --wire-9: #f2f4f5;
+    --wire-0: #0c0e10;
+    --wire-edge: rgb(255 255 255 / 0.4);
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #1b2024;
+  --shade: #262c31;
+  --rule: #4a535b;
+  --ink: #f2f4f5;
+  --soft: #b4bdc5;
+  --link: #8db6ff;
+  --good: #6fd296;
+  --bad: #ff9a9a;
+  --mark: #6a5600;
+  --on-ink: #14181b;
+  --wire-1: #b9723f;
+  --wire-2: #f0555d;
+  --wire-3: #ff9433;
+  --wire-4: #f7d03c;
+  --wire-5: #45bd70;
+  --wire-6: #6a9cff;
+  --wire-7: #b982ea;
+  --wire-8: #9aa3ab;
+  --wire-9: #f2f4f5;
+  --wire-0: #0c0e10;
+  --wire-edge: rgb(255 255 255 / 0.4);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font: 400 106.25%/1.55 var(--recursive), 'Trebuchet MS', sans-serif;
+  font-variation-settings: 'MONO' 0, 'CASL' 0.35;
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-bottom: var(--bar);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-variation-settings: 'MONO' 0, 'CASL' 1;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+h1 {
+  font-size: clamp(2.1rem, 1.3rem + 3.2vw, 3.6rem);
+  font-weight: 850;
+  letter-spacing: -0.02em;
+}
+h2 {
+  font-size: clamp(1.45rem, 1.15rem + 1.2vw, 2.1rem);
+  font-weight: 780;
+  letter-spacing: -0.01em;
+}
+h3 {
+  font-size: 1.15rem;
+  font-weight: 720;
+}
+
+p,
+ul,
+ol,
+pre,
+figure,
+dl,
+dd {
+  margin: 0;
+}
+
+code,
+pre,
+kbd,
+samp,
+output,
+.machine {
+  font-family: var(--recursive), ui-monospace, monospace;
+  font-variation-settings: 'MONO' 1, 'CASL' 0;
+  font-feature-settings: 'ss10', 'ss08';
+  font-size: 0.94em;
+}
+
+:where(p, li, dd) > code {
+  padding: 0.08em 0.3em;
+  border-radius: var(--r-tag);
+  background: var(--shade);
+  white-space: nowrap;
+}
+
+a {
+  color: var(--link);
+  text-decoration-thickness: 0.09em;
+  text-underline-offset: 0.18em;
+}
+a:hover {
+  text-decoration-thickness: 0.18em;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  font-variation-settings: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 3px solid var(--link);
+  outline-offset: 2px;
+  border-radius: var(--r-tag);
+}
+
+/* For people who hear the page instead of seeing it. */
+.unseen:not(:focus):not(:active) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip:focus {
+  position: fixed;
+  top: var(--s2);
+  left: var(--s2);
+  z-index: 20;
+  padding: var(--s3) var(--s4);
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.page {
+  width: min(100% - 2 * var(--edge), 78rem);
+  margin-inline: auto;
+}
+.prose {
+  max-width: 38rem;
+}
+.prose > * + *,
+.flow > * + * {
+  margin-top: var(--s4);
+}
+
+/* The one thing to press. There is never more than one of these in view. */
+.key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  min-height: 3rem;
+  padding: 0.55rem 1.35rem;
+  border: 2px solid var(--ink);
+  border-radius: var(--r-key);
+  background: var(--ink);
+  color: var(--on-ink);
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color var(--quick), color var(--quick), transform var(--quick) var(--out);
+}
+.key:hover {
+  background: var(--link);
+  border-color: var(--link);
+}
+.key:active {
+  transform: translateY(2px);
+}
+.key.second {
+  background: transparent;
+  color: var(--ink);
+}
+.key.second:hover {
+  background: var(--shade);
+  border-color: var(--ink);
+}
+.key:disabled {
+  background: transparent;
+  border-color: var(--rule);
+  color: var(--soft);
+  transform: none;
+}
+.key.small {
+  min-height: 2.75rem;
+  padding: 0.35rem 0.9rem;
+  font-size: 0.94rem;
+}
+
+.quiet {
+  min-height: 2.75rem;
+  padding: 0.3rem 0.4rem;
+  border: 0;
+  background: none;
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-thickness: 0.09em;
+  text-underline-offset: 0.18em;
+}
+.quiet:hover {
+  text-decoration-thickness: 0.18em;
+}
+
+.field {
+  min-height: 3rem;
+  padding: 0.5rem 0.8rem;
+  border: 2px solid var(--ink);
+  border-radius: var(--r-key);
+  background: var(--paper);
+}
+.field::placeholder {
+  color: var(--soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  nav,
+  footer {
+    display: none;
+  }
+}
