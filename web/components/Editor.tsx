@@ -8,7 +8,7 @@ import { cpp } from '@codemirror/lang-cpp'
 import { bracketMatching, indentOnInput, indentUnit } from '@codemirror/language'
 import { EditorState, type Extension, RangeSetBuilder, StateEffect, StateField } from '@codemirror/state'
 import { Decoration, type DecorationSet, EditorView, keymap, lineNumbers, WidgetType } from '@codemirror/view'
-import { useEffect, useRef } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import code from './Code.module.css'
 import css from './Editor.module.css'
 
@@ -110,12 +110,13 @@ function decorate(state: EditorState, { lang, scopes, wire, now, problem, notes 
 export function Editor({ value, change, lang, label, scopes, wire, now = 0, problem = null, notes = NONE, send }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
+  const [alive, setAlive] = useState(false)
   const calls = useRef({ change, send })
   useEffect(() => {
     calls.current = { change, send }
   }, [change, send])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!box.current) return
     const extensions: Extension[] = [
       lineNumbers(),
@@ -150,6 +151,7 @@ export function Editor({ value, change, lang, label, scopes, wire, now = 0, prob
     if (lang === 'c') extensions.push(cpp())
     const v = new EditorView({ parent: box.current, state: EditorState.create({ doc: value, extensions }) })
     view.current = v
+    setAlive(true)
     return () => {
       v.destroy()
       view.current = null
@@ -179,5 +181,28 @@ export function Editor({ value, change, lang, label, scopes, wire, now = 0, prob
     if (line.top < top + 20 || line.bottom > top + tall - 40) v.scrollDOM.scrollTop = line.top - tall / 2
   }, [now, scopes])
 
-  return <div ref={box} className={css.editor} />
+  return (
+    <div className={css.editor}>
+      {!alive && <Still text={value} lang={lang} />}
+      <div ref={box} />
+    </div>
+  )
+}
+
+/** The same text in the same place, until the editor has arrived. Then nothing on the page moves. */
+function Still({ text, lang }: { text: string; lang: Lang }) {
+  return (
+    <pre className={css.still} aria-hidden="true">
+      {text.split('\n').map((line, i) => (
+        <div key={i}>
+          <span>{i + 1}</span>
+          <span>
+            {tokenize(line, lang).map((t) => (
+              <Fragment key={t.col}>{code[t.kind] ? <span className={code[t.kind]}>{t.text}</span> : t.text}</Fragment>
+            ))}
+          </span>
+        </div>
+      ))}
+    </pre>
+  )
 }
