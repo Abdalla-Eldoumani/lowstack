@@ -2,6 +2,7 @@ id = "one-line-at-a-time"
 title = "One line at a time"
 minutes = 6
 can = "read a program as a list of small changes, and say what every variable holds at any point in it."
+terms = ["assignment", "variables", "trace table", "sequential execution"]
 ideas = ["stays-linked", "all-at-once"]
 
 [programs]
