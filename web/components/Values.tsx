@@ -47,7 +47,7 @@ export function Values({ machine, step, still }: { machine: Look; step: number; 
               <td />
               {calls.map((c) => (
                 <th key={c.id} scope="colgroup" colSpan={c.lanes.length}>
-                  {c.func}
+                  {c.func || 'global'}
                 </th>
               ))}
             </tr>
