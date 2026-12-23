@@ -145,7 +145,7 @@ impl Parser<'_> {
         for (n, t) in [
             ("size_t", Ty::UInt),
             ("ptrdiff_t", Ty::Int),
-            ("int8_t", Ty::Char),
+            ("int8_t", Ty::SChar),
             ("uint8_t", Ty::UChar),
             ("int16_t", Ty::Short),
             ("uint16_t", Ty::UShort),
@@ -382,6 +382,7 @@ impl Parser<'_> {
         }
         let ty = match (base, unsigned) {
             (Some(Ty::Char), true) => Ty::UChar,
+            (Some(Ty::Char), false) if signed => Ty::SChar,
             (Some(Ty::Int) | None, true) if short => Ty::UShort,
             (Some(Ty::Int) | None, false) if short => Ty::Short,
             (Some(Ty::Int) | None, true) => Ty::UInt,
@@ -1684,7 +1685,7 @@ impl Parser<'_> {
 
     fn promote(&self, e: Expr) -> Expr {
         match e.ty {
-            Ty::Bool | Ty::Char | Ty::UChar | Ty::Short | Ty::UShort => cast(e, Ty::Int),
+            Ty::Bool | Ty::Char | Ty::SChar | Ty::UChar | Ty::Short | Ty::UShort => cast(e, Ty::Int),
             _ => e,
         }
     }
@@ -2581,7 +2582,7 @@ impl Parser<'_> {
             };
             k += 1;
             let shown = self.show(&a.ty);
-            let is_text = |t: &Ty| matches!(t.pointee(), Some(Ty::Char | Ty::UChar));
+            let is_text = |t: &Ty| matches!(t.pointee(), Some(Ty::Char | Ty::SChar | Ty::UChar));
             if is_scan {
                 if a.ty.is_num() {
                     return self.errh(
@@ -2631,7 +2632,7 @@ impl Parser<'_> {
                     _ => "a whole number",
                 };
                 let hint = match (c, &a.ty) {
-                    (b's', Ty::Char | Ty::UChar) => "Use %c for a single character.".into(),
+                    (b's', Ty::Char | Ty::SChar | Ty::UChar) => "Use %c for a single character.".into(),
                     (_, t) if t.is_real() => "Use %f for a double.".into(),
                     (_, t) if t.is_int() => "Use %d for a number.".into(),
                     (_, t) if is_text(t) => "Use %s for text.".into(),
@@ -2950,7 +2951,7 @@ fn is_cmp(op: BinOp) -> bool {
 fn wrap(v: i64, ty: &Ty) -> i64 {
     match ty {
         Ty::Bool => (v != 0) as i64,
-        Ty::Char => v as i8 as i64,
+        Ty::Char | Ty::SChar => v as i8 as i64,
         Ty::UChar => v as u8 as i64,
         Ty::Short => v as i16 as i64,
         Ty::UShort => v as u16 as i64,
