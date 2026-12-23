@@ -2,12 +2,20 @@ import type { Lang } from '@/lib/engine'
 import { Fragment } from 'react'
 import { Code } from './Code'
 
+/** Quotation marks and apostrophes as a printer would set them. The start of a line opens, and so does a space. */
+const printed = (text: string, starts: boolean) =>
+  text
+    .replace(starts ? /(^|[\s(])"/g : /([\s(])"/g, '$1“')
+    .replace(starts ? /(^|[\s(])'/g : /([\s(])'/g, '$1‘')
+    .replaceAll('"', '”')
+    .replaceAll("'", '’')
+
 /** `code` and **bold** inside a line. */
 export function Inline({ text }: { text: string }) {
   return text.split(/(`[^`]+`|\*\*[^*]+\*\*)/).map((part, i) => {
     if (part.startsWith('`')) return <code key={i}>{part.slice(1, -1)}</code>
     if (part.startsWith('**')) return <strong key={i}>{part.slice(2, -2)}</strong>
-    return <Fragment key={i}>{part}</Fragment>
+    return <Fragment key={i}>{printed(part, i === 0)}</Fragment>
   })
 }
 
