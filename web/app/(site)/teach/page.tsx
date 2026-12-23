@@ -109,7 +109,7 @@ export default function Page() {
           </p>
           {process.env.API ? (
             <p>
-              <Link className="key" href="/class/">
+              <Link className="key" href="/class/?teach">
                 Make a class
               </Link>
             </p>
