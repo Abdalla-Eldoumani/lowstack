@@ -1,0 +1,144 @@
+id = "structs"
+title = "Structs, and the gaps inside them"
+minutes = 8
+can = "say how a struct is laid out, how big it is, and how to reach its members through a pointer."
+after = ["strings"]
+
+[programs]
+gaps = '''
+#include <stdio.h>
+
+struct reading {
+    char sensor;
+    int value;
+    char unit;
+};
+
+int main(void) {
+    struct reading r = {'T', 21, 'C'};
+    printf("%d\n", (int)sizeof r);
+    r.value = 22;
+    return r.value;
+}
+'''
+copies = '''
+#include <stdio.h>
+
+struct point { int x; int y; };
+
+void left(struct point p) {
+    p.x = p.x - 10;
+}
+
+void up(struct point *p) {
+    p->y = p->y - 10;
+}
+
+int main(void) {
+    struct point a = {50, 50};
+    struct point b = a;
+    left(a);
+    up(&a);
+    printf("%d %d %d\n", a.x, a.y, b.y);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "predict"
+title = "How big is it?"
+text = '''
+A `char` takes one byte and an `int` takes four. This struct has two of the first and one of the second.
+'''
+program = "gaps"
+ask = { kind = "size", line = 3, name = "reading" }
+note = "An int wants to start at an address that is a multiple of four, because the processor fetches memory in chunks of that size. The compiler leaves gaps to make it so."
+
+[[step]]
+kind = "watch"
+title = "Look at the gaps"
+text = "Run line 10 and compare the addresses of the three members in the memory panel."
+program = "gaps"
+until = { line = 11 }
+notice = "Three bytes after `sensor` and three after `unit` belong to nobody. Put the two chars next to each other and the struct shrinks from 12 bytes to 8. In a program with ten million readings, that is 40 megabytes."
+
+[[step]]
+kind = "predict"
+title = "Copies again"
+text = '''
+A struct is not like an array. It is copied when you assign it, and copied when you pass it.
+
+`p->y` is short for `(*p).y`: follow the pointer, then take the member.
+'''
+program = "copies"
+ask = { kind = "prints", line = 18 }
+
+[[step]]
+kind = "write"
+title = "Pack it tighter"
+text = '''
+Reorder the members so that the struct is as small as it can be. Then finish `warmer`, which adds `by` to the value of the reading it is given.
+'''
+start = '''
+#include <stdio.h>
+
+struct reading {
+    char sensor;
+    int value;
+    char unit;
+    short battery;
+};
+
+void warmer(struct reading *r, int by) {
+
+}
+
+int main(void) {
+    struct reading r;
+    r.sensor = 'T';
+    r.value = 21;
+    r.unit = 'C';
+    r.battery = 90;
+    warmer(&r, 4);
+    printf("%d bytes, %d degrees\n", (int)sizeof r, r.value);
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+struct reading {
+    int value;
+    short battery;
+    char sensor;
+    char unit;
+};
+
+void warmer(struct reading *r, int by) {
+    r->value += by;
+}
+
+int main(void) {
+    struct reading r;
+    r.sensor = 'T';
+    r.value = 21;
+    r.unit = 'C';
+    r.battery = 90;
+    warmer(&r, 4);
+    printf("%d bytes, %d degrees\n", (int)sizeof r, r.value);
+    return 0;
+}
+'''
+hints = [
+    "Add up the members: 1 + 4 + 1 + 2. That is the smallest it could possibly be.",
+    "Put the biggest member first, then the next biggest. Then nothing has to be moved to a multiple of its size.",
+    "In `warmer`, `r` is a pointer, so its member is `r->value`.",
+]
+note = "Biggest first is the rule of thumb. It is worth following for a struct you will have a million of, and not worth thinking about for one you will have three of."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "8 bytes, and 4 degrees warmer", kind = "prints", text = "8 bytes, 25 degrees" },
+    { name = "Nothing goes wrong in memory", kind = "clean" },
+]
