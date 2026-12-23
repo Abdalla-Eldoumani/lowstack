@@ -2,6 +2,7 @@ id = "line"
 title = "A line without fractions"
 minutes = 12
 can = "draw a line between any two dots with nothing but adding and comparing."
+terms = ["Bresenham's algorithm", "line drawing", "rasterization"]
 after = ["picture"]
 
 [programs]
