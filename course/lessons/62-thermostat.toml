@@ -35,7 +35,7 @@ program = "nervous"
 until = { line = 0 }
 millis = 6000
 inputs = { world = { kind = "room", start = 150, outside = 100, power = 250, slow = 1500, noise = 4 } }
-notice = "The temperature is perfect. But the heater was switched more than 500 times in six seconds. The sensor trembles a little, and near 20 degrees every tremble flips the answer. A real switch gives up after some ten thousand clicks."
+notice = "The temperature is perfect. But the heater was switched more than 500 times in six seconds. The sensor trembles a little, and near 20 degrees every tremble flips the answer. A relay, which is the kind of switch that turns a heater on, is made for about 100,000 clicks. This one would be worn out in twenty minutes."
 
 [[step]]
 kind = "read"
@@ -95,3 +95,8 @@ checks = [
     { name = "Between 18 and 22 degrees", kind = "keeps", from = 1000, to = 6000, low = 180, high = 220 },
     { name = "Switched 40 times at most", kind = "switches", most = 40 },
 ]
+
+[[source]]
+fact = "A common power relay is good for 100,000 operations under load."
+from = "Omron, G5LE PCB Power Relay, data sheet, Durability"
+url = "https://www.farnell.com/datasheets/2364166.pdf"
