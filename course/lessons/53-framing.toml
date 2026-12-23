@@ -2,6 +2,7 @@ id = "framing"
 title = "Where does a message begin?"
 minutes = 13
 can = "find messages in a stream of bytes, one byte at a time."
+terms = ["packet framing", "protocol parser", "serial communication", "TCP stream"]
 after = ["packing", "switch"]
 
 [programs]
