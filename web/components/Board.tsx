@@ -2,7 +2,7 @@
 
 import type { Inputs, Machine, Overview } from '@/lib/engine'
 import { type Picture, Reel } from '@/lib/screen'
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import css from './Board.module.css'
 import { Screen } from './Screen'
 
@@ -52,6 +52,8 @@ export function usePicture(machine: Machine | null, at: number): Picture | undef
 
 /** The board: eight lights, bit 7 on the left as in a number, four buttons, and a screen for those who use it. */
 export function Board({ pins, events, at, picture, press }: Props) {
+  /** A key makes a click too, and that one must not count again. */
+  const keyed = useRef(false)
   const down = held(events, at)
   const lit = LIGHTS.filter((b) => glow(pins, b, at) > 0.5)
   return (
@@ -80,8 +82,22 @@ export function Board({ pins, events, at, picture, press }: Props) {
               }}
               onPointerUp={() => press(b, false)}
               onPointerCancel={() => press(b, false)}
-              onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && !e.repeat && press(b, true)}
-              onKeyUp={(e) => (e.key === ' ' || e.key === 'Enter') && press(b, false)}
+              onKeyDown={(e) => {
+                if ((e.key !== ' ' && e.key !== 'Enter') || e.repeat) return
+                keyed.current = true
+                press(b, true)
+              }}
+              onKeyUp={(e) => {
+                if (e.key !== ' ' && e.key !== 'Enter') return
+                press(b, false)
+                setTimeout(() => (keyed.current = false))
+              }}
+              // Software that presses for somebody, such as voice control, sends nothing but a click.
+              onClick={(e) => {
+                if (e.detail > 0 || keyed.current) return
+                press(b, true)
+                press(b, false)
+              }}
             >
               <span className="unseen">Button </span>
               {b}
@@ -161,9 +177,7 @@ export function Signals({
   const measured = TALL ? `M${overview.levels.map(([ms, v]) => `${x(ms * 1000).toFixed(1)} ${y(v).toFixed(1)}`).join('L')}H${W}` : ''
   const tick = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000].find((t) => total / 1000 / t < 9) ?? 5000
   // The unit stands at the right end, so the last number leaves it that room.
-  const marks = Array.from({ length: Math.floor(total / 1000 / tick) + 1 }, (_, i) => i * tick).filter(
-    (ms) => ms * 1000 < total * 0.95,
-  )
+  const marks = Array.from({ length: Math.floor(total / 1000 / tick) + 1 }, (_, i) => i * tick).filter((ms) => ms * 1000 < total * 0.95)
 
   return (
     <div className={css.signals}>
