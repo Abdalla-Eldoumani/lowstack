@@ -125,6 +125,9 @@
   padding: var(--s3) var(--edge);
   background: var(--shade);
 }
+.before ~ * {
+  --before: 3.3rem;
+}
 .sources {
   padding-left: 1.1rem;
 }
