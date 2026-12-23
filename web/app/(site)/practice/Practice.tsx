@@ -28,8 +28,8 @@ export function Practice({ count, ideas }: { count: Record<string, number>; idea
       <header className={css.head}>
         <h1>Practice</h1>
         <p className="prose">
-          Ten small programs, one question about each. Names and numbers are new every time, so there is nothing to learn by heart. What
-          you got wrong before comes first.
+          Ten small programs, one question about each. Names and numbers are new every time, so there is nothing to learn by heart. What you
+          got wrong before comes first.
         </p>
         <p>
           <Link className="key" href="/practice/session/">
