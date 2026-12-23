@@ -44,6 +44,11 @@ test('a lab, from the task to the grades', async ({ browser }) => {
   await teacher.getByLabel('Term').fill('Winter 2027')
   await teacher.getByRole('button', { name: 'Make the class' }).click()
   await expect(teacher.getByRole('heading', { name: 'Computing Machinery' })).toBeVisible()
+  // To the list of classes and back, which is the same page with another address.
+  await teacher.getByRole('main').getByRole('link', { name: 'Your classes' }).click()
+  await expect(teacher.getByRole('heading', { name: 'Your classes' })).toBeVisible()
+  await teacher.getByRole('link', { name: 'Computing Machinery' }).click()
+  await expect(teacher.getByRole('heading', { name: 'Computing Machinery' })).toBeVisible()
   const code = (await teacher.getByText(/^[A-Z0-9]{6}$/).textContent()) ?? ''
 
   // The instructor sets a task of their own, with a test that students do not see.
