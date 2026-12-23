@@ -43,6 +43,10 @@ export default function Page() {
             <td>with the time, and the idea behind a wrong one if there is one</td>
           </tr>
           <tr>
+            <th scope="row">More time in lab checks</th>
+            <td>if your instructor gives it to you: how much, and never why</td>
+          </tr>
+          <tr>
             <th scope="row">One cookie</th>
             <td>that keeps you signed in for 30 days</td>
           </tr>
