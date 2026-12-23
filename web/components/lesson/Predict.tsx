@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Frame } from './Frame'
 import { JobBar } from './JobBar'
 import css from './Lesson.module.css'
-import { usePlay } from '@/lib/usePlay'
+import { still, usePlay } from '@/lib/usePlay'
 import { useWhenReady } from '@/lib/useWhenReady'
 
 interface Props {
@@ -69,7 +69,7 @@ export function Predict({ title, text, given: input, source, lang, run, ready, q
   }
   // The picture is below the program, so bring it into view when it is about to move.
   useEffect(() => {
-    if (shown) picture.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    if (shown) picture.current?.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'nearest' })
   }, [shown])
 
   const open = verdict !== null || !q.blind
