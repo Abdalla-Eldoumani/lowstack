@@ -2,30 +2,35 @@
 id = "control"
 title = "Which line runs next"
 intro = "Conditions, `switch` and loops, and the places where C does something other than what it seems to say."
+ground = true
 lessons = ["conditions", "switch", "stop-early"]
 
 [[unit]]
 id = "memory"
 title = "Memory you can point at"
 intro = "Where variables live, what a pointer holds, and why a function sometimes cannot change what you gave it."
+ground = true
 lessons = ["one-line-at-a-time", "addresses", "pointers", "swap", "arrays", "pointer-steps", "past-the-end", "strings", "same-text", "walk-text", "grid", "structs"]
 
 [[unit]]
 id = "lifetime"
 title = "How long things last"
 intro = "Variables that vanish when a function returns, memory that stays until you give it back, and the bugs in between."
+ground = true
 lessons = ["frames", "static", "recursion", "function-pointers", "heap", "dangling", "lists", "pool"]
 
 [[unit]]
 id = "numbers"
 title = "Numbers are bits"
 intro = "How to switch a single bit, what happens when a number does not fit, why 0.1 is not quite a tenth, and in which order bytes are kept."
+ground = true
 lessons = ["bits", "fields", "small-numbers", "fractions", "fixed-point", "byte-order"]
 
 [[unit]]
 id = "assembly"
 title = "The processor's own language"
 intro = "RISC-V assembly, from the first instruction to functions that keep their promises, and then your own C turned into it."
+ground = true
 lessons = ["registers", "load-store", "branches", "walk-array", "calls", "keep-promises", "from-c"]
 
 [[unit]]
@@ -35,10 +40,10 @@ intro = "A board with eight LEDs and four buttons. Turning one on is nothing mor
 lessons = ["blink", "button", "bounce", "two-things", "state-machine"]
 
 [[unit]]
-id = "attack"
-title = "When someone wants it to break"
-intro = "The same mistakes as before, seen by a person who is looking for them."
-lessons = ["return-address", "too-much-said", "wrapped-size", "timing"]
+id = "steady"
+title = "Keeping things where they should be"
+intro = "A heater, a cart on a rail, and a sensor that trembles. What your program does changes what it measures next."
+lessons = ["noisy", "thermostat", "stopping"]
 
 [[unit]]
 id = "pictures"
@@ -59,16 +64,16 @@ intro = "Bytes on a wire have no types, no borders and no guarantee to arrive. T
 lessons = ["packing", "ring-buffer", "framing", "checksum", "lost"]
 
 [[unit]]
+id = "lasting"
+title = "Data that lasts"
+intro = "What it takes to keep things: a note that survives a power cut, and a way to say the same with fewer bytes."
+lessons = ["append-log", "squeeze"]
+
+[[unit]]
 id = "machines"
 title = "Programs that run programs"
 intro = "Compilers, interpreters and processors look like magic from outside. Write a small one of each."
 lessons = ["tokens", "calculator", "small-processor", "decode", "who-runs-next"]
-
-[[unit]]
-id = "steady"
-title = "Keeping things where they should be"
-intro = "A heater, a cart on a rail, and a sensor that trembles. What your program does changes what it measures next."
-lessons = ["noisy", "thermostat", "stopping"]
 
 [[unit]]
 id = "gates"
@@ -83,7 +88,7 @@ intro = "What is under a neural network: a rule that learns from mistakes, numbe
 lessons = ["neuron", "eight-bits", "matrix"]
 
 [[unit]]
-id = "lasting"
-title = "Data that lasts"
-intro = "What it takes to keep things: a note that survives a power cut, and a way to say the same with fewer bytes."
-lessons = ["append-log", "squeeze"]
+id = "attack"
+title = "When someone wants it to break"
+intro = "The same mistakes as before, seen by a person who is looking for them."
+lessons = ["return-address", "too-much-said", "wrapped-size", "timing"]
