@@ -15,18 +15,18 @@ pub struct Idea {
 pub const IDEAS: &[Idea] = &[
     Idea {
         id: "stays-linked",
-        says: "After b = a, changing a changes b as well.",
-        truth: "= copies the value once, at that moment. After that the two variables have nothing to do with each other.",
+        says: "After `b = a`, changing `a` changes `b` as well.",
+        truth: "`=` copies the value once, at that moment. After that the two variables have nothing to do with each other.",
     },
     Idea {
         id: "all-at-once",
-        says: "a = b; b = a; swaps the two.",
+        says: "`a = b; b = a;` swaps the two.",
         truth: "The lines run one after the other. By the time the second one runs, the first has already overwritten what you wanted to keep.",
     },
     Idea {
         id: "arrow-copies-value",
-        says: "p = q copies the value q points to.",
-        truth: "It copies the address, so now p points where q does. To copy the value, write *p = *q.",
+        says: "`p = q` copies the value `q` points to.",
+        truth: "It copies the address, so now `p` points where `q` does. To copy the value, write `*p = *q`.",
     },
     Idea {
         id: "by-reference",
@@ -36,22 +36,22 @@ pub const IDEAS: &[Idea] = &[
     Idea {
         id: "never-reaches",
         says: "A function can never change its caller's variables.",
-        truth: "It cannot when it is given values. When it is given an address, * reaches back to the original.",
+        truth: "It cannot when it is given values. When it is given an address, `*` reaches back to the original.",
     },
     Idea {
         id: "moves-pointer",
-        says: "*p = ... changes p.",
-        truth: "The star follows the arrow first. The thing p points to changes, and p keeps pointing at the same place.",
+        says: "`*p = 5` changes `p`.",
+        truth: "The star follows the arrow first. The thing `p` points to changes, and `p` keeps pointing at the same place.",
     },
     Idea {
         id: "address-for-value",
         says: "A pointer and the value it points to are the same thing.",
-        truth: "The pointer holds an address. The value is what is stored at that address, and you need * to get it.",
+        truth: "The pointer holds an address. The value is what is stored at that address, and you need `*` to get it.",
     },
     Idea {
         id: "value-for-address",
-        says: "&x and x are the same thing.",
-        truth: "&x is where x is kept. x is what is kept there.",
+        says: "`&x` and `x` are the same thing.",
+        truth: "`&x` is where `x` is kept. `x` is what is kept there.",
     },
     Idea {
         id: "only-what-it-names",
@@ -65,18 +65,18 @@ pub const IDEAS: &[Idea] = &[
     },
     Idea {
         id: "grows-in-place",
-        says: "realloc makes the block I already have bigger.",
+        says: "`realloc` makes the block I already have bigger.",
         truth: "It may find a bigger place and move everything there. Then the old address is dead, even though your pointer still holds it.",
     },
     Idea {
         id: "mine-after-free",
-        says: "After free, my pointer still leads to my value.",
-        truth: "The next malloc may get that block. Then your old pointer leads into somebody else's data.",
+        says: "After `free`, my pointer still leads to my value.",
+        truth: "The next `malloc` may get that block. Then your old pointer leads into somebody else's data.",
     },
     Idea {
         id: "free-clears",
-        says: "free(p) sets p to NULL.",
-        truth: "free gets a copy of the address, so it cannot change p. The pointer still holds the old address. Set it to NULL yourself.",
+        says: "`free(p)` sets `p` to `NULL`.",
+        truth: "`free` gets a copy of the address, so it cannot change `p`. The pointer still holds the old address. Set it to `NULL` yourself.",
     },
     Idea {
         id: "locals-last",
@@ -90,28 +90,28 @@ pub const IDEAS: &[Idea] = &[
     },
     Idea {
         id: "one-byte-step",
-        says: "p + 1 is the next address.",
-        truth: "p + 1 is the next element. For an int that is 4 bytes further on, because an int is 4 bytes wide.",
+        says: "`p + 1` is the next address.",
+        truth: "`p + 1` is the next element. For an `int` that is 4 bytes further on, because an `int` is 4 bytes wide.",
     },
     Idea {
         id: "counts-from-one",
-        says: "a[1] is the first element.",
-        truth: "The index says how far to go from the start, so the first element is a[0] and a[1] is one step further.",
+        says: "`a[1]` is the first element.",
+        truth: "The index says how far to go from the start, so the first element is `a[0]`, and `a[1]` is one step further.",
     },
     Idea {
         id: "one-too-many",
-        says: "The loop runs once more, or once less, than it does.",
-        truth: "Check the first and the last value the counter takes. The condition is tested before every round, the last one included.",
+        says: "This loop goes round once more, or once less.",
+        truth: "Write down the first and the last value of the counter. The condition is tested before every round, and once more when it ends the loop.",
     },
     Idea {
         id: "new-value-first",
-        says: "x++ gives back the new value.",
-        truth: "x++ gives back the old value and adds 1 afterwards. ++x adds first.",
+        says: "`x++` gives back the new value.",
+        truth: "`x++` gives back the old value and adds 1 afterwards. `++x` adds first.",
     },
     Idea {
         id: "keeps-fraction",
-        says: "Dividing two ints rounds to the nearest whole number.",
-        truth: "Dividing two ints throws the fraction away. 7 / 2 is 3.",
+        says: "Dividing two `int`s rounds to the nearest whole number.",
+        truth: "Dividing two `int`s throws the fraction away. `7 / 2` is 3.",
     },
     Idea {
         id: "left-to-right",
@@ -121,42 +121,42 @@ pub const IDEAS: &[Idea] = &[
     Idea {
         id: "never-wraps",
         says: "A number that is too big still fits.",
-        truth: "A char has 8 bits and a short has 16. Whatever does not fit is cut off at the top, and the rest is what you get.",
+        truth: "A `char` has 8 bits and a `short` has 16. Whatever does not fit is cut off at the top, and the rest is what you get.",
     },
     Idea {
         id: "minus-is-small",
-        says: "-1 is less than any unsigned number.",
-        truth: "Compared with an unsigned int, -1 is read as unsigned too, and then it is 4294967295, the largest there is.",
+        says: "`-1` is less than any unsigned number.",
+        truth: "Compared with an `unsigned int`, `-1` is read as unsigned too, and then it is 4294967295, the largest there is.",
     },
     Idea {
         id: "bits-are-logic",
-        says: "& and && do the same.",
-        truth: "&& asks whether both sides are true and gives 0 or 1. & works on every bit, so 6 & 3 is 2.",
+        says: "`&` and `&&` do the same.",
+        truth: "`&&` asks whether both sides are true and gives 0 or 1. `&` works on every bit, so `6 & 3` is 2.",
     },
     Idea {
         id: "and-gives-value",
-        says: "a && b gives back one of its sides.",
-        truth: "In C, a && b is 1 or 0 and nothing else.",
+        says: "`a && b` gives back one of its sides.",
+        truth: "In C, `a && b` is 1 or 0 and nothing else.",
     },
     Idea {
         id: "digit-is-number",
-        says: "'5' is 5.",
-        truth: "'5' is a character, stored as the number 53. Subtract '0' to get 5.",
+        says: "`'5'` is 5.",
+        truth: "`'5'` is a character, stored as the number 53. Subtract `'0'` to get 5.",
     },
     Idea {
         id: "remainder-is-quotient",
-        says: "17 % 5 is how many times 5 goes into 17.",
-        truth: "% gives what is left over. 17 % 5 is 2, and 17 / 5 is 3.",
+        says: "`17 % 5` is how many times 5 goes into 17.",
+        truth: "`%` gives what is left over. `17 % 5` is 2, and `17 / 5` is 3.",
     },
     Idea {
         id: "adds-is-sets",
-        says: "x += 3 makes x 3.",
-        truth: "x += 3 adds 3 to what x already holds.",
+        says: "`x += 3` makes `x` 3.",
+        truth: "`x += 3` adds 3 to what `x` already holds.",
     },
     Idea {
         id: "big-end-first",
         says: "The first byte of a number is the one written first.",
-        truth: "This machine stores the lowest byte at the lowest address. 0x12345678 is kept as 78 56 34 12. That is called little-endian, and Intel and ARM machines do the same.",
+        truth: "This machine stores the lowest byte at the lowest address. `0x12345678` is kept as 78 56 34 12. That is called little-endian, and Intel and ARM machines do the same.",
     },
     Idea {
         id: "no-padding",
@@ -175,38 +175,38 @@ pub const IDEAS: &[Idea] = &[
     },
     Idea {
         id: "load-gives-address",
-        says: "lw puts the address in the register.",
-        truth: "lw goes to the address and brings back what is stored there. la is the one that gives you the address.",
+        says: "`lw` puts the address in the register.",
+        truth: "`lw` goes to the address and brings back what is stored there. `la` is the one that gives you the address.",
     },
     Idea {
         id: "la-gives-value",
-        says: "la puts the value in the register.",
-        truth: "la gives you the address of the label. To get what is stored there, follow it with lw.",
+        says: "`la` puts the value in the register.",
+        truth: "`la` gives you the address of the label. To get what is stored there, follow it with `lw`.",
     },
     Idea {
         id: "offset-is-index",
-        says: "4(a0) is element 4.",
-        truth: "The offset is in bytes. With words of 4 bytes, 4(a0) is element 1.",
+        says: "`4(a0)` is element 4.",
+        truth: "The offset is in bytes. With words of 4 bytes, `4(a0)` is element 1.",
     },
     Idea {
         id: "store-is-load",
-        says: "sw t0, 0(a0) changes t0.",
-        truth: "sw copies from the register to memory, so memory changes. It is the one instruction whose first operand is not the destination.",
+        says: "`sw t0, 0(a0)` changes `t0`.",
+        truth: "`sw` copies from the register to memory, so memory changes. It is the one instruction whose first operand is not the destination.",
     },
     Idea {
         id: "sub-backwards",
-        says: "sub d, a, b takes a away from b.",
-        truth: "Read it in the order it is written: d = a - b.",
+        says: "`sub d, a, b` takes `a` away from `b`.",
+        truth: "Read it in the order it is written: `d = a - b`.",
     },
     Idea {
         id: "t-survives",
-        says: "What I keep in a t register is still there after a call.",
-        truth: "The t and a registers belong to everybody, and any function may overwrite them. What you need after a call goes into an s register or onto the stack.",
+        says: "What I keep in a `t` register is still there after a call.",
+        truth: "The `t` and `a` registers belong to everybody, and any function may overwrite them. What you need after a call goes into an `s` register or onto the stack.",
     },
     Idea {
         id: "ret-knows",
-        says: "ret always finds its way back to the caller.",
-        truth: "ret jumps to the address in ra, whatever that is. Every call overwrites ra, so a function that calls another has to save it first.",
+        says: "`ret` always finds its way back to the caller.",
+        truth: "`ret` jumps to the address in `ra`, whatever that is. Every call overwrites `ra`, so a function that calls another has to save it first.",
     },
     Idea {
         id: "shift-multiplies",
@@ -216,7 +216,7 @@ pub const IDEAS: &[Idea] = &[
     Idea {
         id: "branch-inverted",
         says: "The branch is taken when its test fails.",
-        truth: "beq jumps when the two are equal, and blt jumps when the first is smaller. When the test fails, the next line runs.",
+        truth: "`beq` jumps when the two are equal, and `blt` jumps when the first is smaller. When the test fails, the next line runs.",
     },
 ];
 
