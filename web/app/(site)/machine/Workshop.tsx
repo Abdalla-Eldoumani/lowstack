@@ -11,9 +11,9 @@ import type { Lang } from '@/lib/engine'
 import { save, useSaved } from '@/lib/progress'
 import { pack, type Shared, unpack } from '@/lib/share'
 import { useEngine, useRun } from '@/lib/useMachine'
-import { usePlay } from '@/lib/usePlay'
+import { still, usePlay } from '@/lib/usePlay'
 import { useWhenReady } from '@/lib/useWhenReady'
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import css from './Workshop.module.css'
 
 const FIRST = `#include <stdio.h>
@@ -55,6 +55,7 @@ export function Workshop({ examples }: { examples: Example[] }) {
   const [covered, setCovered] = useState(false)
   const [copied, setCopied] = useState(false)
   const id = useId()
+  const see = useRef<HTMLDivElement>(null)
 
   const inputs = { stdin: ran?.input ?? '', args: split(ran?.words ?? '') }
   const { machine, problem, wire } = useRun(ready && ran !== null, ran?.source ?? '', ran?.lang ?? 'c', inputs)
@@ -74,6 +75,13 @@ export function Workshop({ examples }: { examples: Example[] }) {
     // Only when the page opens with a program in its address.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // What it did may be further down than anybody can see, or further up next to a long program.
+  const asked = ran?.asked
+  useEffect(() => {
+    const top = see.current?.getBoundingClientRect().top ?? 0
+    if (asked && (top < 0 || top > window.innerHeight / 3)) see.current?.scrollIntoView({ behavior: still() ? 'auto' : 'smooth' })
+  }, [asked])
 
   const start = (as: Lang) => {
     setQuiz(0)
@@ -95,6 +103,9 @@ export function Workshop({ examples }: { examples: Example[] }) {
 
   const o = machine?.overview
   const end = o && ran && ending(o.end, ran.lang)
+  // A program on the board goes on for ever, and that is as it should be. Only the recording has an end.
+  const stopped =
+    o?.board && (o.end.kind === 'time' || o.end.kind === 'steps') ? (o.end.kind === 'time' ? 'a minute' : '100,000 lines') : null
   // Where the run itself went wrong, the machine has more to say than the compiler.
   const notes = useMemo(() => machine?.warnings().filter((w) => !machine.overview.findings.some((f) => f.line === w.line)), [machine])
   const other = fresh && problem ? looks(source) : null
@@ -184,7 +195,7 @@ export function Workshop({ examples }: { examples: Example[] }) {
         </div>
       </div>
 
-      <div className={css.see}>
+      <div className={css.see} ref={see}>
         {failed ? (
           <div className="flow">
             <p>The machine did not load. Check your connection.</p>
@@ -217,9 +228,15 @@ export function Workshop({ examples }: { examples: Example[] }) {
             <h2 className="unseen">What it did</h2>
             {!fresh && <p className={css.old}>You have changed the program since this run.</p>}
             <Findings findings={o.findings} open={(f) => go(f.step)} />
-            {end && <p>{end}</p>}
+            {end && !stopped && <p>{end}</p>}
             {fresh && notes && notes.length > 0 && <p>{noted(notes)}</p>}
-            {o.board && <LiveBoard source={ran?.source ?? ''} lang={ran?.lang ?? 'c'} />}
+            {o.board && ran && <LiveBoard key={ran.asked} source={ran.source} lang={ran.lang} begin={ran.asked > 0} />}
+            {o.board && stopped && ran && (
+              <p>
+                Here it is once more, one line at a time{/\bBUTTONS\b/.test(ran.source) && ', with nobody at the buttons'}. The recording
+                ends after {stopped}.
+              </p>
+            )}
             {quiz > 0 && <Quiz key={quiz} machine={machine} seed={quiz} look={go} cover={setCovered} />}
             {covered ? (
               <p className={css.empty}>The pictures are back as soon as you have answered.</p>
