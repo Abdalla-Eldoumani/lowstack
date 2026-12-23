@@ -419,9 +419,9 @@ fn needs_code(from: &Ty, to: &Ty) -> bool {
     }
     match to {
         Ty::Bool => *from != Ty::Bool,
-        Ty::Char => !matches!(from, Ty::Char | Ty::Bool),
+        Ty::Char | Ty::SChar => !matches!(from, Ty::Char | Ty::SChar | Ty::Bool),
         Ty::UChar => !matches!(from, Ty::UChar | Ty::Bool),
-        Ty::Short => !matches!(from, Ty::Char | Ty::UChar | Ty::Short | Ty::Bool),
+        Ty::Short => !matches!(from, Ty::Char | Ty::SChar | Ty::UChar | Ty::Short | Ty::Bool),
         Ty::UShort => !matches!(from, Ty::UChar | Ty::UShort | Ty::Bool),
         _ => false,
     }
@@ -1583,7 +1583,7 @@ impl<'a> Gen<'a> {
             Ty::Bool => self.op_as(Op::Sltu, r, ZERO, r, 0, format!("snez {n}, {n}")),
             Ty::UChar => self.op(Op::Andi, r, r, 0, 255),
             _ => {
-                let by = if *to == Ty::Char { 24 } else { 16 };
+                let by = if matches!(to, Ty::Char | Ty::SChar) { 24 } else { 16 };
                 self.op(Op::Slli, r, r, 0, by);
                 self.op(if *to == Ty::UShort { Op::Srli } else { Op::Srai }, r, r, 0, by);
             }
@@ -2194,7 +2194,7 @@ fn strip(e: &Expr) -> &Expr {
 
 fn load_op(t: &Ty) -> Op {
     match t {
-        Ty::Char => Op::Lb,
+        Ty::Char | Ty::SChar => Op::Lb,
         Ty::UChar | Ty::Bool => Op::Lbu,
         Ty::Short => Op::Lh,
         Ty::UShort => Op::Lhu,
@@ -2206,7 +2206,7 @@ fn load_op(t: &Ty) -> Op {
 
 fn store_op(t: &Ty) -> Op {
     match t {
-        Ty::Char | Ty::UChar | Ty::Bool => Op::Sb,
+        Ty::Char | Ty::SChar | Ty::UChar | Ty::Bool => Op::Sb,
         Ty::Short | Ty::UShort => Op::Sh,
         Ty::Float => Op::Fsw,
         Ty::Double => Op::Fsd,
