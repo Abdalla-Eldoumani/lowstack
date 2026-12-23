@@ -43,16 +43,19 @@ class Complaint extends WidgetType {
     return other.problem.message === this.problem.message && other.problem.col === this.problem.col
   }
   toDOM() {
-    const box = document.createElement('div')
+    // The editor measures the outer one, and it does not see margins.
+    const line = document.createElement('div')
+    line.className = css.hangs ?? ''
+    line.style.setProperty('--col', String(Math.max(0, this.problem.col - 1)))
+    const box = line.appendChild(document.createElement('div'))
     box.className = css.complaint ?? ''
-    box.style.setProperty('--col', String(Math.max(0, this.problem.col - 1)))
     box.append(this.problem.message)
     if (this.problem.hint) {
       const hint = document.createElement('p')
       hint.append(this.problem.hint)
       box.append(hint)
     }
-    return box
+    return line
   }
 }
 
