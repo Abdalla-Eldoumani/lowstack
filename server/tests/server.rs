@@ -417,6 +417,8 @@ async fn time_runs_out() {
     let id = now["id"].as_str().unwrap();
     let late = student.does(&format!("/sittings/{id}"), json!({ "n": 0, "given": "1" })).await;
     assert_eq!((late["done"].as_bool(), late["right"].as_i64()), (Some(true), Some(0)), "{late}");
+    let kept: i64 = w.app.db.now(|c| Ok(c.query_row("SELECT count(*) FROM answers", [], |r| r.get(0))?)).unwrap();
+    assert_eq!(kept, 0, "an answer that came too late was kept");
 }
 
 #[tokio::test]
