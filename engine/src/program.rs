@@ -172,6 +172,9 @@ pub struct Program {
     pub exit_at: u32,
     /// The end of the code in assembly, for a program that runs off it. 0 for C.
     pub stop_at: u32,
+    /// The number of a system call is in a0 and what it is about in a1, as in the simulator Venus.
+    /// Everybody else puts them in a7 and a0.
+    pub asks_in_a0: bool,
     pub funcs: Vec<Func>,
     pub globals: Vec<GlobalVar>,
     pub strings: Vec<(u32, u32)>,
