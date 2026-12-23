@@ -124,6 +124,26 @@
   --wire-edge: rgb(255 255 255 / 0.4);
 }
 
+/* Until the typeface has arrived. Stretched to its width, so that the lines break where they will. */
+@font-face {
+  font-family: Meanwhile;
+  src: local('Arial'), local('Liberation Sans'), local('Roboto');
+  font-weight: 400 600;
+  size-adjust: 113.3%;
+  ascent-override: 83.8%;
+  descent-override: 22.1%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: Meanwhile;
+  src: local('Arial Bold'), local('Liberation Sans Bold'), local('Roboto Bold');
+  font-weight: 601 1000;
+  size-adjust: 104.6%;
+  ascent-override: 90.8%;
+  descent-override: 23.9%;
+  line-gap-override: 0%;
+}
+
 *,
 *::before,
 *::after {
@@ -133,7 +153,7 @@
 html {
   font:
     400 106.25%/1.55 var(--recursive),
-    'Trebuchet MS',
+    Meanwhile,
     sans-serif;
   font-variation-settings:
     'MONO' 0,
