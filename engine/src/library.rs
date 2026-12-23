@@ -255,6 +255,9 @@ impl Run {
             let p = at.wrapping_add(s.len() as u32);
             let c = match bounds {
                 Some((lo, n)) if p >= lo + n && p > at => {
+                    if self.limits.believes == "stays-inside" {
+                        break;
+                    }
                     if p == lo + n {
                         let name = self.name_of(Obj::unpack(obj));
                         let detail = format!("A string ends at its first zero byte, and there is none in the {} of {name}. Leave room for one more and store '\\0' in it.", count(n, "byte"));
@@ -590,7 +593,8 @@ impl Run {
             let mut precision = None;
             if f.get(i) == Some(&b'.') {
                 i += 1;
-                precision = Some(number(self, &mut i).unwrap_or(0).max(0) as usize);
+                // A negative one counts as none at all.
+                precision = usize::try_from(number(self, &mut i).unwrap_or(0)).ok();
             }
             let mut short = 0;
             while matches!(f.get(i), Some(b'l' | b'h' | b'z')) {
