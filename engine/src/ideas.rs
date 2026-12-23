@@ -189,6 +189,71 @@ pub const IDEAS: &[Idea] = &[
         truth: "The function's own lines run first. The line after the call has to wait for them.",
     },
     Idea {
+        id: "equals-asks",
+        says: "`if (x = 3)` asks whether `x` is 3.",
+        truth: "A single `=` stores. `x` becomes 3, and because 3 is not 0, the test is true every time. To ask, write `==`.",
+    },
+    Idea {
+        id: "between",
+        says: "`0 < x < 5` is true when `x` lies between 0 and 5.",
+        truth: "`0 < x` is worked out first and gives 0 or 1. That is what gets compared with 5, so the whole thing is always true. Write `0 < x && x < 5`.",
+    },
+    Idea {
+        id: "every-else-runs",
+        says: "Every `else if` whose test is true gets its turn.",
+        truth: "The tests are tried from the top, and the first one that is true wins. The ones below it are not even looked at.",
+    },
+    Idea {
+        id: "case-stops",
+        says: "A `case` ends where the next one begins.",
+        truth: "A `case` is only a place to jump to. From there the lines run on, straight into the next `case`, until they come to a `break`.",
+    },
+    Idea {
+        id: "break-is-continue",
+        says: "`break` goes on with the next round, and `continue` ends the loop.",
+        truth: "It is the other way round. `break` leaves the loop for good. `continue` skips what is left of this round and starts the next one.",
+    },
+    Idea {
+        id: "both-sides-run",
+        says: "Both sides of `&&` are always worked out.",
+        truth: "When the left side is false, the answer is known already, and C does not even look at the right side. With `||` it stops as soon as the left side is true.",
+    },
+    Idea {
+        id: "bits-come-first",
+        says: "`x & 4 == 0` asks whether that bit of `x` is off.",
+        truth: "`==` is worked out before `&`, so this means `x & (4 == 0)`, and that is always 0. In the same way, `1 << n + 1` adds first. Put parentheses around the part with the bits.",
+    },
+    Idea {
+        id: "starts-fresh",
+        says: "A `static` variable starts over every time its function is called.",
+        truth: "It is set once, before the program begins. After that it keeps whatever the last call left in it, just like a variable outside the function.",
+    },
+    Idea {
+        id: "text-compares",
+        says: "`==` compares two texts letter by letter.",
+        truth: "It compares two addresses, so it asks whether both are kept in the same place. To compare the letters, call `strcmp`. It gives 0 when they are all the same.",
+    },
+    Idea {
+        id: "counts-the-zero",
+        says: "`strlen` counts the zero at the end.",
+        truth: "It counts the letters in front of the zero. The text still takes up one byte more than that, so an array to hold it has to be `strlen(s) + 1` long.",
+    },
+    Idea {
+        id: "star-plus",
+        says: "`*p++` adds one to what `p` points to.",
+        truth: "The `++` belongs to `p`. You get the value `p` points to now, and then `p` moves on. To add one to the value, write `(*p)++`.",
+    },
+    Idea {
+        id: "columns-first",
+        says: "In `a[2][5]`, the 2 says how far across.",
+        truth: "The first number picks the row, and the second one the place in that row. The rows lie behind one another in memory, so `a[2][5]` and `a[5][2]` are far apart.",
+    },
+    Idea {
+        id: "bytes-are-positive",
+        says: "A byte is always a number from 0 to 255.",
+        truth: "An `unsigned char` is. A plain `char` uses its top bit as a sign here and on a PC, so the byte 0xff is -1. `lb` and `lbu` differ in the same way.",
+    },
+    Idea {
         id: "load-gives-address",
         says: "`lw` puts the address in the register.",
         truth: "`lw` goes to the address and brings back what is stored there. `la` is the one that gives you the address.",
