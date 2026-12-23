@@ -7,6 +7,8 @@ pub enum Ty {
     Void,
     Bool,
     Char,
+    /// A `signed char` or an `int8_t`: as large as a `char`, but meant as a number.
+    SChar,
     UChar,
     Short,
     UShort,
@@ -63,7 +65,7 @@ impl Ty {
         Ty::Array(Arc::new(self), n)
     }
     pub fn is_int(&self) -> bool {
-        matches!(self, Ty::Bool | Ty::Char | Ty::UChar | Ty::Short | Ty::UShort | Ty::Int | Ty::UInt)
+        matches!(self, Ty::Bool | Ty::Char | Ty::SChar | Ty::UChar | Ty::Short | Ty::UShort | Ty::Int | Ty::UInt)
     }
     pub fn is_ptr(&self) -> bool {
         matches!(self, Ty::Ptr(_))
@@ -90,7 +92,7 @@ impl Ty {
     pub fn size(&self, structs: &[StructDef]) -> u32 {
         match self {
             Ty::Void | Ty::Func(_) => 1,
-            Ty::Bool | Ty::Char | Ty::UChar => 1,
+            Ty::Bool | Ty::Char | Ty::SChar | Ty::UChar => 1,
             Ty::Short | Ty::UShort => 2,
             Ty::Int | Ty::UInt | Ty::Float | Ty::Ptr(_) => 4,
             Ty::Double => 8,
@@ -123,6 +125,7 @@ impl Ty {
             Ty::Void => base("void"),
             Ty::Bool => base("bool"),
             Ty::Char => base("char"),
+            Ty::SChar => base("signed char"),
             Ty::UChar => base("unsigned char"),
             Ty::Short => base("short"),
             Ty::UShort => base("unsigned short"),
