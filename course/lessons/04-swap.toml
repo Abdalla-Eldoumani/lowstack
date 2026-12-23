@@ -1,0 +1,136 @@
+id = "swap"
+title = "Why swap does not swap"
+minutes = 9
+can = "say what a function is able to change in the code that called it, and write a swap that works."
+after = ["pointers"]
+
+[programs]
+broken = '''
+#include <stdio.h>
+
+void swap(int a, int b) {
+    int t = a;
+    a = b;
+    b = t;
+}
+
+int main(void) {
+    int x = 3;
+    int y = 9;
+    swap(x, y);
+    printf("%d %d\n", x, y);
+    return 0;
+}
+'''
+half = '''
+#include <stdio.h>
+
+void refill(int cup, int *jug) {
+    cup = cup + 10;
+    *jug = *jug - 10;
+}
+
+int main(void) {
+    int cup = 0;
+    int jug = 50;
+    refill(cup, &jug);
+    printf("%d %d\n", cup, jug);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "predict"
+title = "Commit to an answer"
+text = '''
+`swap` keeps one value, overwrites it, then uses what it kept. You wrote exactly that a few lessons ago, and it worked.
+
+What does this program print?
+'''
+program = "broken"
+ask = { kind = "prints", line = 13 }
+note = "The code inside `swap` is correct. It swaps `a` and `b` perfectly well. They are just not `x` and `y`."
+
+[[step]]
+kind = "watch"
+title = "See where the values go"
+text = '''
+Step into `swap` and stop just before it returns. Keep an eye on both functions' variables.
+'''
+program = "broken"
+from = { line = 12 }
+until = { line = 7 }
+notice = "There are four boxes, not two. Calling a function in C makes new variables for its parameters and copies the values in. `swap` rearranged its own copies, and in a moment they will be thrown away."
+
+[[step]]
+kind = "predict"
+title = "One of each"
+text = '''
+This function gets a number and an address. Which of its two changes will `main` notice?
+'''
+program = "half"
+ask = { kind = "prints", line = 12 }
+note = "The parameter called `cup` and the variable called `cup` are different boxes that happen to share a name."
+
+[[step]]
+kind = "write"
+title = "Make it work"
+text = '''
+Change `swap`, and the way `main` calls it, so that `x` and `y` really trade places.
+
+Leave the `printf` alone.
+'''
+start = '''
+#include <stdio.h>
+
+void swap(int a, int b) {
+    int t = a;
+    a = b;
+    b = t;
+}
+
+int main(void) {
+    int x = 3;
+    int y = 9;
+    swap(x, y);
+    printf("%d %d\n", x, y);
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+void swap(int *a, int *b) {
+    int t = *a;
+    *a = *b;
+    *b = t;
+}
+
+int main(void) {
+    int x = 3;
+    int y = 9;
+    swap(&x, &y);
+    printf("%d %d\n", x, y);
+    return 0;
+}
+'''
+hints = [
+    "`swap` has to know where `x` and `y` are. What do you pass to tell it?",
+    "Pass `&x` and `&y`. Then the parameters are pointers: `int *a, int *b`.",
+    "Inside, every use of `a` as a number becomes `*a`. The variable `t` stays an `int`.",
+]
+note = "This is why `scanf` wants `&n`. It has to put a number into your variable, so it needs to know where your variable is."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "It prints 9 3", kind = "prints", text = "9 3" },
+    { name = "swap works on any two ints", kind = "leaves", call = { name = "swap", args = [[-4], [80]] }, arg = 0, want = [80] },
+    { name = "Nothing goes wrong in memory", kind = "clean" },
+]
+
+[[step]]
+kind = "own"
+title = "About your own program"
+text = "Two questions about the swap you wrote."
+count = 2
