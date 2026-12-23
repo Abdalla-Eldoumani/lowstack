@@ -104,7 +104,7 @@ pub async fn show(State(app): State<App>, user: User, Path(id): Path<String>) ->
                     coalesce((SELECT open FROM checks WHERE assignment = a.id), 0),
                     (SELECT passed || '/' || total FROM submissions WHERE assignment = a.id AND user = ?2 ORDER BY id DESC LIMIT 1),
                     (SELECT done IS NOT NULL FROM sittings WHERE assignment = a.id AND user = ?2)
-                 FROM assignments a WHERE class = ?1 ORDER BY a.made",
+                 FROM assignments a WHERE class = ?1 ORDER BY a.made, a.rowid",
             )?;
             let assignments: Vec<Value> = q
                 .query_map(params![id, user.id], |r| {
