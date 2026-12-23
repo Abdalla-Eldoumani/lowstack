@@ -20,6 +20,8 @@ export interface Call {
 
 export interface Inputs {
   stdin?: string
+  /** The words after the name of the program on a command line. */
+  args?: string[]
   wait?: boolean
   events?: { ms: number; buttons?: number; sensor?: number }[]
   call?: Call | null
@@ -91,7 +93,7 @@ export interface Variable {
   /** A word next to the box. */
   note?: string
   param: boolean
-  /** The line of the malloc that made it. */
+  /** The line of the malloc that made it. Without one, it was there before the program began. */
   line?: number
 }
 
@@ -105,6 +107,8 @@ export interface Frame {
 export interface Register {
   name: string
   value: number
+  /** The number with a fraction that a floating-point register holds. */
+  real?: string
   /** False for what was left in it before the program began. */
   set: boolean
   /** For ra: the line that `ret` goes back to. */
@@ -212,6 +216,8 @@ export interface Outcome {
 export interface Report {
   passed: boolean
   problem?: Problem
+  /** What the compiler finds odd. None of it costs a mark. */
+  warnings?: Problem[]
   results: Outcome[]
 }
 
@@ -325,10 +331,6 @@ export class Machine implements Look {
 
 export const isProblem = (m: Machine | Problem): m is Problem => !(m instanceof Machine)
 
-export const checkSource = (source: string, lang: Lang): Problem | null => {
-  const p = wasm.check(source, lang)
-  return p ? JSON.parse(p) : null
-}
 export const grade = (source: string, exercise: Exercise): Report => JSON.parse(wasm.grade(source, JSON.stringify(exercise)))
 export const mark = (q: Question, given: string): Verdict => JSON.parse(wasm.mark(JSON.stringify(q), given))
 export const options = (q: Question, seed: number): string[] => JSON.parse(wasm.options(JSON.stringify(q), seed))
