@@ -5,6 +5,7 @@ import { type Look, Machine } from '@/lib/engine'
 import type { WireOf } from '@/lib/wires'
 import { useState } from 'react'
 import { Bytes } from './Bytes'
+import { Cost } from './Cost'
 import { Listing } from './Listing'
 import { Memory } from './Memory'
 import { Panel } from './Panel'
@@ -82,6 +83,11 @@ export function Moment({ machine, step, wire, panel = 'none' }: Omit<Props, 'go'
       {panel === 'assembly' && machine instanceof Machine && (
         <Panel name="What the processor runs">
           <Listing machine={machine} step={step} />
+        </Panel>
+      )}
+      {panel === 'work' && machine instanceof Machine && (
+        <Panel name="What the whole run cost">
+          <Cost work={machine.overview.work} />
         </Panel>
       )}
       {machine.overview.output !== '' && (
