@@ -69,6 +69,65 @@ fn registers_are_lanes_too() {
 }
 
 #[test]
+fn fractions_are_followed_too() {
+    let l = lanes("double mix(double a, float b) {\n double r = a * b;\n return r;\n}\nint main(void) {\n double x = 1.5;\n double y = mix(x, 2);\n int n = y;\n return n;\n}", Lang::C);
+    assert_eq!(story(&l, "mix", "r"), "3.0 < a b");
+    assert_eq!(story(&l, "main", "y"), "3.0 < r");
+    assert_eq!(story(&l, "main", "n"), "3 < y");
+    let src = ".data\nv: .double 1.5\n.text\nmain:\n la t0, v\n fld ft0, 0(t0)\n fadd.d fa0, ft0, ft0\n fcvt.w.d a0, fa0\n ret\n";
+    let l = lanes(src, Lang::Asm);
+    assert_eq!(story(&l, "", "fa0"), "3.0 < ft0");
+    assert_eq!(story(&l, "", "a0"), "3 < fa0");
+}
+
+#[test]
+fn registers_for_fractions_are_shown_when_they_are_used() {
+    let src = "main:\n addi sp, sp, -16\n li t0, 5\n fcvt.d.w fs1, t0\n fsd fs1, 8(sp)\n fcvt.s.w ft0, t0\n fsw ft0, 4(sp)\n addi sp, sp, 16\n li a0, 0\n ret\n";
+    let p = build(src, Lang::Asm).unwrap_or_else(|e| panic!("{}", e.message));
+    let mut r = Run::new(p, Inputs::default(), Limits::default(), true);
+    let s = r.state(6);
+    assert_eq!(s.regs.len(), 64);
+    let fs1 = s.regs.iter().find(|r| r.name == "fs1").expect("a register");
+    assert_eq!((fs1.real.as_deref(), fs1.set), (Some("5.0"), true));
+    let stack: Vec<_> = s.stack.iter().map(|c| (c.path.as_str(), c.size, c.value.as_str())).collect();
+    assert_eq!(stack[1..], [("ft0", 4, "5.0"), ("fs1", 8, "5.0")]);
+    let plain = build("main:\n li a0, 0\n ret\n", Lang::Asm).unwrap_or_else(|e| panic!("{}", e.message));
+    assert_eq!(Run::new(plain, Inputs::default(), Limits::default(), true).state(1).regs.len(), 32);
+}
+
+#[test]
+fn what_was_there_before_the_program_began() {
+    let src = "#include <stdio.h>\nint main(int argc, char *argv[]) {\n int n = argc;\n printf(\"%s\\n\", argv[1]);\n return n;\n}";
+    let p = build(src, Lang::C).unwrap_or_else(|e| panic!("{}", e.message));
+    let args = Inputs { args: vec!["Ada".into(), "two words".into()], ..Inputs::default() };
+    let mut r = Run::new(p, args, Limits::default(), true);
+    assert_eq!(r.out, b"Ada\n");
+    let s = r.state(1);
+    assert_eq!(s.frames[0].vars[0].cells[0].value, "3");
+    let handed: Vec<_> = s.heap.iter().map(|v| (v.name.as_str(), v.text.as_deref(), v.line)).collect();
+    let word = |name, text| (name, Some(text), None);
+    assert_eq!(handed[0], ("words", None, None));
+    assert_eq!(
+        handed[1..],
+        [word("word 0", "\"./program\""), word("word 1", "\"Ada\""), word("word 2", "\"two words\"")]
+    );
+}
+
+/// The library calls back into the program, and each of those calls can be stepped through.
+#[test]
+fn sorting_with_a_function_of_your_own() {
+    let src = "#include <stdlib.h>\nint down(const void *a, const void *b) {\n return *(const int *)b - *(const int *)a;\n}\nint main(void) {\n int v[4] = {3, 9, 1, 7};\n qsort(v, 4, sizeof v[0], down);\n return v[0];\n}";
+    let p = build(src, Lang::C).unwrap_or_else(|e| panic!("{}", e.message));
+    let mut r = Run::new(p, Inputs::default(), Limits::default(), true);
+    assert!(r.findings.is_empty(), "{:?}", r.findings);
+    let calls = r.frames.iter().filter(|f| r.p.funcs[f.func].name == "down").count();
+    assert!((3..=6).contains(&calls), "{calls} comparisons");
+    let last = r.steps.len() - 2;
+    let values: Vec<String> = r.state(last).frames[0].vars[0].cells.iter().map(|c| c.value.clone()).collect();
+    assert_eq!(values, ["9", "7", "3", "1"]);
+}
+
+#[test]
 fn the_way_back_is_in_the_bytes() {
     let src = "#include <string.h>\nvoid f(void) {\n char name[8];\n strcpy(name, \"Bartholomew the\");\n}\nint main(void) {\n f();\n return 0;\n}";
     let p = build(src, Lang::C).unwrap_or_else(|e| panic!("{}", e.message));
