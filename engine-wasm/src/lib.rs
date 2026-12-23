@@ -31,6 +31,17 @@ pub fn check(source: &str, language: &str) -> Option<String> {
     build(source, lang(language)).err().map(|p| json(&p))
 }
 
+/// Only what the lights of the board show, for a run that somebody is pressing buttons in. Nothing is
+/// kept for stepping back, so it can be asked for again at every press.
+#[wasm_bindgen]
+pub fn lights(source: &str, language: &str, inputs: &str, millis: u32) -> Result<String, JsError> {
+    let program = build(source, lang(language)).map_err(|p| JsError::new(&p.message))?;
+    let limits = Limits { steps: 1_000_000, instructions: 100_000_000, millis, ..Limits::default() };
+    let run = Run::new(program, read(inputs)?, limits, false);
+    let seen = run.overview();
+    Ok(json(&(seen.pins, seen.micros, seen.end)))
+}
+
 /// A program that has been run and can be stepped through.
 #[wasm_bindgen]
 pub struct Machine {
