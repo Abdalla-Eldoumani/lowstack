@@ -6,7 +6,7 @@ use crate::ast::*;
 use crate::types::Ty;
 
 /// Every idea that can be acted out, here or in the code generator.
-pub const TWISTS: [&str; 22] = [
+pub const TWISTS: [&str; 25] = [
     "only-what-it-names",
     "stays-inside",
     "locals-last",
@@ -21,8 +21,11 @@ pub const TWISTS: [&str; 22] = [
     "counts-from-one",
     "new-value-first",
     "keeps-fraction",
+    "tenth-is-exact",
+    "cast-rounds",
     "left-to-right",
     "bits-are-logic",
+    "hat-is-power",
     "remainder-is-quotient",
     "adds-is-sets",
     "never-wraps",
@@ -46,6 +49,9 @@ pub fn rewrite(u: &Unit, idea: &str, src: &str) -> Option<Unit> {
     ) {
         return Some(u.clone());
     }
+    if matches!(idea, "cast-rounds" | "tenth-is-exact") {
+        return (src.contains("double") || src.contains("float")).then(|| u.clone());
+    }
     if idea == "big-end-first" {
         // Numbers among the globals are laid out before the program starts, so leave those programs alone.
         let plain = u
@@ -56,7 +62,7 @@ pub fn rewrite(u: &Unit, idea: &str, src: &str) -> Option<Unit> {
     }
     let mut u = u.clone();
     let free = u.fns.iter().position(|f| f.lib && f.name == "free");
-    let mut t = Twist { idea, src: src.lines().collect(), changed: false, free, wide: vec![] };
+    let mut t = Twist { idea, grouped: u.grouped.clone(), changed: false, free, wide: vec![] };
     for f in &mut u.funcs {
         if idea == "never-wraps" {
             // Small variables get all the room of an int.
@@ -80,7 +86,7 @@ pub fn rewrite(u: &Unit, idea: &str, src: &str) -> Option<Unit> {
 
 struct Twist<'a> {
     idea: &'a str,
-    src: Vec<&'a str>,
+    grouped: Vec<Span>,
     changed: bool,
     free: Option<usize>,
     wide: Vec<bool>,
@@ -147,16 +153,18 @@ impl Twist<'_> {
         }
     }
 
-    fn in_parens(&self, sp: Span) -> bool {
-        let line = self.src.get(sp.line as usize - 1).copied().unwrap_or("");
-        line.as_bytes().get(sp.col as usize - 1) == Some(&b'(')
-    }
-
     fn is_wide(&self, e: &Expr) -> bool {
         matches!(e.k, EK::Local(v) if self.wide.get(v).copied().unwrap_or(false))
     }
 
     fn expr(&mut self, e: &mut Expr) {
+        if let ("keeps-fraction", EK::Cast(x), true) = (self.idea, &e.k, e.ty.is_real()) {
+            // Whole numbers on their way to a double are taken for doubles all along.
+            if x.ty.is_int() && divides(x) {
+                *e = with_fractions(x, &e.ty);
+                self.changed = true;
+            }
+        }
         each_child(e, &mut |x| self.expr(x));
         if self.is_wide(e) {
             e.ty = Ty::Int;
@@ -196,7 +204,7 @@ impl Twist<'_> {
                 hit(EK::PtrAdd { p, i: Box::new(i), scale, sub: false })
             }
             ("new-value-first", EK::IncDec { lhs, delta, post: true }) => hit(EK::IncDec { lhs, delta, post: false }),
-            ("keeps-fraction", EK::Bin(BinOp::Div, a, b)) => {
+            ("keeps-fraction", EK::Bin(BinOp::Div, a, b)) if ty.is_int() => {
                 let bin = |op, x: Box<Expr>, y: Box<Expr>| Box::new(Expr { ty: ty.clone(), sp, k: EK::Bin(op, x, y) });
                 let twice = |x: Box<Expr>| {
                     let two = Box::new(Expr { k: EK::Num(2), ty: ty.clone(), sp });
@@ -205,7 +213,7 @@ impl Twist<'_> {
                 hit(EK::Bin(BinOp::Div, bin(BinOp::Add, twice(a), b.clone()), twice(b)))
             }
             ("left-to-right", EK::Bin(op @ (BinOp::Add | BinOp::Sub), a, b)) => {
-                let parens = self.in_parens(b.sp);
+                let parens = self.grouped.contains(&b.sp);
                 match *b {
                     Expr { k: EK::Bin(inner @ (BinOp::Mul | BinOp::Div | BinOp::Rem), x, y), .. } if !parens => {
                         let first = Expr { ty: ty.clone(), sp, k: EK::Bin(op, a, x) };
@@ -222,6 +230,14 @@ impl Twist<'_> {
             }
             ("bits-are-logic", EK::Bin(BinOp::And, a, b)) => hit(EK::LogAnd(a, b)),
             ("bits-are-logic", EK::Bin(BinOp::Or, a, b)) => hit(EK::LogOr(a, b)),
+            ("hat-is-power", EK::Bin(BinOp::Xor, a, b)) => match b.k {
+                EK::Num(n @ 2..=4) if is_var(under_cast(&a)) => {
+                    let times =
+                        |l: Expr, _| Expr { sp, ty: ty.clone(), k: EK::Bin(BinOp::Mul, Box::new(l), a.clone()) };
+                    hit((1..n).fold((*a).clone(), times).k)
+                }
+                _ => same(EK::Bin(BinOp::Xor, a, b)),
+            },
             ("remainder-is-quotient", EK::Bin(BinOp::Rem, a, b)) => hit(EK::Bin(BinOp::Div, a, b)),
             ("adds-is-sets", EK::AssignOp { op, lhs, rhs, calc, scale }) => {
                 if lhs.ty.is_ptr() || matches!(op, BinOp::Shl | BinOp::Shr) {
@@ -259,6 +275,27 @@ fn widen(e: &mut Expr) {
     }
 }
 
+/// Whether an expression divides whole numbers somewhere on its way.
+fn divides(e: &Expr) -> bool {
+    match &e.k {
+        EK::Bin(BinOp::Div, ..) => true,
+        EK::Bin(BinOp::Add | BinOp::Sub | BinOp::Mul, a, b) => divides(a) || divides(b),
+        EK::Neg(x) => divides(x),
+        _ => false,
+    }
+}
+
+/// The same calculation with every number turned into `ty` before it begins.
+fn with_fractions(e: &Expr, ty: &Ty) -> Expr {
+    let sub = |x: &Expr| Box::new(with_fractions(x, ty));
+    let k = match &e.k {
+        EK::Bin(op @ (BinOp::Div | BinOp::Add | BinOp::Sub | BinOp::Mul), a, b) => EK::Bin(*op, sub(a), sub(b)),
+        EK::Neg(x) => EK::Neg(sub(x)),
+        _ => EK::Cast(Box::new(e.clone())),
+    };
+    Expr { k, ty: ty.clone(), sp: e.sp }
+}
+
 fn under_cast(e: &Expr) -> &Expr {
     match &e.k {
         EK::Cast(x) => under_cast(x),
@@ -276,7 +313,7 @@ fn target(t: &Ty) -> Option<&Ty> {
 
 fn each_child(e: &mut Expr, f: &mut dyn FnMut(&mut Expr)) {
     match &mut e.k {
-        EK::Num(_) | EK::Str(_) | EK::Local(_) | EK::Global(_) | EK::Func(_) => {}
+        EK::Num(_) | EK::Real(_) | EK::Str(_) | EK::Local(_) | EK::Global(_) | EK::Func(_) => {}
         EK::Neg(x)
         | EK::BitNot(x)
         | EK::LogNot(x)
@@ -311,5 +348,6 @@ fn each_child(e: &mut Expr, f: &mut dyn FnMut(&mut Expr)) {
             f(g);
             args.iter_mut().for_each(f);
         }
+        EK::Literal { init, .. } => init.iter_mut().for_each(|i| f(&mut i.e)),
     }
 }
