@@ -2,6 +2,7 @@
 
 import { Board, Signals } from '@/components/Board'
 import { Editor } from '@/components/Editor'
+import { noted } from '@/components/Findings'
 import { Icon } from '@/components/Icon'
 import { Rich } from '@/components/Rich'
 import { Moment, Timeline } from '@/components/Views'
@@ -94,7 +95,15 @@ export function Write({ slot, step: s, lang, ready, focus, done }: Props) {
       actFirst
       act={
         <>
-          <Editor value={source} change={change} lang={lang} label="Your program" problem={report?.problem} send={check} />
+          <Editor
+            value={source}
+            change={change}
+            lang={lang}
+            label="Your program"
+            problem={report?.problem}
+            notes={report?.warnings}
+            send={check}
+          />
           {source !== s.start && (
             <div>
               <button type="button" className="quiet" onClick={() => change(s.start)}>
@@ -108,6 +117,7 @@ export function Write({ slot, step: s, lang, ready, focus, done }: Props) {
       read={
         <>
           <Checks checks={s.exercise.checks} report={report} watch={setWatching} />
+          {report?.warnings && <p>{noted(report.warnings)}</p>}
           {passed && (
             <div className={`${css.passed} prose`}>
               <Rich text={s.note} lang={lang} />
