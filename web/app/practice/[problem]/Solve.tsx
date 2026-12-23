@@ -60,6 +60,7 @@ export function Solve({ problem: p, lesson, others }: { problem: Problem; lesson
             {...shared}
             step={{ kind: 'own', title: 'Your own program', text: 'Two questions about what you have just written.', count: 2 }}
             task={{ slot, ...p }}
+            skip
             caught={(idea) => setTripped((t) => (t.some((i) => i.id === idea.id) ? t : [...t, idea]))}
             done={() => {
               save((s) => ({ solved: { ...s.solved, [p.id]: Date.now() } }))
