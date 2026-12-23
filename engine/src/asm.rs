@@ -456,9 +456,10 @@ impl Asm {
             2 => Ty::Short,
             _ => Ty::Char,
         };
+        let ty = if count == 1 { el } else { el.array(count) };
         for (w, line) in waiting.drain(..) {
             self.labels.insert(w.clone(), DATA + start as u32);
-            self.data_labels.push((w, line, DATA + start as u32, el.clone().array(count)));
+            self.data_labels.push((w, line, DATA + start as u32, ty.clone()));
         }
         Ok(())
     }
@@ -490,6 +491,11 @@ impl Asm {
         // Labels that are called, exported or named main are functions; the rest are places to jump to.
         let mut called: HashSet<&str> = HashSet::from(["main"]);
         called.extend(self.globl.iter().map(|s| s.as_str()));
+        // Without a main, the code is the function its first label names.
+        let top = self.labels.iter().find(|(_, a)| **a == TEXT).map(|(n, _)| n.as_str());
+        if !self.labels.contains_key("main") {
+            called.extend(top);
+        }
         for l in &self.lines {
             if let ("call" | "tail" | "jal", Some((Arg::Val(Val { sym: Some(s), .. }), _))) =
                 (l.name.as_str(), l.args.last())
@@ -616,7 +622,7 @@ impl Asm {
             spans,
             data_ptrs,
             read_only: u32::MAX,
-            entry: if main.is_some() { entry } else { TEXT },
+            entry: if main.or(top.map(|_| TEXT)).is_some() { entry } else { TEXT },
             exit_at: entry + 4,
             stop_at,
             funcs,
