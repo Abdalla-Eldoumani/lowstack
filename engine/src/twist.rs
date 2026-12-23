@@ -7,7 +7,7 @@ use crate::libc;
 use crate::types::Ty;
 
 /// Every idea that can be acted out, here or in the code generator.
-pub const TWISTS: [&str; 38] = [
+pub const TWISTS: [&str; 39] = [
     "only-what-it-names",
     "stays-inside",
     "locals-last",
@@ -42,6 +42,7 @@ pub const TWISTS: [&str; 38] = [
     "bits-come-first",
     "starts-fresh",
     "text-compares",
+    "same-is-one",
     "counts-the-zero",
     "star-plus",
     "columns-first",
@@ -419,12 +420,14 @@ impl Twist<'_> {
                 }
                 _ => same(EK::Bin(op, a, b)),
             },
-            ("counts-the-zero", EK::Call { f, args, tmp }) => {
-                let counts = matches!(f.k, EK::Func(i) if Some(i) == self.strlen);
+            (idea @ ("counts-the-zero" | "same-is-one"), EK::Call { f, args, tmp }) => {
+                let (about, op, n) =
+                    if idea == "same-is-one" { (self.strcmp, BinOp::Eq, 0) } else { (self.strlen, BinOp::Add, 1) };
+                let meant = matches!(f.k, EK::Func(i) if Some(i) == about);
                 let call = EK::Call { f, args, tmp };
-                if counts {
+                if meant {
                     let whole = |k| Box::new(Expr { k, ty: ty.clone(), sp });
-                    hit(EK::Bin(BinOp::Add, whole(call), whole(EK::Num(1))))
+                    hit(EK::Bin(op, whole(call), whole(EK::Num(n))))
                 } else {
                     same(call)
                 }
