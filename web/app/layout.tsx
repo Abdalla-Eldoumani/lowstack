@@ -10,9 +10,13 @@ const recursive = localFont({
 })
 
 export const metadata: Metadata = {
+  // A link that somebody shares shows a picture, and that needs a whole address.
+  metadataBase: new URL(process.env.SITE_URL || 'https://abdalla-eldoumani.github.io'),
   title: { default: 'Lowstack: see what your C program does to the machine', template: '%s | Lowstack' },
   description:
     'Run C and RISC-V assembly in the browser, watch every value move through memory, and answer questions about your own program.',
+  openGraph: { siteName: 'Lowstack', type: 'website' },
+  twitter: { card: 'summary_large_image' },
 }
 
 export const viewport: Viewport = {
