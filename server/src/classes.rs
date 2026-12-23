@@ -53,7 +53,10 @@ pub async fn create(State(app): State<App>, user: User, Json(j): Json<NewClass>)
         .call(move |c| {
             let t = c.transaction()?;
             t.execute("INSERT INTO classes VALUES (?, ?, ?, ?, ?)", params![id, title, term, code, now()])?;
-            t.execute("INSERT INTO members VALUES (?, ?, 1, ?)", params![id, user.id, now()])?;
+            t.execute(
+                "INSERT INTO members (class, user, teaches, made) VALUES (?, ?, 1, ?)",
+                params![id, user.id, now()],
+            )?;
             Ok(t.commit()?)
         })
         .await?;
@@ -78,7 +81,7 @@ pub async fn join(State(app): State<App>, user: User, Json(j): Json<Code>) -> Re
                 .ok_or_else(|| Error::bad("No class has this code. Check it with your instructor."))?;
             // Joining twice changes nothing, least of all for an instructor.
             c.execute(
-                "INSERT INTO members VALUES (?, ?, 0, ?) ON CONFLICT DO NOTHING",
+                "INSERT INTO members (class, user, teaches, made) VALUES (?, ?, 0, ?) ON CONFLICT DO NOTHING",
                 params![class, user.id, now()],
             )?;
             Ok(class)
@@ -117,11 +120,11 @@ pub async fn show(State(app): State<App>, user: User, Path(id): Path<String>) ->
             let mut out = json!({ "id": id, "name": name, "term": term, "teaches": teacher, "assignments": assignments });
             if teacher {
                 let mut q = c.prepare_cached(
-                    "SELECT users.id, name, email, teaches FROM members JOIN users ON users.id = members.user WHERE class = ? ORDER BY teaches DESC, name",
+                    "SELECT users.id, name, email, teaches, extra FROM members JOIN users ON users.id = members.user WHERE class = ? ORDER BY teaches DESC, name",
                 )?;
                 let people: Vec<Value> = q
                     .query_map([&id], |r| {
-                        Ok(json!({ "id": r.get::<_, i64>(0)?, "name": r.get::<_, String>(1)?, "email": r.get::<_, String>(2)?, "teaches": r.get::<_, bool>(3)? }))
+                        Ok(json!({ "id": r.get::<_, i64>(0)?, "name": r.get::<_, String>(1)?, "email": r.get::<_, String>(2)?, "teaches": r.get::<_, bool>(3)?, "extra": r.get::<_, i64>(4)? }))
                     })?
                     .collect::<Result<_, _>>()?;
                 out["code"] = code.into();
@@ -132,29 +135,54 @@ pub async fn show(State(app): State<App>, user: User, Path(id): Path<String>) ->
         .await
 }
 
-#[derive(Deserialize)]
-pub struct Role {
-    teaches: bool,
+/// The minutes of a check for one person, rounded up to a whole one.
+pub fn minutes_for(c: &Connection, class: &str, user: i64, minutes: u32) -> Result<u32, Error> {
+    let extra: u32 =
+        c.query_row("SELECT extra FROM members WHERE class = ? AND user = ?", params![class, user], |r| r.get(0))?;
+    Ok((minutes * (100 + extra)).div_ceil(100))
 }
 
-/// Lets somebody in the class teach it too, or takes that back.
-pub async fn promote(
+#[derive(Deserialize)]
+pub struct Change {
+    teaches: Option<bool>,
+    extra: Option<u32>,
+}
+
+/// Lets somebody in the class teach it too, or takes that back. Or gives somebody more time in checks.
+pub async fn change(
     State(app): State<App>,
     user: User,
     Path((id, who)): Path<(String, i64)>,
-    Json(j): Json<Role>,
+    Json(j): Json<Change>,
 ) -> Result<Json<Value>, Error> {
+    if j.extra.is_some_and(|e| e > 300) {
+        return Err(Error::bad("More time is between 0 and 300 percent."));
+    }
     app.db
         .call(move |c| {
             must_teach(c, &id, user.id)?;
             if who == user.id {
                 return Err(Error::Conflict("Ask another instructor to change your own role.".into()));
             }
-            let n =
-                c.execute("UPDATE members SET teaches = ? WHERE class = ? AND user = ?", params![j.teaches, id, who])?;
+            let t = c.transaction()?;
+            let n = t.execute(
+                "UPDATE members SET teaches = coalesce(?, teaches), extra = coalesce(?, extra) WHERE class = ? AND user = ?",
+                params![j.teaches, j.extra, id, who],
+            )?;
             if n == 0 {
                 return Err(Error::NotFound);
             }
+            // It may be remembered only when the check has begun, so a check that is under way gets longer too.
+            if let Some(extra) = j.extra {
+                t.execute(
+                    "UPDATE sittings SET until = began + 60 * ((k.minutes * (100 + ?3) + 99) / 100)
+                     FROM checks k, assignments a
+                     WHERE user = ?2 AND done IS NULL AND k.assignment = sittings.assignment
+                       AND a.id = sittings.assignment AND a.class = ?1",
+                    params![id, who, extra],
+                )?;
+            }
+            t.commit()?;
             Ok(Json(json!({})))
         })
         .await
