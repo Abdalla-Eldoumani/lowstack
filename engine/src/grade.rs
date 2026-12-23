@@ -5,7 +5,7 @@ use crate::findings::{Finding, Level};
 use crate::float::show_real;
 use crate::isa::FA0;
 use crate::lexer::{lex, Tok};
-use crate::machine::{Arg, Call, End, Inputs, Limits, Run};
+use crate::machine::{Arg, Call, End, Event, Inputs, Limits, Run};
 use crate::program::{SCREEN, SCREEN_END, SCREEN_SIDE};
 use crate::types::Ty;
 use crate::{build_for, Lang, Problem};
@@ -59,15 +59,20 @@ pub enum Test {
     Avoids {
         word: String,
     },
-    /// What the LEDs show at these moments, in milliseconds.
+    /// What the LEDs show at these moments, in milliseconds. With `events`, somebody presses other
+    /// buttons than in the rest of the checks.
     Leds {
         at: Vec<(u32, u32)>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        events: Option<Vec<Event>>,
     },
     /// What the screen shows at this moment. A row has a hexadecimal digit for every dot, `.` for a
     /// black one, and `?` for one that does not matter. So do dots that are left out.
     Screen {
         ms: u32,
         rows: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        events: Option<Vec<Event>>,
     },
     /// It gets by with this much work.
     Work {
@@ -187,8 +192,8 @@ pub fn grade(source: &str, ex: &Exercise) -> Report {
                 };
                 (ok, detail, Some(i))
             }
-            Test::Leds { at } => {
-                let i = go(&mut runs, given.clone());
+            Test::Leds { at, events } => {
+                let i = go(&mut runs, pressing(&given, events));
                 let r = &runs[i].1;
                 let shown = |ms: u32| r.pins.iter().rev().find(|p| p.0 <= ms as u64 * 1000).map_or(0, |p| p.1);
                 let miss = at.iter().find(|(ms, v)| shown(*ms) != *v);
@@ -206,8 +211,8 @@ pub fn grade(source: &str, ex: &Exercise) -> Report {
                     (None, None) => (true, "The LEDs change when they should.".into(), Some(i)),
                 }
             }
-            Test::Screen { ms, rows } => {
-                let i = go(&mut runs, given.clone());
+            Test::Screen { ms, rows, events } => {
+                let i = go(&mut runs, pressing(&given, events));
                 let r = &runs[i].1;
                 let wanted = rows.iter().enumerate().flat_map(|(y, row)| {
                     row.chars()
@@ -318,6 +323,12 @@ pub fn grade(source: &str, ex: &Exercise) -> Report {
     }
     let warnings = program.warnings.clone();
     Report { passed: results.iter().all(|r| r.passed), problem: None, warnings, results }
+}
+
+fn pressing(given: &Inputs, events: &Option<Vec<Event>>) -> Inputs {
+    let mut inputs = given.clone();
+    inputs.events = events.clone().unwrap_or(inputs.events);
+    inputs
 }
 
 impl Exercise {
