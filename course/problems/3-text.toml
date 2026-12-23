@@ -1,0 +1,315 @@
+[[problem]]
+id = "count-a-letter"
+topic = "text"
+level = 1
+title = "How many of them?"
+text = '''
+Give back how often the letter `c` comes up in the text `s`.
+'''
+start = '''
+int count(char *s, char c) {
+    return 0;
+}
+'''
+solution = '''
+int count(char *s, char c) {
+    int n = 0;
+    for (int i = 0; s[i] != '\0'; i++) {
+        if (s[i] == c) {
+            n++;
+        }
+    }
+    return n;
+}
+'''
+hints = ["Nobody tells you how long the text is. It ends where you find `'\\0'`."]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "Four of them", kind = "returns", call = { name = "count", args = ["Mississippi", 115] }, value = 4 },
+    { name = "None", kind = "returns", call = { name = "count", args = ["Calgary", 122] }, value = 0 },
+    { name = "An empty text", kind = "returns", call = { name = "count", args = ["", 97] }, value = 0 },
+    { name = "Never outside of the text", kind = "clean" },
+]
+
+[[problem]]
+id = "louder"
+topic = "text"
+level = 1
+title = "Louder"
+text = '''
+Turn every small letter of the text into a capital. Leave everything else alone. Do it in the text itself, and without the library.
+
+In ASCII, `'a'` is 32 more than `'A'`, and it is the same distance for all the others.
+'''
+start = '''
+void louder(char *s) {
+    for (int i = 0; s[i] != '\0'; i++) {
+        s[i] = s[i] - 32;
+    }
+}
+'''
+solution = '''
+void louder(char *s) {
+    for (int i = 0; s[i] != '\0'; i++) {
+        if (s[i] >= 'a' && s[i] <= 'z') {
+            s[i] = s[i] - 32;
+        }
+    }
+}
+'''
+hints = ["Ask whether it is a small letter first. Letters are numbers, so you can compare them with `'a'` and `'z'`."]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "Small letters", kind = "leaves", call = { name = "louder", args = ["hey"] }, arg = 0, want = "HEY" },
+    { name = "The rest stays", kind = "leaves", call = { name = "louder", args = ["Room 101, please!"] }, arg = 0, want = "ROOM 101, PLEASE!" },
+    { name = "Without toupper", kind = "avoids", word = "toupper" },
+]
+
+[[problem]]
+id = "count-the-words"
+topic = "text"
+level = 2
+title = "How many words?"
+text = '''
+Give back the number of words in `s`. Words are separated by spaces, sometimes by more than one, and there can be spaces at the beginning and at the end as well.
+'''
+start = '''
+int words(char *s) {
+    int n = 1;
+    for (int i = 0; s[i] != '\0'; i++) {
+        if (s[i] == ' ') {
+            n++;
+        }
+    }
+    return n;
+}
+'''
+solution = '''
+int words(char *s) {
+    int n = 0;
+    int inside = 0;
+    for (int i = 0; s[i] != '\0'; i++) {
+        if (s[i] == ' ') {
+            inside = 0;
+        } else if (!inside) {
+            inside = 1;
+            n++;
+        }
+    }
+    return n;
+}
+'''
+hints = [
+    "Do not count the spaces. Count the places where a word begins.",
+    "A word begins at a letter if there was a space before it, or nothing at all. Remember in a variable whether you are inside a word.",
+]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "Three words", kind = "returns", call = { name = "words", args = ["see you later"] }, value = 3 },
+    { name = "Too many spaces", kind = "returns", call = { name = "words", args = ["  see   you "] }, value = 2 },
+    { name = "Nothing but spaces", kind = "returns", call = { name = "words", args = ["   "] }, value = 0 },
+    { name = "An empty text", kind = "returns", call = { name = "words", args = [""] }, value = 0 },
+]
+
+[[problem]]
+id = "same-both-ways"
+topic = "text"
+level = 2
+title = "The same both ways"
+text = '''
+Give back 1 if the text reads the same from both sides, like `level`, and 0 if not.
+'''
+start = '''
+int mirror(char *s) {
+    return 0;
+}
+'''
+solution = '''
+int mirror(char *s) {
+    int end = 0;
+    while (s[end] != '\0') {
+        end++;
+    }
+    for (int i = 0; i < end / 2; i++) {
+        if (s[i] != s[end - 1 - i]) {
+            return 0;
+        }
+    }
+    return 1;
+}
+'''
+hints = [
+    "First find out how long it is.",
+    "Then compare the first with the last, and move inwards. As soon as two are different, you know the answer.",
+    "The last letter is at `end - 1`. At `end` there is the zero.",
+]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "level", kind = "returns", call = { name = "mirror", args = ["level"] }, value = 1 },
+    { name = "noon", kind = "returns", call = { name = "mirror", args = ["noon"] }, value = 1 },
+    { name = "never", kind = "returns", call = { name = "mirror", args = ["never"] }, value = 0 },
+    { name = "A single letter", kind = "returns", call = { name = "mirror", args = ["x"] }, value = 1 },
+    { name = "Never outside of the text", kind = "clean" },
+]
+
+[[problem]]
+id = "read-a-number"
+topic = "text"
+level = 2
+title = "What atoi does"
+text = '''
+Turn a text such as `"472"` into the number 472. There can be a minus sign in front. Stop at the first thing that is not a digit.
+
+Do it without the library.
+'''
+start = '''
+int number(char *s) {
+    return 0;
+}
+'''
+solution = '''
+int number(char *s) {
+    int minus = s[0] == '-';
+    int n = 0;
+    for (int i = minus; s[i] >= '0' && s[i] <= '9'; i++) {
+        n = 10 * n + (s[i] - '0');
+    }
+    return minus ? -n : n;
+}
+'''
+hints = [
+    "The letter `'7'` is not the number 7. The number is `'7' - '0'`.",
+    "With every new digit, what you have so far becomes ten times as much: first 4, then 47, then 472.",
+]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "Three digits", kind = "returns", call = { name = "number", args = ["472"] }, value = 472 },
+    { name = "Below zero", kind = "returns", call = { name = "number", args = ["-15"] }, value = -15 },
+    { name = "Something comes after it", kind = "returns", call = { name = "number", args = ["20 km"] }, value = 20 },
+    { name = "No number at all", kind = "returns", call = { name = "number", args = ["km"] }, value = 0 },
+    { name = "Without the library", kind = "avoids", word = "atoi strtol sscanf" },
+]
+
+[[problem]]
+id = "cut-the-end"
+topic = "text"
+level = 2
+title = "Cut off the end"
+text = '''
+Somebody typed spaces after the name. Remove all spaces at the end of the text, and leave those in between.
+'''
+start = '''
+void trim(char *s) {
+
+}
+'''
+solution = '''
+void trim(char *s) {
+    int end = 0;
+    while (s[end] != '\0') {
+        end++;
+    }
+    while (end > 0 && s[end - 1] == ' ') {
+        end--;
+    }
+    s[end] = '\0';
+}
+'''
+hints = [
+    "To make a text shorter, put a `'\\0'` where it should end.",
+    "Go to the end first, and then back for as long as there is a space. Take care when there is nothing but spaces.",
+]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "Two spaces", kind = "leaves", call = { name = "trim", args = ["Ada L  "] }, arg = 0, want = "Ada L" },
+    { name = "Nothing to cut", kind = "leaves", call = { name = "trim", args = ["Ada"] }, arg = 0, want = "Ada" },
+    { name = "Nothing but spaces", kind = "leaves", call = { name = "trim", args = ["   "] }, arg = 0, want = "" },
+    { name = "Never outside of the text", kind = "clean" },
+]
+
+[[problem]]
+id = "copy-what-fits"
+topic = "text"
+level = 3
+title = "Copy what fits"
+text = '''
+Copy `from` into `to`. There are only `room` bytes, and the zero at the end needs one of them. If the text is too long, copy as much of it as fits, and still end it properly.
+
+Give back 1 if all of it fitted, and 0 if not. `room` is at least 1.
+'''
+start = '''
+int copy(char *to, int room, char *from) {
+    int i = 0;
+    while (from[i] != '\0') {
+        to[i] = from[i];
+        i++;
+    }
+    to[i] = '\0';
+    return 1;
+}
+'''
+solution = '''
+int copy(char *to, int room, char *from) {
+    int i = 0;
+    while (from[i] != '\0' && i + 1 < room) {
+        to[i] = from[i];
+        i++;
+    }
+    to[i] = '\0';
+    return from[i] == '\0';
+}
+'''
+hints = [
+    "The loop has to stop for a second reason: when there is only one byte left.",
+    "After the loop, `from[i]` tells you whether you got to the end of the text.",
+]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "It fits", kind = "returns", call = { name = "copy", args = ["........", 8, "Oslo"] }, value = 1 },
+    { name = "It fits exactly", kind = "leaves", call = { name = "copy", args = ["....", 5, "Oslo"] }, arg = 0, want = "Oslo" },
+    { name = "One too many", kind = "leaves", call = { name = "copy", args = ["...", 4, "Oslo"] }, arg = 0, want = "Osl" },
+    { name = "And it says so", kind = "returns", call = { name = "copy", args = ["...", 4, "Oslo"] }, value = 0 },
+    { name = "Never outside of the text", kind = "clean" },
+]
+
+[[problem]]
+id = "in-sixteens"
+topic = "text"
+level = 3
+title = "Written in sixteens"
+text = '''
+Write `n` into `out` as eight hexadecimal digits, for example `0000beef`. Use small letters, and end the text properly. `out` has room for nine bytes.
+'''
+start = '''
+void hex(unsigned int n, char *out) {
+    out[0] = '\0';
+}
+'''
+solution = '''
+void hex(unsigned int n, char *out) {
+    for (int i = 0; i < 8; i++) {
+        out[i] = "0123456789abcdef"[n >> (28 - 4 * i) & 15];
+    }
+    out[8] = '\0';
+}
+'''
+hints = [
+    "Each digit stands for 4 bits. The first one is `n >> 28`, the next one `n >> 24 & 15`, and so on.",
+    "To get from a number to its digit, look it up in the text `\"0123456789abcdef\"`.",
+]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "beef", kind = "leaves", call = { name = "hex", args = [48879, "........"] }, arg = 1, want = "0000beef" },
+    { name = "Zero", kind = "leaves", call = { name = "hex", args = [0, "........"] }, arg = 1, want = "00000000" },
+    { name = "All bits", kind = "leaves", call = { name = "hex", args = [-1, "........"] }, arg = 1, want = "ffffffff" },
+    { name = "Without the library", kind = "avoids", word = "sprintf snprintf" },
+    { name = "Never outside of the text", kind = "clean" },
+]
