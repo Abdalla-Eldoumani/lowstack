@@ -35,7 +35,7 @@ title = "The second byte"
 text = "Two bytes arrived from the network, `02` and `c8`. The second one says how long the message is. `c8` is 200 in decimal. What does this print?"
 program = "minus"
 ask = { kind = "prints", line = 6 }
-note = "A message of -56 bytes. Whatever comes from outside belongs into an `unsigned char`, and then this cannot happen."
+note = "A message of -56 bytes. Keep whatever comes from outside in an `unsigned char`, and this cannot happen."
 
 [[step]]
 kind = "read"
