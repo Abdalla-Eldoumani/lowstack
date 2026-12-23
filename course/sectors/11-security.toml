@@ -1,6 +1,24 @@
 id = "security"
 title = "Security close to the machine"
 short = "Finding the mistake before somebody with worse intentions does."
+picture = [
+    "................",
+    ".....777777.....",
+    "....77....77....",
+    "...77......77...",
+    "...77......77...",
+    "...77......77...",
+    "..eeeeeeeeeeee..",
+    "..eeeeeeeeeeee..",
+    "..eeeee66eeeee..",
+    "..eeee6666eeee..",
+    "..eeeee66eeeee..",
+    "..eeeee66eeeee..",
+    "..eeeeeeeeeeee..",
+    "..eeeeeeeeeeee..",
+    "................",
+    "................",
+]
 what = '''
 You read programs with one question in mind: what happens if this is not what it claims to be? A length, a name, a file, an update. When you find something, you prove that it is real, and then you help to repair it.
 '''
@@ -11,7 +29,7 @@ day = [
     "Write down what you found, so that a busy developer understands it and repairs it this week.",
 ]
 honest = '''
-Only 10 of the 65 postings ask for C. Most security work is about web services and cloud systems, in Python and Go. If you want to work on memory mistakes, search for the words vulnerability research, product security and firmware.
+Only 11 of the 80 postings ask for C. Most security work is about web services and cloud systems, in Python and Go. If you want to work on memory mistakes, search for the words vulnerability research, product security and firmware.
 
 One rule stands above all of this. Only test what belongs to you, or what you have been invited to test. Anything else is a crime in Canada, under section 342.1 of the Criminal Code.
 '''
@@ -19,13 +37,13 @@ One rule stands above all of this. Only test what belongs to you, or what you ha
 [[stages]]
 title = "Know the mistakes by heart"
 why = "Microsoft counted in 2019 that about seven in ten of its security holes were memory mistakes. There are only a handful of kinds, and you can learn to see each one."
-lessons = ["past-the-end", "strings", "frames", "heap", "dangling", "small-numbers", "return-address", "too-much-said"]
+lessons = ["past-the-end", "strings", "frames", "heap", "dangling", "small-numbers", "wrapped-size", "return-address", "too-much-said", "timing"]
 build = "Take the change that repaired Heartbleed, which is public, and explain it to someone who has never written C. Two pages, with your own drawing of the memory."
 
 [[stages]]
 title = "Read without the source"
-why = "7 of the 65 ask for reverse engineering. What you find in a program you cannot read the source of is assembly."
-lessons = ["registers", "load-store", "branches", "walk-array", "calls", "keep-promises", "from-c"]
+why = "10 of the 80 ask for reverse engineering. What you find in a program you cannot read the source of is assembly."
+lessons = ["registers", "load-store", "branches", "walk-array", "calls", "keep-promises", "from-c", "decode"]
 elsewhere = [
     { topic = "The tool that turns machine code back into something readable", source = "Ghidra", url = "https://github.com/NationalSecurityAgency/ghidra" },
     { topic = "Hundreds of exercises in a place that was built to be attacked, free, from Arizona State University", source = "pwn.college", url = "https://pwn.college/dojos" },
@@ -34,7 +52,7 @@ build = "Compile ten small programs of your own, throw the source away, and get 
 
 [[stages]]
 title = "Let a machine look"
-why = "8 of the 65 name fuzzing: a program that feeds another one with millions of odd inputs until something gives."
+why = "9 of the 80 name fuzzing: a program that feeds another one with millions of odd inputs until something gives."
 elsewhere = [
     { topic = "How it works, with code you can run in the browser", source = "The Fuzzing Book", url = "https://www.fuzzingbook.org/" },
     { topic = "The tool that is used for real", source = "AFL++", url = "https://github.com/AFLplusplus/AFLplusplus" },
@@ -43,17 +61,17 @@ build = "Fuzz a small open-source program that reads files, on your own computer
 
 [[stages]]
 title = "The rest of the job"
-why = "44 of the 65 ask for Python and 30 for Go. The tools you build around your findings are written in them, and most of what you protect is reached over a network."
+why = "55 of the 80 ask for Python and 34 for Go. The tools you build around your findings are written in them, and most of what you protect is reached over a network."
 build = "A small tool in Python that takes the crashes of your fuzzer, throws out the duplicates and writes a first report."
 
 [asked]
-postings = 65
-companies = 35
-canada = 3
-counted = "2026-12-22"
+postings = 80
+companies = 45
+canada = 4
+counted = "2026-12-23"
 reading = "The languages here are those of the people you help, so Python and Go come first. C is rare, and where it does appear, the work is about exactly the mistakes in our lessons."
-skills = [["Python", 44], ["Go", 30], ["Linux", 19], ["C++", 13], ["C", 10], ["Networks", 10], ["Rust", 9], ["Fuzzing", 8], ["Reverse engineering", 7], ["Memory mistakes by name", 4]]
-common = [["C", 10], ["C++", 13], ["Python", 44], ["Rust", 9], ["Linux", 19], ["Assembly", 1]]
+skills = [["Python", 55], ["Go", 34], ["Kubernetes", 26], ["Linux", 19], ["Protocols such as TCP or DNS", 15], ["C++", 13], ["C", 11], ["Reverse engineering", 10], ["Fuzzing", 9], ["Rust", 8]]
+common = [["C", 11], ["C++", 13], ["Python", 55], ["Rust", 8], ["Linux", 19], ["Assembly", 1]]
 seen = [
     { title = "Security Software Engineering Intern 2027", company = "Verkada", place = "San Mateo", url = "https://job-boards.greenhouse.io/verkada/jobs/5213881007" },
 ]
