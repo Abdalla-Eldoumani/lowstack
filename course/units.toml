@@ -14,7 +14,7 @@ lessons = ["one-line-at-a-time", "addresses", "pointers", "swap", "arrays", "poi
 id = "lifetime"
 title = "How long things last"
 intro = "Variables that vanish when a function returns, memory that stays until you give it back, and the bugs in between."
-lessons = ["frames", "static", "recursion", "function-pointers", "heap", "dangling", "lists"]
+lessons = ["frames", "static", "recursion", "function-pointers", "heap", "dangling", "lists", "pool"]
 
 [[unit]]
 id = "numbers"
@@ -38,7 +38,7 @@ lessons = ["blink", "button", "bounce", "two-things", "state-machine"]
 id = "attack"
 title = "When someone wants it to break"
 intro = "The same mistakes as before, seen by a person who is looking for them."
-lessons = ["return-address", "too-much-said"]
+lessons = ["return-address", "too-much-said", "wrapped-size", "timing"]
 
 [[unit]]
 id = "pictures"
@@ -50,7 +50,7 @@ lessons = ["picture", "line", "moving", "life", "game"]
 id = "finding"
 title = "Finding things fast"
 intro = "Count what a program has to do, and then make it do less. Halving, sorting into drawers, trees, and the memory that is close by."
-lessons = ["count-work", "binary-search", "hash-table", "tree", "cache"]
+lessons = ["count-work", "binary-search", "merge", "hash-table", "tree", "cache"]
 
 [[unit]]
 id = "messages"
@@ -62,10 +62,28 @@ lessons = ["packing", "ring-buffer", "framing", "checksum", "lost"]
 id = "machines"
 title = "Programs that run programs"
 intro = "Compilers, interpreters and processors look like magic from outside. Write a small one of each."
-lessons = ["tokens", "calculator", "small-processor", "decode"]
+lessons = ["tokens", "calculator", "small-processor", "decode", "who-runs-next"]
 
 [[unit]]
 id = "steady"
 title = "Keeping things where they should be"
 intro = "A heater, a cart on a rail, and a sensor that trembles. What your program does changes what it measures next."
 lessons = ["noisy", "thermostat", "stopping"]
+
+[[unit]]
+id = "gates"
+title = "Below the processor"
+intro = "A chip is made of tiny circuits that know one rule each, and of a clock. Add two numbers with them, build a world out of one byte, and keep a number safe in space."
+lessons = ["adder", "rooms", "vote"]
+
+[[unit]]
+id = "learning"
+title = "Numbers that learn"
+intro = "What is under a neural network: a rule that learns from mistakes, numbers squeezed into a single byte, and a great deal of multiplying in the right order."
+lessons = ["neuron", "eight-bits", "matrix"]
+
+[[unit]]
+id = "lasting"
+title = "Data that lasts"
+intro = "What it takes to keep things: a note that survives a power cut, and a way to say the same with fewer bytes."
+lessons = ["append-log", "squeeze"]
