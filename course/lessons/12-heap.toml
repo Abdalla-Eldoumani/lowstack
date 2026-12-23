@@ -80,7 +80,7 @@ That is the whole contract. In 2019 Microsoft counted what its security team had
 kind = "predict"
 title = "Making it bigger"
 text = '''
-`realloc` gives you a larger block with the old contents in it. Where is the new block?
+`realloc` gives you a larger block with the old contents in it. It has to find room for it first.
 '''
 program = "grow"
 ask = { kind = "target", line = 8 }
