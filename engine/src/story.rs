@@ -3,6 +3,7 @@
 use crate::isa::{Fmt, A0, RA, REGS, SP};
 use crate::machine::{End, Obj, Run};
 use crate::program::*;
+use crate::questions::place;
 use crate::types::Ty;
 use crate::view::{show_value, PointState};
 use crate::Lang;
@@ -25,7 +26,7 @@ impl Run {
         // What changed, named from where the step ran.
         for (name, _, now) in self.changed_variables(k) {
             if entered.is_none() {
-                say.push(format!("{name} {now}."));
+                say.push(format!("{} {now}.", place(&name)));
             }
         }
         for b in self.blocks.iter().filter(|b| b.freed == Some(k as u32)) {
@@ -45,7 +46,7 @@ impl Run {
                 (_, true) => "so the loop runs its body",
                 (_, false) => "so the loop is over",
             };
-            say.push(format!("{what} is {yes}, {next}."));
+            say.push(format!("`{what}` is {yes}, {next}."));
         }
         if let Some(i) = entered {
             say.push(self.call_story(i as u32, k));
@@ -55,9 +56,9 @@ impl Run {
         for i in left {
             let f = &self.p.funcs[self.frames[i].func];
             if f.ret == Ty::Void {
-                say.push(format!("{} is finished, and its variables are gone.", f.name));
+                say.push(format!("`{}` is finished, and its variables are gone.", f.name));
             } else {
-                say.push(format!("{} gives back {}.", f.name, self.returned(i, k)));
+                say.push(format!("`{}` gives back {}.", f.name, self.returned(i, k)));
             }
         }
         if k + 2 == self.steps.len() && matches!(self.end, End::Exit { .. }) {
@@ -83,10 +84,10 @@ impl Run {
                 }
                 let path = self.path(ty, name.to_string(), a - base) + suffix;
                 let now = match t {
-                    Ty::Ptr(_) => match self.points(self.peek(a, 4), self.peek_obj(a), k + 1) {
+                    Ty::Ptr(t) => match self.points(self.peek(a, 4), self.peek_obj(a), k + 1, Some(t)) {
                         Some(p) if p.state == PointState::Null => "is now NULL".to_string(),
                         Some(p) if p.state == PointState::Wild => format!("now holds {:#06x}", p.addr),
-                        Some(p) => format!("now points to {}", p.to),
+                        Some(p) => format!("now points to {}", place(&p.to)),
                         None => "changed".into(),
                     },
                     _ => format!("is now {}", self.show(t, a)),
@@ -111,9 +112,11 @@ impl Run {
             // A block has no name of its own, so use the words the line used for it.
             let name = self
                 .stored_expression(k)
-                .unwrap_or_else(|| self.target_name(Obj::Block(i as u32), (*w).max(b.start), k));
-            let now = match self.points(self.peek(*w, 4), self.peek_obj(*w), k + 1) {
-                Some(p) if matches!(p.state, PointState::Ok | PointState::End) => format!("now points to {}", p.to),
+                .unwrap_or_else(|| self.target_name(Obj::Block(i as u32), (*w).max(b.start), k, None));
+            let now = match self.points(self.peek(*w, 4), self.peek_obj(*w), k + 1, None) {
+                Some(p) if matches!(p.state, PointState::Ok | PointState::End) => {
+                    format!("now points to {}", place(&p.to))
+                }
                 _ => format!("is now {}", self.peek(*w, 4) as i32),
             };
             out.push((name, *w, now));
@@ -177,20 +180,30 @@ impl Run {
             .map(|l| {
                 let a = f.top.wrapping_add(l.off as u32);
                 match &l.ty {
-                    Ty::Ptr(_) => match self.points(self.peek(a, 4), self.peek_obj(a), usize::MAX >> 1) {
-                        Some(p) if p.state == PointState::Null => format!("{} as NULL", l.name),
-                        Some(p) => format!("{} pointing to {}", l.name, p.to),
-                        None => l.name.clone(),
+                    Ty::Ptr(t) => match self.points(self.peek(a, 4), self.peek_obj(a), usize::MAX >> 1, Some(t)) {
+                        Some(p) if p.state == PointState::Null => format!("`{}` as NULL", l.name),
+                        Some(p) => {
+                            // Callers like to use the same name for the thing itself.
+                            let same = p.to.split(['.', '[']).next() == Some(&l.name);
+                            let whose = match self.peek_obj(a) {
+                                Obj::Local { frame, .. } if same => {
+                                    format!(" in `{}`", self.p.funcs[self.frames[frame as usize].func].name)
+                                }
+                                _ => String::new(),
+                            };
+                            format!("`{}` pointing to {}{whose}", l.name, place(&p.to))
+                        }
+                        None => format!("`{}`", l.name),
                     },
-                    t if t.is_scalar() => format!("{} = {}", l.name, self.show(t, a)),
-                    _ => format!("its own copy of {}", l.name),
+                    t if t.is_scalar() => format!("`{}` = {}", l.name, self.show(t, a)),
+                    _ => format!("its own copy of `{}`", l.name),
                 }
             })
             .collect();
         match args.as_slice() {
-            [] => format!("{} starts.", func.name),
-            [one] => format!("{} starts with {one}.", func.name),
-            [most @ .., last] => format!("{} starts with {} and {last}.", func.name, most.join(", ")),
+            [] => format!("`{}` starts.", func.name),
+            [one] => format!("`{}` starts with {one}.", func.name),
+            [most @ .., last] => format!("`{}` starts with {} and {last}.", func.name, most.join(", ")),
         }
     }
 
@@ -198,10 +211,10 @@ impl Run {
         let ty = &self.p.funcs[self.frames[frame].func].ret;
         let v = self.reg(A0);
         match ty {
-            Ty::Ptr(_) => match self.points(v, self.reg_obj(A0), k + 1) {
+            Ty::Ptr(t) => match self.points(v, self.reg_obj(A0), k + 1, Some(t)) {
                 Some(p) if p.state == PointState::Null => "NULL".into(),
                 Some(p) if p.state == PointState::Wild => format!("{v:#06x}"),
-                Some(p) => format!("the address of {}", p.to),
+                Some(p) => format!("the address of {}", place(&p.to)),
                 None => format!("{v:#06x}"),
             },
             Ty::Struct(_) => "a struct".into(),
@@ -221,11 +234,12 @@ impl Run {
         match ins.fmt() {
             Fmt::Store => {
                 let at = self.reg(ins.rs1).wrapping_add(ins.imm as u32);
-                let to = self.whose(at).map_or(format!("memory at {at:#06x}"), |w| format!("{w}, at {at:#06x}"));
-                say.push(format!("{} goes into {to}.", name(ins.rs2)));
+                let to =
+                    self.whose(at).map_or(format!("memory at {at:#06x}"), |w| format!("{}, at {at:#06x}", place(&w)));
+                say.push(format!("`{}` goes into {to}.", name(ins.rs2)));
             }
             Fmt::Branch => {
-                let is = |r: u8| format!("{} is {}", name(r), self.reg(r) as i32);
+                let is = |r: u8| format!("`{}` is {}", name(r), self.reg(r) as i32);
                 let facts = match (ins.rs1, ins.rs2) {
                     (a, 0) | (0, a) => is(a),
                     (a, b) => format!("{} and {}", is(a), is(b)),
@@ -236,13 +250,16 @@ impl Run {
                 });
             }
             Fmt::J | Fmt::Jalr if ins.rd == RA => {
-                let f = self.p.func_at(next.pc).map_or(format!("{:#06x}", next.pc), |f| self.p.funcs[f].name.clone());
+                let f = self
+                    .p
+                    .func_at(next.pc)
+                    .map_or(format!("{:#06x}", next.pc), |f| format!("`{}`", self.p.funcs[f].name));
                 if self.frames.iter().any(|f| f.entered as usize == k) {
-                    say.push(format!("{f} starts. ra keeps the address to come back to, {:#06x}.", self.reg(RA)));
+                    say.push(format!("{f} starts. `ra` keeps the address to come back to, {:#06x}.", self.reg(RA)));
                 }
             }
             Fmt::Jalr if ins.rs1 == RA => say.push(format!(
-                "It goes back to the address in ra{}.",
+                "It goes back to the address in `ra`{}.",
                 if next.point == u32::MAX { String::new() } else { format!(", which is line {}", line(next.pc)) }
             )),
             Fmt::J | Fmt::Jalr => say.push(format!("It jumps to line {}.", line(next.pc))),
@@ -250,15 +267,15 @@ impl Run {
             _ => {
                 let (r, v) = (ins.rd, self.reg(ins.rd));
                 let to = self
-                    .points(v, self.reg_obj(r), k + 1)
+                    .points(v, self.reg_obj(r), k + 1, None)
                     .filter(|p| p.state == PointState::Ok || p.state == PointState::End)
                     .map(|p| p.to);
                 let still = if self.changes(k).0.contains(&r) { "is now" } else { "is still" };
                 say.push(match to {
                     _ if r == 0 => String::new(),
-                    Some(t) => format!("{} {still} {v:#06x}, the address of {t}.", name(r)),
-                    None if r == SP => format!("sp {still} {v:#06x}."),
-                    None => format!("{} {still} {}.", name(r), v as i32),
+                    Some(t) => format!("`{}` {still} {v:#06x}, the address of {}.", name(r), place(&t)),
+                    None if r == SP => format!("`sp` {still} {v:#06x}."),
+                    None => format!("`{}` {still} {}.", name(r), v as i32),
                 });
             }
         }
