@@ -1,0 +1,130 @@
+id = "past-the-end"
+title = "One step too far"
+minutes = 9
+can = "explain how writing past an array damages a variable you never mentioned, and find the line that did it."
+after = ["pointer-steps"]
+
+[programs]
+ledger = '''
+#include <stdio.h>
+
+int main(void) {
+    int total = 100;
+    int sales[4];
+    for (int i = 0; i <= 4; i++) {
+        sales[i] = 7;
+    }
+    printf("total is %d\n", total);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "predict"
+title = "A number that changes by itself"
+text = '''
+`total` is set to 100 on line 4 and never assigned again. This compiles without an error.
+
+What does it print?
+'''
+program = "ledger"
+ask = { kind = "prints", line = 9 }
+note = "No crash, no message, just a wrong number. On your own computer it might print 100, or 7, or something else, depending on how the compiler arranged the variables that day."
+
+[[step]]
+kind = "predict"
+title = "Find the culprit"
+text = "Something wrote over `total`. Read the program again and point at the line."
+program = "ledger"
+ask = { kind = "culprit", line = 7, time = 5 }
+
+[[step]]
+kind = "watch"
+title = "Catch it in the act"
+text = '''
+Go to the round where `i` is 4 and look at what is stored right after `sales[3]`.
+'''
+program = "ledger"
+from = { line = 7, time = 4 }
+until = { line = 9 }
+notice = "`sales[4]` is a perfectly good address. It is where `total` lives. C does not check, and neither does the processor. This machine does, which is why you got a message."
+
+[[step]]
+kind = "read"
+title = "Why nobody notices"
+text = '''
+In 2007 a group at Ohio State University built checks like this machine's into the pointers their students used. In one year 139 students made 2,765 pointer mistakes. About five out of six, they estimated, would have gone unnoticed without the checks.
+
+That is what makes these mistakes expensive. The line that fails is rarely the line that is wrong. You look at `total`, and `total` is innocent.
+
+When a variable has a value nobody gave it, look at its neighbours in memory, and at every loop that writes to them.
+'''
+
+[[step]]
+kind = "write"
+title = "Fix it, then harden it"
+text = '''
+Fix the loop. Then finish `put`, which stores a value only when the index is one the array has.
+
+It should give back 1 when it stored something and 0 when it refused.
+'''
+start = '''
+#include <stdio.h>
+
+int put(int a[], int n, int i, int value) {
+    a[i] = value;
+    return 1;
+}
+
+int main(void) {
+    int total = 100;
+    int sales[4];
+    for (int i = 0; i <= 4; i++) {
+        put(sales, 4, i, 7);
+    }
+    printf("total is %d\n", total);
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+int put(int a[], int n, int i, int value) {
+    if (i < 0 || i >= n) {
+        return 0;
+    }
+    a[i] = value;
+    return 1;
+}
+
+int main(void) {
+    int total = 100;
+    int sales[4];
+    for (int i = 0; i < 4; i++) {
+        put(sales, 4, i, 7);
+    }
+    printf("total is %d\n", total);
+    return 0;
+}
+'''
+hints = [
+    "Four elements are numbered 0 to 3, so the loop should stop before 4.",
+    "In `put`, there are two ways for an index to be wrong: too big, and below zero.",
+    "`if (i < 0 || i >= n) return 0;` before anything is stored.",
+]
+note = "Java and Python do this check on every access. C leaves it to you, because it costs an instruction or two each time, and in 1972 that mattered."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "total stays 100", kind = "prints", text = "total is 100" },
+    { name = "put accepts the last element", kind = "returns", call = { name = "put", args = [[0, 0, 0], 3, 2, 5] }, value = 1 },
+    { name = "put refuses one past the end", kind = "returns", call = { name = "put", args = [[0, 0, 0], 3, 3, 5] }, value = 0 },
+    { name = "put refuses a negative index", kind = "returns", call = { name = "put", args = [[0, 0, 0], 3, -1, 5] }, value = 0 },
+    { name = "Nothing goes wrong in memory", kind = "clean" },
+]
+
+[[source]]
+fact = "139 students, 2,765 pointer mistakes in a year, and about five out of six would have gone unnoticed."
+from = "B. Adcock and others, Which pointer errors do students make?, SIGCSE 2007"
+url = "https://doi.org/10.1145/1227310.1227317"
