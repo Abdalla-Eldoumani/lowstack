@@ -44,8 +44,6 @@ kind = "predict"
 title = "Commit to an answer"
 text = '''
 `swap` keeps one value, overwrites it, then uses what it kept. You wrote exactly that a few lessons ago, and it worked.
-
-What does this program print?
 '''
 program = "broken"
 ask = { kind = "prints", line = 13 }
@@ -66,7 +64,7 @@ notice = "There are four boxes, not two. Calling a function in C makes new varia
 kind = "predict"
 title = "One of each"
 text = '''
-This function gets a number and an address. Which of its two changes will `main` notice?
+This function gets a number and an address, and changes both. Think about which of the two changes `main` will notice.
 '''
 program = "half"
 ask = { kind = "prints", line = 12 }
