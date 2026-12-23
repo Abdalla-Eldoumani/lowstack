@@ -1,5 +1,6 @@
 [[problem]]
 id = "count-a-letter"
+after = "strings"
 topic = "text"
 level = 1
 title = "How many of them?"
@@ -34,6 +35,7 @@ checks = [
 
 [[problem]]
 id = "louder"
+after = "strings"
 topic = "text"
 level = 1
 title = "Louder"
@@ -69,6 +71,7 @@ checks = [
 
 [[problem]]
 id = "count-the-words"
+after = "strings"
 topic = "text"
 level = 2
 title = "How many words?"
@@ -116,6 +119,7 @@ checks = [
 
 [[problem]]
 id = "same-both-ways"
+after = "strings"
 topic = "text"
 level = 2
 title = "The same both ways"
@@ -158,6 +162,7 @@ checks = [
 
 [[problem]]
 id = "read-a-number"
+after = "strings"
 topic = "text"
 level = 2
 title = "What atoi does"
@@ -197,6 +202,7 @@ checks = [
 
 [[problem]]
 id = "cut-the-end"
+after = "strings"
 topic = "text"
 level = 2
 title = "Cut off the end"
@@ -235,6 +241,7 @@ checks = [
 
 [[problem]]
 id = "copy-what-fits"
+after = "same-text"
 topic = "text"
 level = 3
 title = "Copy what fits"
@@ -281,6 +288,7 @@ checks = [
 
 [[problem]]
 id = "in-sixteens"
+after = "fields"
 topic = "text"
 level = 3
 title = "Written in sixteens"
