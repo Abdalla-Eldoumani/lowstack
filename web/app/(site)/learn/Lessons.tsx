@@ -64,7 +64,11 @@ export function Lessons({ units, outline }: { units: Unit[]; outline: Outline[] 
                       {l.can.slice(1)}
                     </span>
                     <span className={css.time}>
-                      {state === 'done' ? 'done' : state === 'begun' ? `at step ${Math.min((mine?.at ?? 0) + 1, l.steps)} of ${l.steps}` : `${l.minutes} min`}
+                      {state === 'done'
+                        ? 'done'
+                        : state === 'begun'
+                          ? `at step ${Math.min((mine?.at ?? 0) + 1, l.steps)} of ${l.steps}`
+                          : `${l.minutes} min`}
                     </span>
                   </Link>
                 </li>
