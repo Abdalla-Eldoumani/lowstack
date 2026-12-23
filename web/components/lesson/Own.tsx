@@ -5,7 +5,7 @@ import type { Step } from '@/lib/course'
 import type { Exercise, Idea, Lang } from '@/lib/engine'
 import { useSaved } from '@/lib/progress'
 import { useRun } from '@/lib/useMachine'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Frame } from './Frame'
 import { JobBar } from './JobBar'
 import { Predict } from './Predict'
@@ -17,19 +17,28 @@ interface Props {
   lang: Lang
   ready: boolean
   focus: boolean
+  /** Go straight on if there is nothing in the program to ask about. */
+  skip?: boolean
   caught: (idea: Idea) => void
   done: () => void
 }
 
 /** Questions about the program somebody has just written. The same code gets the same questions. */
-export function Own({ step: s, task, lang, ready, focus, caught, done }: Props) {
+export function Own({ step: s, task, lang, ready, focus, skip, caught, done }: Props) {
   const source = useSaved().code[task.slot] ?? task.solution
   const [now, setNow] = useState(0)
   const run = useRun(ready, source, lang, task.exercise.inputs, task.exercise.millis ?? 0)
   const seed = useMemo(() => [...source].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7), [source])
   const questions = useMemo(() => run.machine?.quiz(seed, s.count) ?? [], [run.machine, seed, s.count])
   const q = questions[now]
+  const nothing = skip === true && run.machine !== null && questions.length === 0
+  useEffect(() => {
+    if (nothing) done()
+    // Once. What `done` does has nothing to do with it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nothing])
 
+  if (nothing) return null
   if (!q) {
     return (
       <Frame
