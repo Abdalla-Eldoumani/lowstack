@@ -2,6 +2,7 @@ id = "return-address"
 title = "The address made of letters"
 minutes = 9
 can = "explain how a text that is too long takes over a program, and close the hole."
+terms = ["stack smashing", "buffer overflow", "exploit", "strcpy"]
 after = ["strings", "frames"]
 
 [programs]
