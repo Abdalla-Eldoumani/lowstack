@@ -15,6 +15,7 @@ import { JobBar } from './JobBar'
 import css from './Lesson.module.css'
 import { useClock } from '@/lib/useClock'
 import { usePlay } from '@/lib/usePlay'
+import { useWhenReady } from '@/lib/useWhenReady'
 
 interface Props {
   /** Where the code is kept between visits. */
@@ -41,12 +42,11 @@ export function Write({ slot, step: s, lang, ready, focus, done }: Props) {
     setReport(null)
     setWatching(null)
   }
-  const check = () => {
-    if (!ready) return
+  const check = useWhenReady(ready, () => {
     setWatching(null)
     setTried(tried + 1)
     setReport(grade(source, s.exercise))
-  }
+  })
 
   const passed = report?.passed === true
   const good = report?.results.filter((r) => r.passed).length ?? 0
@@ -61,7 +61,7 @@ export function Write({ slot, step: s, lang, ready, focus, done }: Props) {
         : undefined
 
   const bar = !ready ? (
-    <JobBar job="Starting the machine." action="Run the checks" act={() => undefined} waiting />
+    <JobBar job="Starting the machine." action="Run the checks" act={check} waiting />
   ) : passed ? (
     <JobBar mood="good" job="All checks pass." action="Continue" act={done} />
   ) : report?.problem ? (
