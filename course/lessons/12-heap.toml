@@ -1,0 +1,160 @@
+id = "heap"
+title = "Memory you have to ask for"
+minutes = 9
+can = "get memory that outlives the function that asked for it, and give it back."
+after = ["recursion"]
+
+[programs]
+ask = '''
+#include <stdio.h>
+#include <stdlib.h>
+
+int *countdown(int n) {
+    int *list = malloc(n * sizeof(int));
+    for (int i = 0; i < n; i++) {
+        list[i] = n - i;
+    }
+    return list;
+}
+
+int main(void) {
+    int *a = countdown(3);
+    int *b = countdown(5);
+    printf("%d %d\n", a[0], b[0]);
+    free(a);
+    free(b);
+    return 0;
+}
+'''
+grow = '''
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(void) {
+    int *old = malloc(2 * sizeof(int));
+    old[0] = 10;
+    old[1] = 20;
+    int *new = realloc(old, 4 * sizeof(int));
+    new[2] = 30;
+    printf("%d %d\n", new[0], new[2]);
+    free(new);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "watch"
+title = "A block that stays"
+text = '''
+`malloc` finds a free block of the size you ask for, in a different part of memory called the heap, and gives you its address.
+
+Run until `countdown` has returned and `main` is about to call it again.
+'''
+program = "ask"
+until = { line = 14 }
+notice = "`countdown` is gone, and so is its variable `list`. The block is still there, because nobody has freed it, and `a` holds its address. If `a` were lost now, no one could ever find the block again."
+
+[[step]]
+kind = "watch"
+title = "Two lists, one function"
+text = "Carry on to the end, and see when each block goes away."
+program = "ask"
+from = { line = 14 }
+until = { line = 0 }
+notice = "The function's own array could never do this, because every call would use the same place. Each `malloc` gives a new block, and you decide when it ends."
+
+[[step]]
+kind = "read"
+title = "Three rules, no exceptions"
+text = '''
+Every block you get from `malloc` is yours until you call `free` on it. **Free it once**, not zero times and not twice.
+
+**After `free`, forget the address.** The pointer still holds it, and it still looks fine.
+
+**Check for `NULL`.** `malloc` can fail, and then it gives you a pointer to nothing.
+
+That is the whole contract. In 2019 Microsoft counted what its security team had been fixing for years: about seven holes in ten were memory mistakes, the kind you meet in this unit and the last one.
+'''
+
+[[step]]
+kind = "predict"
+title = "Making it bigger"
+text = '''
+`realloc` gives you a larger block with the old contents in it. Where is the new block?
+'''
+program = "grow"
+ask = { kind = "target", line = 8 }
+note = "There was no room to grow in place, so it moved, copied the two numbers, and freed the old block. `old` still holds the old address, and is now poison. That is why people write `p = realloc(p, n)`, after checking the result."
+
+[[step]]
+kind = "write"
+title = "Join two words"
+text = '''
+Write `join`. It gives back a new string made of `a` followed by `b`, in memory of exactly the right size.
+
+Then make `main` free what it was given.
+'''
+start = '''
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+char *join(const char *a, const char *b) {
+
+    return NULL;
+}
+
+int main(void) {
+    char *word = join("low", "stack");
+    printf("%s\n", word);
+
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+char *join(const char *a, const char *b) {
+    char *both = malloc(strlen(a) + strlen(b) + 1);
+    if (both == NULL) {
+        return NULL;
+    }
+    strcpy(both, a);
+    strcat(both, b);
+    return both;
+}
+
+int main(void) {
+    char *word = join("low", "stack");
+    printf("%s\n", word);
+    free(word);
+    return 0;
+}
+'''
+hints = [
+    "How many bytes do both texts need together? Do not forget the byte that ends it.",
+    "`malloc(strlen(a) + strlen(b) + 1)`, then `strcpy` the first and `strcat` the second.",
+    "In `main`, call `free(word)` after the `printf`, once you no longer need it.",
+]
+note = "The missing `+ 1` may be the most common mistake in the history of C. It writes one zero byte past the block, and usually nothing happens, for years."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "It prints lowstack", kind = "prints", text = "lowstack" },
+    { name = "The block is given back", kind = "uses", word = "free" },
+    { name = "The block is exactly big enough", kind = "clean" },
+]
+
+[[step]]
+kind = "own"
+title = "About your own program"
+text = "Two questions about your `join`."
+count = 2
+
+[[source]]
+fact = "About 70% of the vulnerabilities Microsoft gives a number each year are memory safety mistakes."
+from = "Microsoft Security Response Center, A proactive approach to more secure code, July 2019"
+url = "https://www.microsoft.com/en-us/msrc/blog/2019/07/a-proactive-approach-to-more-secure-code"
