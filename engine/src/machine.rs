@@ -166,9 +166,9 @@ pub enum World {
     /// A room, in tenths of a degree. Light 0 is the heater, which could make it `power` warmer than
     /// outside if it stayed on for ever. After `slow` milliseconds it is two thirds of the way there.
     Room { start: i32, outside: i32, power: i32, slow: i32, noise: i32 },
-    /// A cart on a rail, in millimetres. Light 0 drives it forwards and light 1 backwards, both with
-    /// `force` millimetres per second more every second. Left alone it rolls out in about `slow`
-    /// milliseconds.
+    /// A cart on a rail of a metre, in millimetres. Light 0 drives it forwards and light 1 backwards,
+    /// both with `force` millimetres per second more every second. Left alone it rolls out in about
+    /// `slow` milliseconds.
     Cart { start: i32, force: i32, slow: i32, noise: i32 },
 }
 
@@ -181,6 +181,7 @@ struct Motion {
 }
 /// Whole numbers all the way, so that every computer gets the same world.
 const FINE: i64 = 1 << 32;
+const RAIL: i64 = 1000;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Call {
@@ -219,11 +220,14 @@ pub struct Limits {
     pub output: u32,
     /// The wrong idea this run acts out, or nothing.
     pub believes: &'static str,
+    /// Remember only the present. Such a run takes no room, so a board may be busy for as long as
+    /// `millis` allows. Nobody can look back at it.
+    pub forget: bool,
 }
 
 impl Default for Limits {
     fn default() -> Self {
-        Limits { steps: 100_000, instructions: 20_000_000, millis: 60_000, output: 20_000, believes: "" }
+        Limits { steps: 100_000, instructions: 20_000_000, millis: 60_000, output: 20_000, believes: "", forget: false }
     }
 }
 
@@ -237,6 +241,9 @@ pub struct Work {
     /// line any more.
     pub misses: u32,
 }
+
+/// Asking the clock over and over is what a board does while it waits, so it may do more of it.
+const BUSY_BOARD: u64 = 40_000_000;
 
 /// A processor keeps the lines of memory it used last. Real ones keep more of them.
 const LINE: u32 = 64;
@@ -252,6 +259,8 @@ pub struct Run {
     pub inputs: Inputs,
     pub limits: Limits,
     pub steps: Vec<Step>,
+    /// How many steps there have been, also when they were not kept.
+    taken: u32,
     pub frames: Vec<Frame>,
     pub blocks: Vec<Block>,
     /// What each block holds, told by the first pointer that kept its address.
@@ -340,7 +349,8 @@ impl Run {
 
     /// A run that goes on for as long as somebody is watching. It remembers nothing but the present.
     pub fn live(p: Program, inputs: Inputs) -> Run {
-        let limits = Limits { steps: u32::MAX, instructions: u64::MAX, millis: u32::MAX, ..Limits::default() };
+        let limits =
+            Limits { steps: u32::MAX, instructions: u64::MAX, millis: u32::MAX, forget: true, ..Limits::default() };
         let mut r = Run::blank(p, inputs, limits, false);
         r.load();
         r.on = r.start().is_ok();
@@ -365,6 +375,7 @@ impl Run {
             inputs,
             limits,
             steps: vec![],
+            taken: 0,
             frames: vec![],
             blocks: vec![],
             kinds: vec![],
@@ -849,9 +860,10 @@ impl Run {
     // ---- running
 
     pub(crate) fn begin_step(&mut self, point: u32, pc: u32, frame: u32) {
-        if self.on {
+        if self.limits.forget {
             self.steps.clear();
         }
+        self.taken += 1;
         self.steps.push(Step {
             point,
             pc,
@@ -882,7 +894,7 @@ impl Run {
             }
         }
         if m.point != 0 {
-            if self.steps.len() as u32 >= self.limits.steps {
+            if self.taken >= self.limits.steps && !(self.limits.forget && self.board) {
                 return self.stop(End::Steps);
             }
             if self.micros / 1000 >= self.limits.millis as u64 {
@@ -1158,7 +1170,8 @@ impl Run {
         if to > from {
             return Ok(());
         }
-        if self.time > self.limits.instructions {
+        let most = if self.limits.forget && self.board { BUSY_BOARD } else { 0 };
+        if self.time > self.limits.instructions.max(most) {
             return self.stop(End::Steps);
         }
         if self.clock_read {
@@ -1289,6 +1302,9 @@ impl Run {
                 World::Cart { force, slow, .. } => {
                     m.speed += (on(0) - on(1)) * (force as i64 * FINE / 1_000_000) - m.speed / slow.max(1) as i64;
                     m.at += m.speed;
+                    if !(0..=RAIL * FINE).contains(&m.at) {
+                        (m.at, m.speed) = (m.at.clamp(0, RAIL * FINE), 0);
+                    }
                 }
             }
             let v = (m.at / FINE) as i32;
