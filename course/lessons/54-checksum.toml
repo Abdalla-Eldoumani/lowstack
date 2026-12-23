@@ -2,6 +2,7 @@ id = "checksum"
 title = "Did it arrive in one piece?"
 minutes = 12
 can = "work out a CRC, and say why a simple sum is not enough."
+terms = ["CRC", "checksum", "error detection", "data integrity"]
 after = ["packing", "bits"]
 
 [programs]
