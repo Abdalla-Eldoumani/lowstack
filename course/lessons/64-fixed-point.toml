@@ -1,0 +1,102 @@
+id = "fixed-point"
+title = "Fractions on a chip that has none"
+minutes = 11
+can = "calculate with fractions using nothing but whole numbers."
+after = ["fractions", "bits"]
+
+[programs]
+tenth = '''
+#include <stdio.h>
+
+int main(void) {
+    int price = 1000;
+    int seventy = price * 179 >> 8;
+    printf("%d\n", seventy);
+    return 0;
+}
+'''
+cents = '''
+#include <stdio.h>
+
+int main(void) {
+    int width = 384;
+    int height = 640;
+    int area = width * height >> 8;
+    printf("%d.%02d\n", area >> 8, (area & 255) * 100 >> 8);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "Count in cents"
+text = '''
+Many small processors cannot calculate with a `double`. There is no circuit for it on the chip. The compiler then puts in a function that does it step by step with whole numbers, and a single addition takes dozens of instructions.
+
+But you know a way around that from everyday life. Nobody needs fractions to add up prices. You count in cents, and put the point in at the very end.
+
+Programs do the same, only they do not use hundredths. They use 256ths, because dividing by 256 is a shift by 8. So 1.0 is kept as 256, 1.5 as 384 and 0.25 as 64. This is called **fixed point**. The point is always in the same place, between bit 7 and bit 8.
+'''
+
+[[step]]
+kind = "predict"
+title = "Seventy percent"
+text = "0.7 is about 179 out of 256. What is 70 percent of 1000?"
+program = "tenth"
+ask = { kind = "prints", line = 6 }
+note = "Off by one, because 179 out of 256 is not quite 0.7, and the shift throws the rest away. For the brightness of a screen this is good enough. For somebody's salary it is not."
+
+[[step]]
+kind = "watch"
+title = "One and a half times two and a half"
+text = "`width` is 1.5 and `height` is 2.5, both counted in 256ths."
+program = "cents"
+until = { line = 0 }
+panel = "bits"
+notice = "Both numbers carry a factor of 256, so the product has it twice. That is why it is shifted once by 8. Adding does not need that. 384 + 640 is 1024, which is 4.0."
+
+[[step]]
+kind = "write"
+title = "Multiply and round"
+text = '''
+Write `times`, which multiplies two such numbers. Then write `whole`, which gives the nearest whole number, so 1.5 becomes 2 and 1.49 becomes 1.
+'''
+start = '''
+int times(int a, int b) {
+    return a * b;
+}
+
+int whole(int a) {
+    return a >> 8;
+}
+'''
+solution = '''
+int times(int a, int b) {
+    return a * b >> 8;
+}
+
+int whole(int a) {
+    return (a + 128) >> 8;
+}
+'''
+hints = [
+    "The product has the factor 256 twice. Take it out once.",
+    "`a >> 8` always rounds down. Add one half before you shift, and one half is 128.",
+]
+note = "Keep an eye on the size. In 32 bits, `a * b` runs over as soon as the two numbers are about 180 each, because 180 is kept as 46,080. Real programs use a wider number for the step in between."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "1.5 times 2 is 3", kind = "returns", call = { name = "times", args = [384, 512] }, value = 768 },
+    { name = "0.5 times 0.5 is 0.25", kind = "returns", call = { name = "times", args = [128, 128] }, value = 64 },
+    { name = "-1.5 times 2 is -3", kind = "returns", call = { name = "times", args = [-384, 512] }, value = -768 },
+    { name = "1.5 becomes 2", kind = "returns", call = { name = "whole", args = [384] }, value = 2 },
+    { name = "1.49 becomes 1", kind = "returns", call = { name = "whole", args = [381] }, value = 1 },
+    { name = "7 stays 7", kind = "returns", call = { name = "whole", args = [1792] }, value = 7 },
+]
+
+[[source]]
+fact = "The two RISC-V cores of the Raspberry Pi Pico 2 have no unit for floating point."
+from = "Raspberry Pi, RP2350 datasheet, chapter 3.8, Hazard3 processor"
+url = "https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf"
