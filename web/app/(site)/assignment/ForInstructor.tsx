@@ -1,11 +1,12 @@
 'use client'
 
 import css from '@/components/class/class.module.css'
+import { Beliefs } from '@/components/class/Beliefs'
 import { Review } from '@/components/class/Review'
 import { Code } from '@/components/Code'
 import { Given } from '@/components/Given'
 import { Checks } from '@/components/lesson/Write'
-import { Inline, Rich } from '@/components/Rich'
+import { Rich } from '@/components/Rich'
 import { api, type AssignmentView, type GivenView, type Reviewed, said, type Student, useFetched, when } from '@/lib/api'
 import type { Report } from '@/lib/engine'
 import Link from 'next/link'
@@ -20,6 +21,8 @@ export function ForInstructor({ a, again }: { a: AssignmentView; again: () => vo
   const students = a.students ?? []
   const handed = students.filter((s) => s.handedIn).length
   const checked = students.filter((s) => s.check?.done).length
+  // The tests alone would have said that these students are fine.
+  const unsure = students.filter((s) => s.check?.done && s.passed === s.total && s.check.right * 2 < s.check.asked)
 
   // While a check is open the numbers change every few seconds.
   useEffect(() => {
@@ -64,20 +67,24 @@ export function ForInstructor({ a, again }: { a: AssignmentView; again: () => vo
             Every wrong answer in the lab check that comes from a known wrong idea is counted here, once for each student. This is what to
             talk about next time.
           </p>
-          <ul className={css.ideas}>
-            {a.ideas?.map(({ idea, students: n }) => (
-              <li key={idea.id}>
-                <q>
-                  <Inline text={idea.says} />
-                </q>
-                <span className={css.boxes} role="img" aria-label={`${n} of ${checked} students`}>
-                  {Array.from({ length: checked }, (_, i) => (
-                    <i key={i} className={i < n ? css.on : undefined} />
-                  ))}
-                </span>
-                <span>
-                  {n} of {checked}. <Inline text={idea.truth} />
-                </span>
+          <Beliefs ideas={a.ideas ?? []} of={checked} />
+        </section>
+      )}
+
+      {unsure.length > 0 && (
+        <section className={css.part}>
+          <h2>Worth a conversation</h2>
+          <p className="prose">
+            Their program passes every check, and they could answer fewer than half of the questions about it. That can be a bad day, or it
+            can be a program that they do not understand yet. The tests alone would not have shown it.
+          </p>
+          <ul className={css.names}>
+            {unsure.map((s) => (
+              <li key={s.id}>
+                <button type="button" className="quiet" onClick={() => setWho(s)}>
+                  {s.name}
+                </button>
+                , {s.check?.right} of {s.check?.asked}
               </li>
             ))}
           </ul>
@@ -154,7 +161,11 @@ export function ForInstructor({ a, again }: { a: AssignmentView; again: () => vo
               <button
                 type="button"
                 className="key small"
-                onClick={() => act(api('DELETE', `/assignments/${a.id}`), () => window.location.assign(`${process.env.BASE_PATH}/class/?id=${a.class.id}`))}
+                onClick={() =>
+                  act(api('DELETE', `/assignments/${a.id}`), () =>
+                    window.location.assign(`${process.env.BASE_PATH}/class/?id=${a.class.id}`),
+                  )
+                }
               >
                 Yes, delete it with everything handed in
               </button>
@@ -183,7 +194,8 @@ function CheckSwitch({ a, act }: { a: AssignmentView; act: (p: Promise<unknown>)
           <div>
             <h2>The lab check is open</h2>
             <p style={{ color: 'inherit' }}>
-              Write this code on the board. {a.check?.questions} questions, {a.check?.minutes} minutes for each student from when they begin.
+              Write this code on the board. {a.check?.questions} questions, {a.check?.minutes} minutes for each student from when they
+              begin.
             </p>
           </div>
           <p className={css.code}>{a.check?.code}</p>
@@ -203,18 +215,36 @@ function CheckSwitch({ a, act }: { a: AssignmentView; act: (p: Promise<unknown>)
           <div style={{ maxWidth: '34rem' }}>
             <h2>Lab check</h2>
             <p style={{ color: 'inherit' }}>
-              Every student gets a few questions about the program they handed in themselves. Open it when you are in the room with them, and
-              close it when the last one is done. They see the answers after that.
+              Every student gets a few questions about the program they handed in themselves. Open it when you are in the room with them,
+              and close it when the last one is done. They see the answers after that.
             </p>
           </div>
           <div className={css.inline}>
             <div>
               <label htmlFor={`${id}q`}>Questions</label>
-              <input id={`${id}q`} name="questions" type="number" className="field" min={1} max={8} defaultValue={a.check?.questions ?? 3} required />
+              <input
+                id={`${id}q`}
+                name="questions"
+                type="number"
+                className="field"
+                min={1}
+                max={8}
+                defaultValue={a.check?.questions ?? 3}
+                required
+              />
             </div>
             <div>
               <label htmlFor={`${id}m`}>Minutes</label>
-              <input id={`${id}m`} name="minutes" type="number" className="field" min={1} max={90} defaultValue={a.check?.minutes ?? 8} required />
+              <input
+                id={`${id}m`}
+                name="minutes"
+                type="number"
+                className="field"
+                min={1}
+                max={90}
+                defaultValue={a.check?.minutes ?? 8}
+                required
+              />
             </div>
             <button type="submit" className={`key ${a.check ? 'second' : ''}`}>
               {a.check ? 'Open it again' : 'Open it'}
@@ -228,7 +258,9 @@ function CheckSwitch({ a, act }: { a: AssignmentView; act: (p: Promise<unknown>)
 
 function OneStudent({ a, s, act }: { a: AssignmentView; s: Student; act: (p: Promise<unknown>) => void }) {
   const { data: work } = useFetched<{ source: string; report: Report; made: number }>(`/assignments/${a.id}/submissions/${s.id}`)
-  const { data: sat } = useFetched<{ source: string; given: GivenView; review: Reviewed[] }>(s.check ? `/assignments/${a.id}/sittings/${s.id}` : null)
+  const { data: sat } = useFetched<{ source: string; given: GivenView; review: Reviewed[] }>(
+    s.check ? `/assignments/${a.id}/sittings/${s.id}` : null,
+  )
   const heading = useRef<HTMLHeadingElement>(null)
   // It opens below the table, so take the reader there once it has its size.
   const here = work !== null && (sat !== null || !s.check)
