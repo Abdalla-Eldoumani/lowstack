@@ -1,0 +1,137 @@
+id = "noisy"
+title = "A sensor never says the same thing twice"
+minutes = 10
+can = "get a calm number out of a nervous sensor, and choose between an average and a median."
+after = ["bounce", "static"]
+
+[programs]
+average = '''
+#include <stdio.h>
+
+int main(void) {
+    int seen[5] = {500, 502, 999, 498, 501};
+    int sum = 0;
+    for (int i = 0; i < 5; i++) {
+        sum += seen[i];
+    }
+    printf("%d\n", sum / 5);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "Which one is true?"
+text = '''
+Ask a thermometer for the temperature ten times in a row, and you get ten different numbers. The room has not changed. The wire next to it picked up a radio signal, the voltage wobbled, or the sensor itself is not more exact than that.
+
+If a program reacts to every one of those numbers, it reacts to nothing. So the first thing nearly every program does with a sensor is to calm it down.
+'''
+
+[[step]]
+kind = "predict"
+title = "One of them is off"
+text = "Five readings of the same thing. In the third one, something went wrong on the wire. What does the program say?"
+program = "average"
+ask = { kind = "prints", line = 9 }
+
+[[step]]
+kind = "read"
+title = "Average or median"
+text = '''
+600, and not one sensible reading was even close to that. An average is good against a little trembling in both directions, because the errors cancel out. But a single wild number drags it along.
+
+The other way is to sort the readings and to take the one in the middle. That is the **median**, and here it is 501. A wild number ends up at the edge, where nobody looks at it. It does not matter if it was 999 or a million.
+
+So people often do both. A median of three throws out the wild ones, and an average over what is left takes care of the trembling.
+'''
+
+[[step]]
+kind = "write"
+title = "The one in the middle"
+text = '''
+`calm` gets one reading at a time. It remembers the last two and gives back the median of all three. Before there are three, pretend that the first reading was there three times.
+
+`middle` is the part that is missing. Give back whichever of the three numbers is neither the largest nor the smallest.
+'''
+start = '''
+#include <stdio.h>
+
+int middle(int a, int b, int c) {
+    return (a + b + c) / 3;
+}
+
+int calm(int now) {
+    static int one_ago = -1;
+    static int two_ago = -1;
+    if (two_ago < 0) {
+        one_ago = now;
+        two_ago = now;
+    }
+    int m = middle(now, one_ago, two_ago);
+    two_ago = one_ago;
+    one_ago = now;
+    return m;
+}
+
+int main(void) {
+    int seen[] = {500, 502, 999, 498, 501, 3, 505};
+    for (int i = 0; i < 7; i++) {
+        printf("%d ", calm(seen[i]));
+    }
+    printf("\n");
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+int middle(int a, int b, int c) {
+    if (a > b) {
+        int t = a;
+        a = b;
+        b = t;
+    }
+    if (c < a) {
+        return a;
+    }
+    return c < b ? c : b;
+}
+
+int calm(int now) {
+    static int one_ago = -1;
+    static int two_ago = -1;
+    if (two_ago < 0) {
+        one_ago = now;
+        two_ago = now;
+    }
+    int m = middle(now, one_ago, two_ago);
+    two_ago = one_ago;
+    one_ago = now;
+    return m;
+}
+
+int main(void) {
+    int seen[] = {500, 502, 999, 498, 501, 3, 505};
+    for (int i = 0; i < 7; i++) {
+        printf("%d ", calm(seen[i]));
+    }
+    printf("\n");
+    return 0;
+}
+'''
+hints = [
+    "Make sure first that `a` is not larger than `b`. If it is, swap the two.",
+    "Then there are three places where `c` can be. Below `a`, the middle one is `a`. Between them it is `c`. Above `b` it is `b`.",
+]
+note = "The 999 and the 3 are gone. The price is that everything arrives one reading later, and that is always so. The calmer a number is, the older it is."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "No 999 and no 3 in the output", kind = "prints", text = "500 500 502 502 501 498 501" },
+    { name = "The middle of 7, 1 and 4", kind = "returns", call = { name = "middle", args = [7, 1, 4] }, value = 4 },
+    { name = "Of 1, 4 and 7", kind = "returns", call = { name = "middle", args = [1, 4, 7] }, value = 4 },
+    { name = "Of 4, 7 and 1", kind = "returns", call = { name = "middle", args = [4, 7, 1] }, value = 4 },
+    { name = "Of 5, 5 and 2", kind = "returns", call = { name = "middle", args = [5, 5, 2] }, value = 5 },
+]
