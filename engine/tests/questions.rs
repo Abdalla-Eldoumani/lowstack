@@ -306,3 +306,69 @@ fn nobody_can_know_when_a_button_is_read() {
         assert_ne!(q.line, 5, "{}", q.prompt);
     }
 }
+
+/// What line `line` prints, and what somebody with the idea would expect there.
+#[track_caller]
+fn expects(source: &str, line: u32, answer: &str, wrong: &str, id: &str) {
+    has(&ask(&format!("#include <stdio.h>\n{source}"), Kind::Prints, line, ""), answer, &[(wrong, id)]);
+}
+
+#[test]
+fn questions_that_store_or_are_answered_twice() {
+    let source = "int main(void) {\n int x = 5, n = 0;\n if (x = 3)\n  n = 1;\n printf(\"%d %d\\n\", x, n);\n}";
+    expects(source, 6, "3 1", "5 0", "equals-asks");
+    let source = "int main(void) {\n int x = 9;\n if (0 < x < 5)\n  x = 1;\n printf(\"%d\\n\", x);\n}";
+    expects(source, 6, "1", "9", "between");
+    let q = ask("int main(void) {\n int x = 9;\n int in = 0 < x < 5;\n return in;\n}", Kind::Value, 3, "");
+    has(&q, "1", &[("0", "between")]);
+    let source = "int main(void) {\n int s = 90, p = 0;\n if (s >= 80) p += 1;\n else if (s >= 60) p += 2;\n else if (s >= 40) p += 4;\n printf(\"%d\\n\", p);\n}";
+    expects(source, 7, "1", "7", "every-else-runs");
+}
+
+#[test]
+fn where_a_switch_and_a_loop_go_on() {
+    let source = "int main(void) {\n int n = 0;\n switch (1) {\n case 1: n += 1;\n case 2: n += 2;\n break;\n case 3: n += 4;\n }\n printf(\"%d\\n\", n);\n}";
+    expects(source, 10, "3", "1", "case-stops");
+    let source = "int main(void) {\n int n = 0;\n for (int i = 0; i < 6; i++) {\n if (i == 2) continue;\n n += i;\n }\n printf(\"%d\\n\", n);\n}";
+    expects(source, 8, "13", "1", "break-is-continue");
+    let source = "int main(void) {\n int n = 0, a[2] = {0, 7};\n if (a[0] && n++) n = 9;\n printf(\"%d\\n\", n);\n}";
+    expects(source, 5, "0", "1", "both-sides-run");
+}
+
+#[test]
+fn bits_and_bytes_read_wrongly() {
+    let q = ask("int main(void) {\n int x = 3;\n int off = x & 4 == 0;\n return off;\n}", Kind::Value, 3, "");
+    has(&q, "0", &[("1", "bits-come-first")]);
+    let q = ask("int main(void) {\n int n = 3;\n int x = 1 << n + 1;\n return x;\n}", Kind::Value, 3, "");
+    has(&q, "16", &[("9", "bits-come-first")]);
+    let q = ask("int main(void) {\n int n = 3;\n int x = 1 << (n + 1);\n return x;\n}", Kind::Value, 3, "");
+    assert!(q.wrong.iter().all(|w| w.idea.as_deref() != Some("bits-come-first")), "parentheses leave no room for it");
+    let source = "int main(void) {\n char c[2] = \"\\xf0\";\n printf(\"%d\\n\", c[0]);\n}";
+    expects(source, 4, "-16", "240", "bytes-are-positive");
+    let q = ask(".data\nb: .byte 200\n.text\nmain:\n la t0, b\n lb a0, 0(t0)\n ret\n", Kind::Value, 6, "");
+    has(&q, "-56", &[("200", "bytes-are-positive")]);
+}
+
+#[test]
+fn texts_and_tables_read_wrongly() {
+    let source = "#include <string.h>\nint main(void) {\n char a[] = \"cat\", b[] = \"cat\";\n int same = a == b;\n printf(\"%d\\n\", same);\n}";
+    expects(source, 6, "0", "1", "text-compares");
+    let without = source.replace("#include <string.h>\n", "\n");
+    expects(&without, 6, "0", "1", "text-compares");
+    let source = "#include <string.h>\nint main(void) {\n int n = strlen(\"cat\");\n printf(\"%d\\n\", n);\n}";
+    expects(source, 5, "3", "4", "counts-the-zero");
+    let source = "int main(void) {\n int a[3] = {5, 6, 7};\n int *p = a;\n *p++;\n printf(\"%d %d\\n\", a[0], *p);\n}";
+    expects(source, 6, "5 6", "6 6", "star-plus");
+    let source = "int main(void) {\n int a[3][3] = {{1, 2, 3}, {4, 5, 6}, {7, 8, 9}};\n printf(\"%d\\n\", a[0][2]);\n}";
+    expects(source, 4, "3", "7", "columns-first");
+    let q =
+        ask("int main(void) {\n int a[2][2] = {{1, 2}, {3, 4}};\n int x = a[1][0];\n return x;\n}", Kind::Value, 3, "");
+    has(&q, "3", &[("2", "columns-first")]);
+}
+
+#[test]
+fn a_static_variable_keeps_its_value() {
+    let source = "int next(void) {\n static int n = 4;\n n++;\n return n;\n}\nint main(void) {\n next();\n next();\n printf(\"%d\\n\", next());\n}";
+    let source = source.replace("printf(\"%d\\n\", next());", "int x = next();\n printf(\"%d\\n\", x);");
+    expects(&source, 11, "7", "5", "starts-fresh");
+}
