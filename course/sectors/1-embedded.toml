@@ -17,7 +17,7 @@ Our lessons cover the first two stages and the reading of assembly, on a simulat
 [[stages]]
 title = "Memory without guessing"
 why = "78 of the 103 postings ask for C. Registers, data sheets and messages are all made of pointers, structs and bits, so this is where the work happens."
-lessons = ["one-line-at-a-time", "addresses", "pointers", "swap", "arrays", "pointer-steps", "past-the-end", "structs", "bits", "small-numbers", "byte-order"]
+lessons = ["one-line-at-a-time", "addresses", "pointers", "swap", "arrays", "pointer-steps", "past-the-end", "structs", "bits", "small-numbers", "fractions", "byte-order"]
 build = "A ring buffer for bytes in C: put, get, empty, full, and tests for the moment when it wraps around. Nearly every driver has one inside. It fits on one page, and you can explain every line of it to an interviewer."
 
 [[stages]]
