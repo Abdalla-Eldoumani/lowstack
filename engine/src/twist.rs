@@ -283,7 +283,25 @@ impl Twist<'_> {
         matches!(e.k, EK::Local(v) if self.wide.get(v).copied().unwrap_or(false))
     }
 
+    /// Every place in a table is looked for from the outside in, or its two numbers would be swapped twice.
+    fn columns(&mut self, e: &mut Expr) {
+        let (place, value) = match &mut e.k {
+            EK::Deref(p) if e.ty.is_scalar() => (turned(p), Some(p)),
+            EK::PtrAdd { .. } => (turned(e), None),
+            _ => (None, None),
+        };
+        match (place, value) {
+            (Some(place), Some(p)) => **p = place,
+            (Some(place), None) => *e = place,
+            _ => return each_child(e, &mut |x| self.columns(x)),
+        }
+        self.changed = true;
+    }
+
     fn expr(&mut self, e: &mut Expr) {
+        if self.idea == "columns-first" {
+            return self.columns(e);
+        }
         if let ("keeps-fraction", EK::Cast(x), true) = (self.idea, &e.k, e.ty.is_real()) {
             // Whole numbers on their way to a double are taken for doubles all along.
             if x.ty.is_int() && divides(x) {
@@ -438,10 +456,6 @@ impl Twist<'_> {
                     hit(EK::IncDec { lhs: Box::new(there), delta: delta.signum(), post: true })
                 }
                 other => same(EK::Deref(Box::new(other))),
-            },
-            ("columns-first", EK::Deref(p)) => match turned(&p).filter(|_| ty.is_scalar()) {
-                Some(turned) => hit(EK::Deref(Box::new(turned))),
-                None => same(EK::Deref(p)),
             },
             (_, k) => same(k),
         };
