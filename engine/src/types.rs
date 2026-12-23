@@ -12,6 +12,8 @@ pub enum Ty {
     UShort,
     Int,
     UInt,
+    Float,
+    Double,
     Ptr(Arc<Ty>),
     Array(Arc<Ty>, u32),
     Struct(usize),
@@ -42,6 +44,14 @@ pub struct StructDef {
     pub is_union: bool,
 }
 
+impl Field {
+    /// What this member of `whole` is called. In assembly a part is known by how far in it is.
+    pub fn of(&self, whole: &str) -> String {
+        let dot = if self.name.starts_with('+') { "" } else { "." };
+        format!("{whole}{dot}{}", self.name)
+    }
+}
+
 /// An `int a[]` parameter or initialised array whose length is not written.
 pub const UNSIZED: u32 = u32::MAX;
 
@@ -58,8 +68,15 @@ impl Ty {
     pub fn is_ptr(&self) -> bool {
         matches!(self, Ty::Ptr(_))
     }
+    /// A number with a fraction.
+    pub fn is_real(&self) -> bool {
+        matches!(self, Ty::Float | Ty::Double)
+    }
+    pub fn is_num(&self) -> bool {
+        self.is_int() || self.is_real()
+    }
     pub fn is_scalar(&self) -> bool {
-        self.is_int() || self.is_ptr()
+        self.is_num() || self.is_ptr()
     }
     pub fn is_unsigned(&self) -> bool {
         matches!(self, Ty::Bool | Ty::UChar | Ty::UShort | Ty::UInt | Ty::Ptr(_))
@@ -75,7 +92,8 @@ impl Ty {
             Ty::Void | Ty::Func(_) => 1,
             Ty::Bool | Ty::Char | Ty::UChar => 1,
             Ty::Short | Ty::UShort => 2,
-            Ty::Int | Ty::UInt | Ty::Ptr(_) => 4,
+            Ty::Int | Ty::UInt | Ty::Float | Ty::Ptr(_) => 4,
+            Ty::Double => 8,
             Ty::Array(t, n) => t.size(structs).saturating_mul(if *n == UNSIZED { 0 } else { *n }),
             Ty::Struct(i) => structs[*i].size,
         }
@@ -110,10 +128,15 @@ impl Ty {
             Ty::UShort => base("unsigned short"),
             Ty::Int => base("int"),
             Ty::UInt => base("unsigned"),
+            Ty::Float => base("float"),
+            Ty::Double => base("double"),
             Ty::Struct(i) => {
                 let d = &structs[*i];
-                let kw = if d.is_union { "union" } else { "struct" };
-                base(&format!("{kw} {}", d.name))
+                match d.name.as_str() {
+                    "" => base("mixed data"),
+                    "FILE" => base("FILE"),
+                    n => base(&format!("{} {n}", if d.is_union { "union" } else { "struct" })),
+                }
             }
             Ty::Ptr(t) => {
                 let s = format!("*{inner}");
