@@ -2,6 +2,7 @@ id = "blink"
 title = "A light is an address"
 minutes = 9
 can = "make lights do what you want on a small board, by storing numbers at a fixed address."
+terms = ["memory-mapped I/O", "GPIO", "LEDs", "delay"]
 after = ["bits", "pointers"]
 
 [programs]
