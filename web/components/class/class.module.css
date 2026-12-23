@@ -62,7 +62,9 @@
 .code {
   font-size: 2.3rem;
   font-weight: 800;
-  font-variation-settings: 'MONO' 1, 'CASL' 0;
+  font-variation-settings:
+    'MONO' 1,
+    'CASL' 0;
   letter-spacing: 0.12em;
   line-height: 1.1;
 }
@@ -169,7 +171,17 @@
 }
 .test textarea {
   min-height: 3.2rem;
-  font-variation-settings: 'MONO' 1, 'CASL' 0;
+  font-variation-settings:
+    'MONO' 1,
+    'CASL' 0;
+}
+
+.names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s6);
+  padding: 0;
+  list-style: none;
 }
 
 .wide {
@@ -194,37 +206,9 @@
 .table tbody th {
   font-weight: 650;
 }
-
-/* What a class believes: as many boxes as there are students, and those who fell for it filled. */
-.ideas {
-  display: grid;
-  gap: var(--s5);
-  padding: 0;
-  list-style: none;
-}
-.ideas li {
-  display: grid;
-  gap: var(--s1);
-  max-width: 48rem;
-}
-.ideas q {
-  font-size: 1.15rem;
-  font-weight: 720;
-  font-variation-settings: 'MONO' 0, 'CASL' 1;
-}
-.boxes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-  padding-block: 0.25rem;
-}
-.boxes i {
-  width: 0.85rem;
-  height: 0.85rem;
-  border: 1.5px solid var(--ink);
-}
-.boxes .on {
-  background: var(--ink);
+.table tbody :global(.quiet) {
+  margin-block: -0.5rem;
+  font-weight: inherit;
 }
 
 @media (max-width: 60rem) {
