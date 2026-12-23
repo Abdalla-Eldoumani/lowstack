@@ -2,7 +2,7 @@
 
 import { Inline } from '@/components/Rich'
 import { Says } from '@/components/Says'
-import type { Idea } from '@/lib/engine'
+import type { Taught } from '@/lib/course'
 import { TOPICS } from '@/lib/practice'
 import { DAY, useSaved } from '@/lib/progress'
 import Link from 'next/link'
@@ -13,7 +13,7 @@ const when = (due: number, now: number) => {
   return days <= 0 ? 'comes back in your next session' : days === 1 ? 'comes back tomorrow' : `comes back in ${days} days`
 }
 
-export function Practice({ count, ideas }: { count: Record<string, number>; ideas: Idea[] }) {
+export function Practice({ count, ideas }: { count: Record<string, number>; ideas: Taught[] }) {
   const saved = useSaved()
   const now = Date.now()
   const mine = Object.entries(saved.ideas)
@@ -68,6 +68,11 @@ export function Practice({ count, ideas }: { count: Record<string, number>; idea
                 <p>
                   <Inline text={idea.truth} />
                 </p>
+                {idea.lesson && (
+                  <p>
+                    The lesson about it: <Link href={`/learn/${idea.lesson.id}/`}>{idea.lesson.title}</Link>
+                  </p>
+                )}
                 <p className={css.when}>
                   Caught you {memo.missed === 1 ? 'once' : `${memo.missed} times`}, {when(memo.due, now)}.
                 </p>
