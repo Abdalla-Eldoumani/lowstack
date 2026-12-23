@@ -3,6 +3,7 @@
 import { Ask, Explain } from '@/components/Ask'
 import { Code } from '@/components/Code'
 import { Moment, Timeline } from '@/components/Views'
+import { toAnswer } from '@/lib/bring'
 import { type Lang, mark, type Question, type Verdict } from '@/lib/engine'
 import { score } from '@/lib/progress'
 import type { Run } from '@/lib/useMachine'
@@ -54,7 +55,10 @@ export function Predict({ title, text, given: input, source, lang, run, ready, q
   const { machine, wire } = run
 
   const [check, waiting] = useWhenReady(ready || !given.trim(), () => {
-    if (!given.trim()) return setNudge(true)
+    if (!given.trim()) {
+      setNudge(true)
+      return toAnswer()
+    }
     const v = mark(q, given)
     setVerdict(v)
     score(
