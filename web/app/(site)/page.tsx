@@ -54,9 +54,9 @@ export default function Page() {
         <h2>If you teach this</h2>
         <div className={css.words}>
           <p>
-            A program that passes its tests no longer tells you whether the student understands it. Lowstack can ask each student three
-            questions about the code they handed in: what a variable holds on line 14, which line writes past the end, where a pointer
-            leads. The answers come from running that code, so they are marked at once and nobody has to write them.
+            A program that passes its tests no longer tells you whether the student understands it. Lowstack can ask each student about the
+            code they handed in: what a variable holds on line 14, which line writes past the end, where a pointer leads. The answers come
+            from running that code, so they are marked at once and nobody has to write them.
           </p>
           <p>
             <Link href="/teach/">How it works in a course</Link>
