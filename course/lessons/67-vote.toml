@@ -1,0 +1,93 @@
+id = "vote"
+title = "Three copies and a vote"
+minutes = 9
+can = "keep a number safe even if some of its bits change by themselves."
+after = ["adder"]
+
+[programs]
+flip = '''
+#include <stdio.h>
+
+int main(void) {
+    int votes = 1000;
+    votes ^= 1 << 12;
+    printf("%d\n", votes);
+    return 0;
+}
+'''
+most = '''
+int main(void) {
+    int a = 1;
+    int b = 0;
+    int c = 1;
+    int most = a & b | b & c | a & c;
+    return most;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "A bit that changes on its own"
+text = '''
+Tiny particles rain down on us from space. Now and then one of them hits a memory chip in just the wrong place, and a 0 becomes a 1. Nothing is broken afterwards. The number is simply another one.
+
+On the ground this is rare. In orbit there is no air in the way, and it happens all the time. A satellite has to go on working anyway, and nobody can go there and switch it off and on again.
+'''
+
+[[step]]
+kind = "watch"
+title = "One bit out of 32"
+text = "This program does to a number what such a particle does. It turns over bit 12."
+program = "flip"
+until = { line = 6 }
+panel = "bits"
+notice = "The number has grown by exactly 4,096. In 2003 a candidate in Belgium got 4,096 votes too many from a computer that counted. It was noticed because it was more than was possible, and a flipped bit was the only explanation that anybody found."
+
+[[step]]
+kind = "predict"
+title = "Ask three of them"
+text = "The remedy is old. Keep three copies, and believe what at least two of them say. With single bits, a few signs are enough for that."
+program = "most"
+ask = { kind = "value", line = 5 }
+note = "It is 1 if two of the three are 1, no matter which two. If this looks familiar, you have met it before: the carry in an adder is the same thing."
+
+[[step]]
+kind = "write"
+title = "Vote on every bit"
+text = '''
+Write `vote` for whole numbers. Every bit of the answer is what at least two of the three copies have in that place.
+
+Careful: two copies can be damaged at once, each in a different place. Then all three numbers are different, and the right one can still be found.
+'''
+start = '''
+int vote(int a, int b, int c) {
+    if (a == b) {
+        return a;
+    }
+    return c;
+}
+'''
+solution = '''
+int vote(int a, int b, int c) {
+    return a & b | b & c | a & c;
+}
+'''
+hints = [
+    "The comparison looks at whole numbers. You need an answer for each bit on its own.",
+    "`&` and `|` work on all 32 bits at the same time. So what worked for single bits works here without any change.",
+]
+note = "32 votes in five instructions. On a spacecraft the same is done with whole computers: three of them do the same work, and a circuit compares what they say."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "All three agree", kind = "returns", call = { name = "vote", args = [1000, 1000, 1000] }, value = 1000 },
+    { name = "The first one is wrong", kind = "returns", call = { name = "vote", args = [5096, 1000, 1000] }, value = 1000 },
+    { name = "The last one is wrong", kind = "returns", call = { name = "vote", args = [1000, 1000, 992] }, value = 1000 },
+    { name = "Two are wrong, in different places", kind = "returns", call = { name = "vote", args = [1000, 5096, 992] }, value = 1000 },
+]
+
+[[source]]
+fact = "In the Belgian election of May 18, 2003, a candidate in Schaerbeek got 4,096 votes too many, and the experts named a spontaneous change of a bit as the likely cause."
+from = "Report of the experts on the elections of May 18, 2003, to the Belgian parliament, section 5.3.7"
+url = "https://www.dekamer.be/FLWB/PDF/51/0001/51K0001002.pdf"
