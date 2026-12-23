@@ -1,0 +1,37 @@
+.box {
+  max-height: 20rem;
+  margin-bottom: var(--s4);
+  overflow: auto;
+}
+.box table {
+  border-collapse: collapse;
+  color: var(--ink);
+  font-size: 0.86rem;
+  font-variation-settings:
+    'MONO' 1,
+    'CASL' 0;
+  white-space: nowrap;
+}
+.box th,
+.box td {
+  padding: 0.15rem 0.6rem;
+  border-bottom: 1px solid var(--rule);
+  text-align: right;
+}
+.box thead th {
+  font-weight: 700;
+}
+.box thead th[scope='colgroup'] {
+  border-left: 1px solid var(--rule);
+  text-align: left;
+}
+.box tbody th {
+  color: var(--soft);
+  font-weight: 400;
+}
+.box tbody tr[aria-current] {
+  background: var(--mark);
+}
+.box .fresh {
+  font-weight: 800;
+}
