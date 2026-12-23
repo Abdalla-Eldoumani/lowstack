@@ -1,0 +1,84 @@
+id = "networks"
+title = "Networks"
+short = "How a message gets to the other side of the world, and back."
+picture = [
+    "................",
+    "......bb........",
+    ".....bbbb.......",
+    "......bb........",
+    "......77........",
+    ".....7..7.......",
+    "....7....7......",
+    "...7......7.....",
+    "..ee......aa....",
+    ".eeee777.aaaa...",
+    "..ee....7.aa....",
+    "....7....7.7....",
+    ".....7....7.7...",
+    "......7..dd..7..",
+    ".......7dddd..cc",
+    ".........dd...cc",
+]
+what = '''
+You write the programs that carry other people's data: routers, the servers that stand between a website and its visitors, the software that makes one office out of two. Everything reaches you as bytes, late, twice, or not at all, and you make something reliable out of it.
+'''
+day = [
+    "Look at a recording of the traffic to find out which of two computers is not keeping to the rules.",
+    "Take a message apart, and do not believe its length field.",
+    "Find out why a connection is fast in Toronto and slow in Singapore.",
+    "Replace a part of a running network without anybody noticing.",
+]
+honest = '''
+Nearly half of these openings are for people who run networks, not for people who write software for them. For the first kind you need to know routers and routing, and 12 of the 98 name a certificate such as the CCNA. This roadmap is for the second kind. 63 of the 98 ask for at least three years of experience, so many people come here from another job in software.
+'''
+
+[[stages]]
+title = "Bytes on a wire"
+why = "Two computers agree on nothing but bytes. Which one comes first and where a number ends is written down in a standard, and your code has to follow it to the letter."
+lessons = ["arrays", "structs", "bits", "fields", "byte-order", "packing"]
+build = "Record a packet with Wireshark, save its bytes, and write a program that prints who sent it to whom and what kind it is."
+
+[[stages]]
+title = "Make it reliable"
+why = "What you send arrives in pieces, damaged, or not at all. All of the methods against that are simple, and you will meet the same few again and again."
+lessons = ["ring-buffer", "framing", "checksum", "lost", "state-machine"]
+elsewhere = [
+    { topic = "How a program opens a connection, in C, free to read", source = "Beej's Guide to Network Programming", url = "https://beej.us/guide/bgnet/" },
+    { topic = "Write TCP yourself, piece by piece", source = "Stanford CS 144, the lab exercises", url = "https://cs144.github.io/" },
+]
+build = "A chat for two computers that goes on where it stopped after you have pulled out the cable for ten seconds."
+
+[[stages]]
+title = "See what really happens"
+why = "66 of the 98 name protocols such as TCP or DNS, 64 name routing, and 21 want you to have used Wireshark or tcpdump."
+elsewhere = [
+    { topic = "Exercises with real recordings, from the web to 5G", source = "Kurose and Ross, Wireshark labs", url = "https://gaia.cs.umass.edu/kurose_ross/wireshark.php" },
+]
+build = "Record what your browser does when it opens a single page, and explain every line of the first second to somebody who does not study computer science."
+
+[[stages]]
+title = "Do not trust it"
+why = "Whatever comes from outside can be made up by somebody who means you harm."
+lessons = ["past-the-end", "squeeze", "too-much-said", "wrapped-size", "timing"]
+build = "Let a program send random nonsense to your chat for a whole night. In the morning, repair what it found."
+
+[[stages]]
+title = "Fast, inside the system"
+why = "24 of the 98 name the kernel or drivers, and 14 name eBPF or DPDK, two ways to handle packets without the long way through the operating system."
+lessons = ["count-work", "hash-table", "cache"]
+elsewhere = [
+    { topic = "Small programs that run inside the Linux kernel", source = "eBPF, Get started", url = "https://ebpf.io/get-started/" },
+]
+build = "Count packets for each address with a small eBPF program, do the same in an ordinary program, and compare how many each of them can take."
+
+[asked]
+postings = 98
+companies = 45
+canada = 3
+counted = "2026-12-23"
+reading = "Protocols and routing come before any language. Among the languages Python leads, for automation, and then C++, Go and Rust stand close together."
+skills = [["Protocols such as TCP or DNS", 66], ["Routing", 64], ["Linux", 50], ["Python", 45], ["C++", 32], ["Distributed systems", 30], ["Go", 29], ["Rust", 23], ["Wireshark or tcpdump", 21], ["C", 18]]
+common = [["C", 18], ["C++", 32], ["Python", 45], ["Rust", 23], ["Linux", 50], ["Assembly", 1]]
+seen = [
+    { title = "Embedded Software Developer, Network and Payload, Intern, Summer 2027", company = "Astranis", place = "San Francisco", url = "https://job-boards.greenhouse.io/astranis/jobs/4704569006" },
+]
