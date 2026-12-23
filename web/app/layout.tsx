@@ -7,6 +7,8 @@ const recursive = localFont({
   weight: '400 900',
   variable: '--recursive',
   display: 'swap',
+  // The one that stands in for it is in globals.css. This tool only knows how to make one for plain text.
+  adjustFontFallback: false,
 })
 
 export const metadata: Metadata = {
