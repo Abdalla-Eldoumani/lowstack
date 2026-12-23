@@ -78,10 +78,14 @@
   text-underline-offset: 0.24em;
   text-decoration-skip-ink: none;
 }
-.wrong {
+.wrong,
+.odd {
   text-decoration: underline wavy var(--bad);
   text-decoration-thickness: 0.12em;
   text-underline-offset: 0.25em;
+}
+.odd {
+  text-decoration-color: var(--ink);
 }
 
 .pick {
