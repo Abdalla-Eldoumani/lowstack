@@ -10,7 +10,7 @@
   outline-offset: 2px;
 }
 .editor :global(.cm-editor) {
-  max-height: 34rem;
+  max-height: var(--tall, 34rem);
   background: none;
   outline: none;
 }
@@ -57,7 +57,7 @@
 /* The measures are those of the editor above. */
 .still {
   min-height: 13rem;
-  max-height: 34rem;
+  max-height: var(--tall, 34rem);
   padding-block: var(--s3);
   overflow: hidden;
   font-size: 0.95rem;
