@@ -1,3 +1,4 @@
+import { CODE } from '@/components/Contact'
 import css from '@/components/Prose.module.css'
 import { inOrder } from '@/lib/content'
 import Link from 'next/link'
@@ -19,7 +20,8 @@ export default function Page() {
       </p>
       <p>
         All of it is written in Rust and runs in your browser as WebAssembly. Nothing you type is sent anywhere, unless you hand it in to a
-        class. It is checked against GCC: the same programs are compiled with both and have to print the same thing.
+        class. It is checked against GCC: the same programs are compiled with both and have to print the same thing. You can{' '}
+        <a href={CODE}>read the code</a>.
       </p>
 
       <h2>How it knows which idea a wrong answer comes from</h2>
