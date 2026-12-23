@@ -1,0 +1,23 @@
+[package]
+name = "lowstack-server"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Classes, assignments and lab checks"
+
+[dependencies]
+lowstack-engine = { path = "../engine" }
+argon2 = "0.6.0"
+axum = "0.8.9"
+getrandom = "0.4.4"
+rusqlite = { version = "0.44.0", features = ["bundled", "backup"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+tokio = { version = "1.55.0", features = ["macros", "rt-multi-thread", "net", "signal", "sync", "time"] }
+tower-http = { version = "0.7.1", features = ["catch-panic", "csrf", "fs", "limit", "set-header", "timeout"] }
+
+[dev-dependencies]
+http-body-util = "0.1"
+tower = { version = "0.5", features = ["util"] }
