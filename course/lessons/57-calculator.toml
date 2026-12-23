@@ -1,0 +1,188 @@
+id = "calculator"
+title = "Times before plus"
+minutes = 14
+can = "write a calculator that knows which sign comes first, and do the same for any small language."
+ideas = ["left-to-right"]
+after = ["tokens", "recursion"]
+
+[programs]
+first = '''
+#include <stdio.h>
+
+int main(void) {
+    int a = 2, b = 3, c = 4;
+    int x = a + b * c;
+    printf("%d\n", x);
+    return 0;
+}
+'''
+flat = '''
+#include <stdio.h>
+
+const char *p = "2+3*4";
+
+int number(void) {
+    int n = 0;
+    while (*p >= '0' && *p <= '9') {
+        n = n * 10 + (*p++ - '0');
+    }
+    return n;
+}
+
+int sum(void) {
+    int left = number();
+    while (*p == '+' || *p == '*') {
+        char sign = *p++;
+        int right = number();
+        left = sign == '+' ? left + right : left * right;
+    }
+    return left;
+}
+
+int main(void) {
+    printf("%d\n", sum());
+    return 0;
+}
+'''
+
+[[step]]
+kind = "predict"
+title = "What you learned in school"
+text = "One line of C."
+program = "first"
+ask = { kind = "prints", line = 6 }
+
+[[step]]
+kind = "watch"
+title = "A calculator from the dollar store"
+text = "This program reads a sum from a text and works it out as it goes along."
+program = "flat"
+until = { line = 0 }
+notice = "20. It added 2 and 3 as soon as it could, and then multiplied. Cheap calculators do the same. By the time the `*` turned up, it was too late."
+
+[[step]]
+kind = "read"
+title = "A sum is made of products"
+text = '''
+Look at `2+3*4` from further away. It is a sum of two things, `2` and `3*4`. Each of these is a product, even if the first one has only one factor. And each factor is a number.
+
+You can write that down as three rules:
+
+```
+sum     = product + product + ...
+product = factor * factor * ...
+factor  = number, or ( sum )
+```
+
+Now make one function out of each rule. `sum` calls `product` for its parts, and `product` calls `factor`. Because `product` does not come back before it has seen the last `*`, the multiplications are done first. Nobody has to compare signs.
+
+The last rule is the interesting one. Inside a pair of parentheses there is a whole sum again, so `factor` calls `sum`, and the circle is closed.
+'''
+
+[[step]]
+kind = "write"
+title = "One rule, one function"
+text = '''
+`sum` calls `product` already. Write `product`, which multiplies factors for as long as there is a `*`. Then teach `factor` what to do with a `(`.
+'''
+start = '''
+#include <stdio.h>
+
+const char *p;
+
+int sum(void);
+
+int factor(void) {
+    int n = 0;
+    while (*p >= '0' && *p <= '9') {
+        n = n * 10 + (*p++ - '0');
+    }
+    return n;
+}
+
+int product(void) {
+    return factor();
+}
+
+int sum(void) {
+    int left = product();
+    while (*p == '+' || *p == '-') {
+        char sign = *p++;
+        int right = product();
+        left = sign == '+' ? left + right : left - right;
+    }
+    return left;
+}
+
+int work_out(const char *text) {
+    p = text;
+    return sum();
+}
+'''
+solution = '''
+#include <stdio.h>
+
+const char *p;
+
+int sum(void);
+
+int factor(void) {
+    if (*p == '(') {
+        p++;
+        int inside = sum();
+        p++;
+        return inside;
+    }
+    int n = 0;
+    while (*p >= '0' && *p <= '9') {
+        n = n * 10 + (*p++ - '0');
+    }
+    return n;
+}
+
+int product(void) {
+    int left = factor();
+    while (*p == '*') {
+        p++;
+        left = left * factor();
+    }
+    return left;
+}
+
+int sum(void) {
+    int left = product();
+    while (*p == '+' || *p == '-') {
+        char sign = *p++;
+        int right = product();
+        left = sign == '+' ? left + right : left - right;
+    }
+    return left;
+}
+
+int work_out(const char *text) {
+    p = text;
+    return sum();
+}
+'''
+hints = [
+    "`product` looks almost the same as `sum`. Get one factor, and while there is a `*`, step over it and multiply by the next one.",
+    "In `factor`, a `(` means that a whole sum follows. Step over it, call `sum`, step over the `)`, and give back what `sum` gave you.",
+]
+note = "The compiler that runs in this page is built in this way. C has about fifteen levels between `=` and a pair of parentheses, and each of them has its place in such a chain of calls."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "2+3*4", kind = "returns", call = { name = "work_out", args = ["2+3*4"] }, value = 14 },
+    { name = "2*3*4-20", kind = "returns", call = { name = "work_out", args = ["2*3*4-20"] }, value = 4 },
+    { name = "(2+3)*4", kind = "returns", call = { name = "work_out", args = ["(2+3)*4"] }, value = 20 },
+    { name = "10-(4-(3-2))", kind = "returns", call = { name = "work_out", args = ["10-(4-(3-2))"] }, value = 7 },
+    { name = "A single number", kind = "returns", call = { name = "work_out", args = ["77"] }, value = 77 },
+    { name = "Nothing is read past the end", kind = "clean" },
+]
+
+[[step]]
+kind = "own"
+title = "About your own calculator"
+text = "Three questions about how it works out `2+3*4`."
+count = 3
