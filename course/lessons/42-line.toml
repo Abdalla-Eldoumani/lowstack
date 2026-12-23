@@ -164,6 +164,11 @@ checks = [
 ]
 
 [[source]]
+fact = "A division takes 37 ticks on a small RISC-V processor, and an addition takes one."
+from = "Ibex Reference Guide, Instruction Decode and Execute"
+url = "https://ibex-core.readthedocs.io/en/latest/03_reference/instruction_decode_execute.html"
+
+[[source]]
 fact = "Bresenham on how the algorithm came about at the IBM laboratory in San Jose in 1962, for a plotter attached to an IBM 1401."
 from = "J. E. Bresenham, quoted in the NIST Dictionary of Algorithms and Data Structures"
 url = "https://xlinux.nist.gov/dads/HTML/bresenham.html"
