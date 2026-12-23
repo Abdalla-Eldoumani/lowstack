@@ -2,6 +2,7 @@ id = "moving"
 title = "The same speed for everybody"
 minutes = 10
 can = "move something at a steady speed, and turn it around at the edge."
+terms = ["animation", "frame rate", "time step", "game loop"]
 after = ["picture", "two-things"]
 
 [programs]
