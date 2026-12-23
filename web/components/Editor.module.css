@@ -1,0 +1,71 @@
+.editor {
+  border: 2px solid var(--ink);
+  border-radius: var(--r-key);
+  overflow: hidden;
+  background: var(--paper);
+}
+.editor:focus-within {
+  outline: 3px solid var(--link);
+  outline-offset: 2px;
+}
+.editor :global(.cm-editor) {
+  max-height: 34rem;
+  background: none;
+  outline: none;
+}
+.editor :global(.cm-scroller) {
+  font-family: var(--recursive), ui-monospace, monospace;
+  font-variation-settings: 'MONO' 1, 'CASL' 0;
+  font-feature-settings: 'ss10', 'ss08';
+  font-size: 0.95rem;
+  line-height: 1.62;
+}
+.editor :global(.cm-content) {
+  padding-block: var(--s3);
+  caret-color: var(--ink);
+}
+.editor :global(.cm-line) {
+  padding: 0 var(--s4) 0 0.2rem;
+}
+.editor :global(.cm-gutters) {
+  border: 0;
+  background: var(--paper);
+  color: var(--soft);
+}
+.editor :global(.cm-lineNumbers .cm-gutterElement) {
+  min-width: 2.4rem;
+  padding: 0 0.7rem 0 0.4rem;
+}
+.editor :global(.cm-cursor) {
+  border-left: 2px solid var(--ink);
+}
+.editor :global(.cm-selectionBackground),
+.editor :global(.cm-focused .cm-selectionBackground),
+.editor ::selection {
+  background: color-mix(in srgb, var(--link) 26%, transparent) !important;
+}
+.editor :global(.cm-matchingBracket) {
+  outline: 1.5px solid var(--ink);
+  background: none !important;
+}
+
+.now {
+  background: var(--mark);
+}
+
+.complaint {
+  width: fit-content;
+  max-width: min(36rem, 90%);
+  margin: 0.2rem 0 0.5rem calc(var(--col) * 1ch + 0.2rem);
+  padding: 0.45rem 0.8rem;
+  border-left: 4px solid var(--bad);
+  background: var(--shade);
+  font-size: 1rem;
+  font-weight: 650;
+  font-variation-settings: 'MONO' 0, 'CASL' 0.35;
+  line-height: 1.45;
+  white-space: normal;
+}
+.complaint p {
+  font-weight: 400;
+}
