@@ -4,9 +4,10 @@ import css from '@/components/class/class.module.css'
 import { Gate } from '@/components/class/Gate'
 import { Editor } from '@/components/Editor'
 import { Checks } from '@/components/lesson/Write'
-import { api, said, useParam } from '@/lib/api'
+import { api, said } from '@/lib/api'
 import { type Check, type Exercise, grade, type Lang, type Report } from '@/lib/engine'
 import { useEngine } from '@/lib/useMachine'
+import { useSearchParams } from 'next/navigation'
 import { useId, useState } from 'react'
 
 export interface Task {
@@ -28,12 +29,11 @@ interface Test {
 const EMPTY: Test = { name: '', stdin: '', text: '', hidden: false }
 
 export function NewAssignment({ tasks }: { tasks: Task[] }) {
-  const id = useParam('class')
-  if (id === undefined) return <main id="main" className={`page ${css.main}`} />
-  return <Gate why="Assignments belong to a class that you teach.">{() => <Form tasks={tasks} of={id ?? ''} />}</Gate>
+  return <Gate why="Assignments belong to a class that you teach.">{() => <Form tasks={tasks} />}</Gate>
 }
 
-function Form({ tasks, of }: { tasks: Task[]; of: string }) {
+function Form({ tasks }: { tasks: Task[] }) {
+  const of = useSearchParams().get('class') ?? ''
   const { ready } = useEngine()
   const id = useId()
   const [picked, setPicked] = useState(-1)
