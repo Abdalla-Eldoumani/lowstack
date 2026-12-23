@@ -1,6 +1,7 @@
 'use client'
 
 import type { Lang, Problem, Scope } from '@/lib/engine'
+import { barTop, bring } from '@/lib/bring'
 import { tokenize } from '@/lib/tokens'
 import { line as under, scopeAt, type WireOf } from '@/lib/wires'
 import { useEffect, useRef } from 'react'
@@ -25,18 +26,20 @@ interface Props {
 export function Code({ source, lang, scopes = [], wire, now, problem, pick, label, plain }: Props) {
   const lines = source.replace(/\n$/, '').split('\n')
   const box = useRef<HTMLPreElement>(null)
-  // A long program scrolls inside its own frame. The line that runs is kept in view, the page is not moved.
+  // On a low screen a long program scrolls in its own box, and that box in the left half of the page.
+  // The line in question is kept in view. At first the text comes before it.
+  const moved = useRef(false)
   useEffect(() => {
-    const row = now ? box.current?.querySelector<HTMLElement>(`[data-line="${now}"]`) : null
-    const frame = box.current?.closest<HTMLElement>('[data-scrolls]')
-    if (!row || !frame) return
-    const follow = () => {
-      const [r, f] = [row.getBoundingClientRect(), frame.getBoundingClientRect()]
-      if (r.top < f.top + 40) frame.scrollBy({ top: r.top - f.top - 60 })
-      else if (r.bottom > f.bottom - 40) frame.scrollBy({ top: r.bottom - f.bottom + 60 })
+    const own = box.current
+    const row = now ? own?.querySelector(`[data-line="${now}"]`) : null
+    if (!own || !row) return
+    const watch = new ResizeObserver(() => bring(own, row))
+    watch.observe(own)
+    if (moved.current) {
+      bring(own, row)
+      bring(own.closest('[data-scrolls]'), row, barTop())
     }
-    const watch = new ResizeObserver(follow)
-    watch.observe(frame)
+    moved.current = true
     return () => watch.disconnect()
   }, [now])
   return (
@@ -70,6 +73,7 @@ export function Code({ source, lang, scopes = [], wire, now, problem, pick, labe
               key={n}
               className={`${css.line} ${n === now ? css.now : ''} ${chosen ? css.chosen : ''} ${pick?.right === n ? css.right : ''}`}
               data-line={n}
+              aria-current={n === now ? 'step' : undefined}
             >
               {pick && line.trim() !== '' ? (
                 <button
