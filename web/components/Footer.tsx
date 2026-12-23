@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { CODE, Contact } from './Contact'
 import css from './Footer.module.css'
 import { Theme } from './Theme'
 
@@ -19,6 +20,12 @@ export function Footer() {
           </li>
           <li>
             <Link href="/privacy/">Privacy</Link>
+          </li>
+          <li>
+            <Contact write="Write" />
+          </li>
+          <li>
+            <a href={CODE}>The code</a>
           </li>
         </ul>
         <Theme />
