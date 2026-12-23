@@ -2,6 +2,7 @@ id = "state-machine"
 title = "A machine that knows where it is"
 minutes = 12
 can = "write a program that goes through states, and reacts at any moment without waiting."
+terms = ["finite state machine", "FSM", "states and transitions", "traffic light"]
 after = ["two-things", "switch"]
 
 [programs]
