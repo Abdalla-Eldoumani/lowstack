@@ -1,0 +1,124 @@
+[[drill]]
+id = "two-equal-texts"
+topic = "text"
+idea = "text-compares"
+ask = { kind = "prints", line = 8 }
+code = '''
+#include <stdio.h>
+#include <string.h>
+
+int main(void) {
+    char a[] = "{{w}}";
+    char b[] = "{{w}}";
+    int same = a == b;
+    printf("%d\n", same);
+    return 0;
+}
+'''
+fill = { w = ["yes", "Calgary", "a", "1234"] }
+
+[[drill]]
+id = "what-strcmp-says"
+topic = "text"
+idea = "same-is-one"
+ask = { kind = "prints", line = 9 }
+code = '''
+#include <stdio.h>
+#include <string.h>
+
+int main(void) {
+    int opened = 0;
+    if (strcmp("{{a}}", "{{b}}")) {
+        opened = 1;
+    }
+    printf("%d\n", opened);
+    return 0;
+}
+'''
+fill = { a = ["open", "key"], b = ["open", "key", "door"] }
+
+[[drill]]
+id = "how-long-is-it"
+topic = "text"
+idea = "counts-the-zero"
+ask = { kind = "prints", line = 6 }
+code = '''
+#include <stdio.h>
+#include <string.h>
+
+int main(void) {
+    char {{n}}[{{size}}] = "{{w}}";
+    printf("%d\n", (int)strlen({{n}}));
+    return 0;
+}
+'''
+fill = { n = ["name", "city"], size = ["10", "20"], w = ["Ada", "Banff", "x"] }
+
+[[drill]]
+id = "take-it-and-go-on"
+topic = "text"
+idea = "star-plus"
+ask = { kind = "prints", line = 7 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    int a[3] = { {{x}}, {{y}}, 90 };
+    int *p = a;
+    int first = *p++;
+    printf("%d %d\n", first, *p);
+    return 0;
+}
+'''
+fill = { x = ["10", "40"], y = ["25", "60", "7"] }
+
+[[drill]]
+id = "cut-off-here"
+topic = "text"
+idea = "counts-from-one"
+ask = { kind = "prints", line = 6 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    char word[] = "{{w}}";
+    word[{{i}}] = '\0';
+    printf("%s\n", word);
+    return 0;
+}
+'''
+fill = { w = ["kitchen", "mountain", "assembly"], i = ["2", "3", "4"] }
+
+[[drill]]
+id = "from-here-on"
+topic = "text"
+idea = "counts-from-one"
+ask = { kind = "prints", line = 6 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    char word[] = "{{w}}";
+    char *p = &word[{{i}}];
+    printf("%s\n", p);
+    return 0;
+}
+'''
+fill = { w = ["window", "wonder", "planet"], i = ["1", "2", "3"] }
+
+[[drill]]
+id = "digits-to-a-number"
+topic = "text"
+idea = "digit-is-number"
+ask = { kind = "value", line = 5 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    char digits[] = "{{d}}";
+    int sum = digits[0] + digits[1];
+    printf("%d\n", sum);
+    return 0;
+}
+'''
+fill = { d = ["12", "47", "80", "35"] }
