@@ -11,9 +11,9 @@ export function Review({ items }: { items: Reviewed[] }) {
         <li key={i} className={r.right ? css.right : css.wrong}>
           <Icon name={r.right ? 'check' : 'cross'} title={r.right ? 'right' : 'not right'} size={26} />
           <div>
-            <h3>
+            <p className={css.prompt}>
               <Said text={r.question.prompt} />
-            </h3>
+            </p>
             <p>
               {r.given === null ? 'No answer. ' : r.right ? '' : `Answered ${r.given}. `}
               {r.right ? `Right: ${r.question.answer}.` : `The machine says ${r.question.answer}.`}
