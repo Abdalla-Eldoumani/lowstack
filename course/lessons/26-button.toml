@@ -1,0 +1,132 @@
+id = "button"
+title = "A button is pressed for a very long time"
+minutes = 10
+can = "react to a button being pressed, once per press, and not once per look."
+after = ["blink"]
+
+[programs]
+follow = '''
+#include "board.h"
+
+int main(void) {
+    while (1) {
+        if (BUTTONS & 1) {
+            LEDS = 0b11111111;
+        } else {
+            LEDS = 0;
+        }
+        sleep_ms(10);
+    }
+}
+'''
+count = '''
+#include <stdio.h>
+#include "board.h"
+
+int main(void) {
+    int presses = 0;
+    while (MILLIS < 400) {
+        if (BUTTONS & 1) {
+            presses++;
+        }
+        sleep_ms(10);
+    }
+    printf("%d\n", presses);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "watch"
+title = "Light while pressed"
+text = '''
+`BUTTONS` is another of those special words. You do not store there, you read. Bit 0 is 1 for as long as button 0 is held down.
+
+In this run somebody presses it after 30 ms and lets go after 60.
+'''
+program = "follow"
+until = { line = 0 }
+millis = 100
+inputs = { events = [{ ms = 30, buttons = 1 }, { ms = 60, buttons = 0 }] }
+notice = "The program never waits for a button. It keeps asking, a hundred times a second. This is called polling, and an astonishing number of machines work this way."
+
+[[step]]
+kind = "watch"
+title = "How many times was it pressed?"
+text = '''
+This one counts. Somebody presses the button once, quickly, for a tenth of a second. Look at what it prints at the end.
+'''
+program = "count"
+until = { line = 0 }
+inputs = { events = [{ ms = 100, buttons = 1 }, { ms = 200, buttons = 0 }] }
+notice = "One press, and it counted ten. For the program a tenth of a second is an age. It did not ask whether the button **was pressed**, it asked whether it **is down**, and ten times the answer was yes."
+
+[[step]]
+kind = "read"
+title = "Remember the last answer"
+text = '''
+What you want to notice is the moment of change: it was up a moment ago, and now it is down. So the program has to remember what it saw the last time.
+
+```
+int now = BUTTONS & 1;
+if (now && !before) {
+    // this is the moment
+}
+before = now;
+```
+
+Engineers call this moment an edge. If you ever read "rising edge" in a data sheet, this is all it means.
+'''
+
+[[step]]
+kind = "write"
+title = "A lamp with one button"
+text = '''
+Build a lamp. Pressing button 0 switches light 0 on, and pressing it again switches it off. How long the button is held down makes no difference.
+
+When you press Run, the button is pressed at 200, 600 and 1000 ms.
+'''
+start = '''
+#include "board.h"
+
+int main(void) {
+    while (1) {
+        if (BUTTONS & 1) {
+            LEDS = LEDS ^ 1;
+        }
+        sleep_ms(1);
+    }
+}
+'''
+solution = '''
+#include "board.h"
+
+int main(void) {
+    int before = 0;
+    while (1) {
+        int now = BUTTONS & 1;
+        if (now && !before) {
+            LEDS = LEDS ^ 1;
+        }
+        before = now;
+        sleep_ms(1);
+    }
+}
+'''
+hints = [
+    "`LEDS ^ 1` flips bit 0, and that is right. The problem is how often it happens.",
+    "Declare `int before = 0;` outside the loop. Inside it would be forgotten on every round.",
+    "Flip only when the button is down now and was not down before. At the end of each round, `before = now;`.",
+]
+note = "The version you started from is worth running, too. The light seems half on. It is being switched a thousand times a second, and dimming a light really is done that way."
+
+[step.exercise]
+lang = "c"
+millis = 1500
+inputs = { events = [{ ms = 200, buttons = 1 }, { ms = 350, buttons = 0 }, { ms = 600, buttons = 1 }, { ms = 611, buttons = 0 }, { ms = 1000, buttons = 1 }, { ms = 1400, buttons = 0 }] }
+checks = [
+    { name = "Off until the first press", kind = "leds", at = [[190, 0]] },
+    { name = "On after the first press, also while it is held", kind = "leds", at = [[210, 1], [340, 1], [500, 1]] },
+    { name = "Off after the second press", kind = "leds", at = [[620, 0], [900, 0]] },
+    { name = "On after the third press", kind = "leds", at = [[1010, 1], [1390, 1], [1450, 1]] },
+]
