@@ -79,7 +79,8 @@ pub struct Outcome {
     pub open: Option<Inputs>,
 }
 
-const TEST_LIMITS: Limits = Limits { steps: 200_000, instructions: 5_000_000, millis: 60_000, output: 20_000 };
+const TEST_LIMITS: Limits =
+    Limits { steps: 200_000, instructions: 5_000_000, millis: 60_000, output: 20_000, believes: "" };
 
 pub fn grade(source: &str, ex: &Exercise) -> Report {
     let program = match build(source, ex.lang) {
@@ -204,7 +205,10 @@ impl Run {
                     .map(|c| c as char)
                     .collect(),
             ),
-            _ => Arg::Ints((0..b.size / 4).map(|k| self.peek(b.start + 4 * k, 4) as i32).collect()),
+            _ => {
+                let n = self.element(arg);
+                Arg::Ints((0..b.size / n).map(|k| self.peek(b.start + n * k, n) as i32).collect())
+            }
         })
     }
 }
