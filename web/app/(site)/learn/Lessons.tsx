@@ -64,6 +64,11 @@ export function Lessons({ units, outline }: { units: Unit[]; outline: Outline[] 
             )}
           </p>
         )}
+        {some && (
+          <p>
+            <Link href="/privacy/#device">Take my progress to another computer</Link>
+          </p>
+        )}
       </header>
 
       <nav className={css.index} aria-label="Chapters">
