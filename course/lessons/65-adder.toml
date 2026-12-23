@@ -1,0 +1,128 @@
+id = "adder"
+title = "Adding without a plus"
+minutes = 11
+can = "say how a processor adds two numbers when all it has is and, or and exclusive or."
+after = ["bits"]
+
+[programs]
+table = '''
+#include <stdio.h>
+
+int main(void) {
+    for (int a = 0; a < 2; a++) {
+        for (int b = 0; b < 2; b++) {
+            printf("%d and %d: write %d, carry %d\n", a, b, a ^ b, a & b);
+        }
+    }
+    return 0;
+}
+'''
+column = '''
+int sum_bit(int a, int b, int carry) {
+    return a ^ b ^ carry;
+}
+
+int carry_bit(int a, int b, int carry) {
+    return a & b | carry & (a ^ b);
+}
+
+int main(void) {
+    int sum = sum_bit(1, 0, 1);
+    int carry = carry_bit(1, 0, 1);
+    return carry * 2 + sum;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "The way you learned it in school"
+text = '''
+To add 58 and 67 on paper you go from right to left. 8 and 7 make 15, so you write 5 and carry 1. Then the next column.
+
+In binary it is the same, only easier, because there are just two digits. 1 and 1 make two, which is written `10`. So you write 0 and carry 1.
+
+A circuit cannot do anything more than that either. Somewhere in every processor there is a row of small parts, one for each column, and each of them knows only this one rule.
+'''
+
+[[step]]
+kind = "watch"
+title = "All there is to know"
+text = "Two digits can meet in four ways. The program goes through all of them. `^` gives 1 if exactly one of the two is 1."
+program = "table"
+until = { line = 0 }
+notice = "The digit you write is `a ^ b`, and the one you carry is `a & b`. Two of the simplest circuits there are, side by side."
+
+[[step]]
+kind = "predict"
+title = "Three digits in a column"
+text = "From the second column on, the carry from before comes in as well. So each column has three digits to add, and two functions work out what comes of it."
+program = "column"
+ask = { kind = "value", line = 11 }
+note = "1 and 0 and a carried 1 make two again. Write 0, carry 1. If all three were 1, it would be three, which is `11`, and both functions would give 1."
+
+[[step]]
+kind = "write"
+title = "32 columns in a row"
+text = '''
+Write `add`, without `+` or `-`. Go through the 32 bits from the right. Take one bit of `a` and one of `b`, and let the two functions do the rest. The carry goes on to the next column.
+'''
+start = '''
+int sum_bit(int a, int b, int carry) {
+    return a ^ b ^ carry;
+}
+
+int carry_bit(int a, int b, int carry) {
+    return a & b | carry & (a ^ b);
+}
+
+int add(int a, int b) {
+    int sum = 0;
+    int carry = 0;
+    for (int i = 0; i < 32; i++) {
+
+    }
+    return sum;
+}
+'''
+solution = '''
+int sum_bit(int a, int b, int carry) {
+    return a ^ b ^ carry;
+}
+
+int carry_bit(int a, int b, int carry) {
+    return a & b | carry & (a ^ b);
+}
+
+int add(int a, int b) {
+    int sum = 0;
+    int carry = 0;
+    for (int i = 0; i < 32; i++) {
+        int x = a >> i & 1;
+        int y = b >> i & 1;
+        sum |= sum_bit(x, y, carry) << i;
+        carry = carry_bit(x, y, carry);
+    }
+    return sum;
+}
+'''
+hints = [
+    "`a >> i & 1` is the bit of `a` in column `i`.",
+    "The digit you get belongs into column `i` of the sum. Shift it there with `<< i` and put it in with `|=`.",
+    "Work out the digit before the new carry. Otherwise it is made with the wrong one.",
+]
+note = "Did you notice that it works for numbers below zero as well? Nobody taught it that. It is the reason why negative numbers are written the way they are: one and the same circuit adds them all. Real processors do not wait for 32 carries in a row, though. They work out several of them ahead of time, at the cost of more circuits."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "Two small numbers", kind = "returns", call = { name = "add", args = [6, 7] }, value = 13 },
+    { name = "A carry that runs through eight columns", kind = "returns", call = { name = "add", args = [255, 1] }, value = 256 },
+    { name = "Two large numbers", kind = "returns", call = { name = "add", args = [123456789, 987654321] }, value = 1111111110 },
+    { name = "Below zero", kind = "returns", call = { name = "add", args = [-5, 3] }, value = -2 },
+    { name = "No plus and no minus", kind = "avoids", word = "+ - += -= --" },
+]
+
+[[source]]
+fact = "The full adder, and the ripple-carry adder made of a row of them."
+from = "Nisan and Schocken, From Nand to Tetris, chapter 2, Boolean Arithmetic"
+url = "https://www.nand2tetris.org/project02"
