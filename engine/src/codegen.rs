@@ -1,8 +1,9 @@
-//! C to RV32IM, in the shape of `gcc -O0`: every variable lives in memory and statements are
+//! C to RV32IMFD, in the shape of `gcc -O0`: every variable lives in memory and statements are
 //! compiled one at a time, so the assembly can be read next to the C.
 
 use crate::ast::*;
-use crate::isa::{hi_lo, Ins, Op, A0, A7, RA, REGS, S0, SP, T6, ZERO};
+use crate::float::show_real;
+use crate::isa::{hi_lo, Ins, Op, A0, A7, DYN, FA0, FREGS, RA, REGS, S0, SP, T6, TO_ZERO, ZERO};
 use crate::program::*;
 use crate::types::Ty;
 use crate::{Lang, Problem};
@@ -16,6 +17,49 @@ type Label = usize;
 const POOL: [u8; 12] = [5, 6, 7, 28, 29, 30, 17, 16, 15, 14, 13, 12];
 /// From here on the pool borrows argument registers, which a call is about to overwrite.
 const POOL_ARGS: usize = 6;
+/// The same for numbers with a fraction. A value at depth `d` sits in one of the two rows.
+const FPOOL: [u8; 11] = [0, 1, 2, 3, 4, 5, 6, 7, 28, 29, 30];
+/// To the nearest, and halves away from zero, as people round.
+const NEAREST: i32 = 4;
+/// The spare one, as t6 is for whole numbers.
+const FT11: u8 = 31;
+
+/// How an argument travels to a function.
+#[derive(Clone, Copy, PartialEq)]
+enum Way {
+    /// In a register.
+    Int(u8),
+    Real(u8),
+    /// A double in two registers for whole numbers, as printf takes it.
+    Pair(u8),
+    /// On the stack, this far above the callee's variables.
+    Stack(i32),
+}
+
+/// Where the arguments go: the first eight words in a0 to a7 and the first eight numbers with a
+/// fraction in fa0 to fa7, as far as the function names them. The rest go on the stack.
+fn ways<'t>(types: impl Iterator<Item = &'t Ty>, named: usize, shift: usize) -> (Vec<Way>, i32) {
+    let (mut word, mut real) = (shift, 0);
+    let all = types
+        .enumerate()
+        .map(|(i, t)| {
+            if t.is_real() && i < named && real < 8 {
+                real += 1;
+                return Way::Real(FA0 + real - 1);
+            }
+            let words = if *t == Ty::Double { 2 } else { 1 };
+            word = word.next_multiple_of(words);
+            let at = word;
+            word += words;
+            match (at < 8, words) {
+                (true, 1) => Way::Int(A0 + at as u8),
+                (true, _) => Way::Pair(A0 + at as u8),
+                _ => Way::Stack((at - 8) as i32 * 4),
+            }
+        })
+        .collect();
+    (all, word.saturating_sub(8) as i32 * 4)
+}
 
 #[derive(Clone, Copy)]
 enum Fix {
@@ -78,6 +122,12 @@ struct Gen<'a> {
     fi: usize,
     offs: Vec<i32>,
     spill: [i32; POOL.len()],
+    fspill: [i32; POOL.len()],
+    /// Which depths hold a number with a fraction.
+    real: [bool; POOL.len()],
+    /// Such numbers as constants, stored after the strings, and where that is.
+    reals: Vec<u64>,
+    reals_at: u32,
     low: i32,
     ret: Label,
     ret_slot: i32,
@@ -86,6 +136,8 @@ struct Gen<'a> {
     visible: u128,
     loops: Vec<(Label, Option<Label>)>,
     switches: Vec<Switch>,
+    /// Where goto goes.
+    places: Vec<Label>,
 }
 
 pub fn generate(src: &str, u: Unit, warnings: Vec<Problem>) -> R<Program> {
@@ -132,6 +184,10 @@ fn run(src: &str, u: &Arc<Unit>, long: bool, twist: Option<&'static str>) -> R<O
         fi: 0,
         offs: vec![],
         spill: [0; POOL.len()],
+        fspill: [0; POOL.len()],
+        real: [false; POOL.len()],
+        reals: vec![],
+        reals_at: (DATA + d.bytes.len() as u32).next_multiple_of(8),
         low: 0,
         ret: 0,
         ret_slot: 0,
@@ -140,6 +196,7 @@ fn run(src: &str, u: &Arc<Unit>, long: bool, twist: Option<&'static str>) -> R<O
         visible: 0,
         loops: vec![],
         switches: vec![],
+        places: vec![],
     };
     for (_, r) in u.globals.iter().flat_map(|g| &g.relocs) {
         if let Reloc::Func(i) = r {
@@ -154,9 +211,12 @@ fn run(src: &str, u: &Arc<Unit>, long: bool, twist: Option<&'static str>) -> R<O
     }
     g.line = 0;
     let entry = g.pc();
-    let main = u.fns.iter().position(|f| f.name == "main").expect("the parser requires main");
     g.name("_start");
-    g.call_fn(main);
+    match u.fns.iter().position(|f| f.name == "main" && f.defined) {
+        Some(main) => g.call_fn(main),
+        // Without a main its functions are called from outside, and they still return to here.
+        None => g.op(Op::Addi, ZERO, ZERO, 0, 0),
+    }
     g.li(A7, 93);
     g.op(Op::Ecall, 0, 0, 0, 0);
     funcs.push(runtime("_start", entry, g.pc()));
@@ -207,6 +267,11 @@ fn run(src: &str, u: &Arc<Unit>, long: bool, twist: Option<&'static str>) -> R<O
             d.bytes[at..at + 4].copy_from_slice(&v.to_le_bytes());
         }
     }
+    if !g.reals.is_empty() {
+        d.bytes.resize((g.reals_at - DATA) as usize, 0);
+        d.bytes.extend(g.reals.iter().flat_map(|v| v.to_le_bytes()));
+        room_for(&d.bytes)?;
+    }
     let global = |(x, a): (&Global, &u32)| GlobalVar {
         name: x.name.clone(),
         ty: x.ty.clone(),
@@ -229,6 +294,7 @@ fn run(src: &str, u: &Arc<Unit>, long: bool, twist: Option<&'static str>) -> R<O
         entry,
         exit_at: entry + 4,
         stop_at: 0,
+        asks_in_a0: false,
         funcs,
         globals: u.globals.iter().zip(&g.global_addr).map(global).collect(),
         strings: u.strings.iter().zip(&g.string_addr).map(|(s, a)| (*a, s.len() as u32 + 1)).collect(),
@@ -276,16 +342,16 @@ fn lay_out_data(u: &Unit) -> R<Data> {
         d.bytes.extend_from_slice(s);
         d.bytes.push(0);
     }
-    if DATA + d.bytes.len() as u32 > HEAP {
-        return Err(Problem::new(
-            1,
-            1,
-            1,
-            "The global variables and strings need more than the 8 KB this machine has for them.",
-        )
-        .hint("Make the arrays smaller."));
-    }
+    room_for(&d.bytes)?;
     Ok(d)
+}
+
+fn room_for(data: &[u8]) -> R<()> {
+    if DATA + data.len() as u32 <= HEAP {
+        return Ok(());
+    }
+    let message = "The global variables and strings need more than the 8 KB this machine has for them.";
+    Err(Problem::new(1, 1, 1, message).hint("Make the arrays smaller."))
 }
 
 /// Arrays and structs start on a word, which keeps memory drawings in tidy rows.
@@ -325,7 +391,7 @@ fn is_struct(t: &Ty) -> bool {
 
 fn is_lvalue(e: &Expr) -> bool {
     match &e.k {
-        EK::Local(_) | EK::Global(_) | EK::Str(_) | EK::Deref(_) => true,
+        EK::Local(_) | EK::Global(_) | EK::Str(_) | EK::Deref(_) | EK::Literal { .. } => true,
         EK::Member(x, _) => is_lvalue(x),
         _ => false,
     }
@@ -334,7 +400,7 @@ fn is_lvalue(e: &Expr) -> bool {
 /// Can be put in any register without touching another one.
 fn is_simple(e: &Expr) -> bool {
     match &e.k {
-        EK::Num(_) | EK::Func(_) => true,
+        EK::Num(_) | EK::Real(_) | EK::Func(_) => true,
         EK::Local(_) | EK::Global(_) => !is_struct(&e.ty),
         EK::Addr(x) | EK::Decay(x) => matches!(x.k, EK::Local(_) | EK::Global(_) | EK::Str(_)),
         EK::Cast(x) => is_simple(x) && !needs_code(&x.ty, &e.ty),
@@ -344,6 +410,9 @@ fn is_simple(e: &Expr) -> bool {
 
 /// Whether converting between these types changes the register.
 fn needs_code(from: &Ty, to: &Ty) -> bool {
+    if from.is_real() || to.is_real() {
+        return from != to;
+    }
     match to {
         Ty::Bool => *from != Ty::Bool,
         Ty::Char => !matches!(from, Ty::Char | Ty::Bool),
@@ -366,10 +435,17 @@ impl<'a> Gen<'a> {
         l.get(sp.col as usize - 1..(sp.col + sp.len) as usize - 1).unwrap_or("").to_string()
     }
     fn r(&self, d: usize, sp: Span) -> R<u8> {
-        POOL.get(d).copied().ok_or_else(|| {
+        // Both rows end at the same depth, so that a value fits whatever it is.
+        POOL.get(d).copied().filter(|_| d < FPOOL.len()).ok_or_else(|| {
             Problem::new(sp.line, sp.col, sp.len, "This expression is nested too deeply for the machine's registers.")
                 .hint("Split it into two statements.")
         })
+    }
+
+    /// The register for a value of this type at depth `d`.
+    fn reg(&self, d: usize, t: &Ty, sp: Span) -> R<u8> {
+        let r = self.r(d, sp)?;
+        Ok(if t.is_real() { FPOOL[d] } else { r })
     }
 
     // ---- writing instructions
@@ -434,6 +510,36 @@ impl<'a> Gen<'a> {
         if rd != rs {
             self.op_as(Op::Addi, rd, rs, 0, 0, format!("mv {}, {}", REGS[rd as usize], REGS[rs as usize]));
         }
+    }
+    /// The same for a number with a fraction.
+    fn fmv(&mut self, rd: u8, rs: u8, t: &Ty) {
+        if rd != rs {
+            let (op, name) = if *t == Ty::Float { (Op::FsgnjS, "fmv.s") } else { (Op::FsgnjD, "fmv.d") };
+            self.op_as(op, rd, rs, rs, 0, format!("{name} {}, {}", FREGS[rd as usize], FREGS[rs as usize]));
+        }
+    }
+    fn copy_reg(&mut self, rd: u8, rs: u8, t: &Ty) {
+        if t.is_real() {
+            self.fmv(rd, rs, t);
+        } else {
+            self.mv(rd, rs);
+        }
+    }
+    /// Loads a constant with a fraction.
+    fn real_const(&mut self, rd: u8, v: f64, t: &Ty) {
+        let single = *t == Ty::Float;
+        let bits = if single { (v as f32).to_bits() as u64 } else { v.to_bits() };
+        let i = self.reals.iter().position(|b| *b == bits).unwrap_or_else(|| {
+            self.reals.push(bits);
+            self.reals.len() - 1
+        });
+        let (hi, lo) = hi_lo((self.reals_at + 8 * i as u32) as i32);
+        let op = if single { Op::Flw } else { Op::Fld };
+        let name = FREGS[rd as usize];
+        let text = format!("{} {name}, .real{i}, t6", if single { "flw" } else { "fld" });
+        self.op_as(Op::Lui, T6, 0, 0, hi, text);
+        self.note(&show_real(v, single));
+        self.push(Ins::new(op, rd, T6, 0, lo), None);
     }
     fn nop(&mut self) {
         self.op_as(Op::Addi, ZERO, ZERO, 0, 0, "nop".into());
@@ -520,7 +626,7 @@ impl<'a> Gen<'a> {
         self.note(note);
     }
     fn mem_op(&mut self, op: Op, r: u8, base: u8, off: i32) {
-        if matches!(op, Op::Sb | Op::Sh | Op::Sw) {
+        if matches!(op, Op::Sb | Op::Sh | Op::Sw | Op::Fsw | Op::Fsd) {
             self.op(op, 0, base, r, off);
         } else {
             self.op(op, r, base, 0, off);
@@ -532,6 +638,13 @@ impl<'a> Gen<'a> {
             self.spill[d] = self.low;
         }
         self.spill[d]
+    }
+    fn fslot(&mut self, d: usize) -> i32 {
+        if self.fspill[d] == 0 {
+            self.low = -round_up(-self.low + 8, 8);
+            self.fspill[d] = self.low;
+        }
+        self.fspill[d]
     }
 
     // ---- steps
@@ -569,17 +682,16 @@ impl<'a> Gen<'a> {
         let mut low = -8;
         let mut offs = vec![0; f.locals.len()];
         let rank = |l: &Local| if l.hidden { 2 } else { l.param as u8 };
-        let in_regs = 8 - is_struct(&ft.ret) as usize;
-        for (k, &i) in f.params.iter().enumerate().skip(in_regs) {
-            offs[i] = (k - in_regs) as i32 * 4;
+        let (ways, _) = ways(ft.params.iter(), ft.params.len(), is_struct(&ft.ret) as usize);
+        let above: Vec<usize> =
+            f.params.iter().zip(&ways).filter(|(_, w)| matches!(w, Way::Stack(_))).map(|(i, _)| *i).collect();
+        for (&i, w) in f.params.iter().zip(&ways) {
+            if let Way::Stack(off) = w {
+                offs[i] = *off;
+            }
         }
         for pass in 0..3 {
-            for (i, l) in f
-                .locals
-                .iter()
-                .enumerate()
-                .filter(|(i, l)| rank(l) == pass && !f.params.iter().skip(in_regs).any(|p| p == i))
-            {
+            for (i, l) in f.locals.iter().enumerate().filter(|(i, l)| rank(l) == pass && !above.contains(i)) {
                 low = -round_up(-low + self.size(&l.ty) as i32, slot_align(&l.ty, self.u) as i32);
                 offs[i] = low;
             }
@@ -668,8 +780,10 @@ impl<'a> Gen<'a> {
         let f = self.f;
         self.low = low;
         self.spill = [0; POOL.len()];
+        self.fspill = [0; POOL.len()];
         self.line = f.line;
         self.ret = self.label();
+        self.places = (0..f.labels).map(|_| self.label()).collect();
         self.labels[f.sym] = Some(self.code.len());
         self.dead = false;
         let is_main = self.u.fns[f.sym].name == "main";
@@ -688,21 +802,24 @@ impl<'a> Gen<'a> {
         if returns_struct {
             self.frame_op(Op::Sw, A0, self.ret_slot, "where to put the result");
         }
-        for (k, &i) in f.params.iter().enumerate() {
-            let r = A0 + (k + returns_struct as usize) as u8;
+        let types = f.params.iter().map(|i| &f.locals[*i].ty);
+        let (ways, _) = ways(types, f.params.len(), returns_struct as usize);
+        for (&i, way) in f.params.iter().zip(ways) {
             let l = &f.locals[i];
             self.visible |= 1 << i;
-            if r > A7 {
-                if is_struct(&l.ty) {
+            match way {
+                Way::Stack(_) if is_struct(&l.ty) => {
                     return Err(Problem::new(l.line, 1, 1, "A struct has to be among the first 8 parameters here.")
                         .hint("Pass a pointer to it instead."));
                 }
-                continue;
-            }
-            if is_struct(&l.ty) {
-                self.copy(S0, self.offs[i], r, 0, self.size(&l.ty), 0)?;
-            } else {
-                self.frame_op(store_op(&l.ty), r, self.offs[i], &l.name);
+                Way::Stack(_) => {}
+                Way::Int(r) if is_struct(&l.ty) => self.copy(S0, self.offs[i], r, 0, self.size(&l.ty), 0)?,
+                Way::Int(r) if l.ty == Ty::Float => self.frame_op(Op::Sw, r, self.offs[i], &l.name),
+                Way::Int(r) | Way::Real(r) => self.frame_op(store_op(&l.ty), r, self.offs[i], &l.name),
+                Way::Pair(r) => {
+                    self.frame_op(Op::Sw, r, self.offs[i], &l.name);
+                    self.frame_op(Op::Sw, r + 1, self.offs[i] + 4, &l.name);
+                }
             }
         }
         self.stmts(&f.body)?;
@@ -798,11 +915,11 @@ impl<'a> Gen<'a> {
                         Expr { k: EK::Assign(Box::new(to), Box::new(it.e.clone())), ty: l.ty.clone(), sp: s.sp },
                     );
                 }
-                self.init_local(*var, init, *zero)?;
+                self.init_local(*var, init, *zero, 0)?;
             }
             SK::Expr(e) => {
                 self.step_for(s.sp, PointKind::Stmt, e);
-                self.effect(e, true)?;
+                self.effect(e, true, 0)?;
             }
             SK::If(c, then, other) => {
                 let p = self.step_for(c.sp, PointKind::Cond(CondKind::If), c);
@@ -870,7 +987,7 @@ impl<'a> Gen<'a> {
                 self.line = s.sp.line;
                 if let Some(e) = inc {
                     self.step_for(e.sp, PointKind::Stmt, e);
-                    self.effect(e, true)?;
+                    self.effect(e, true, 0)?;
                 }
                 self.jump(top);
                 self.bind(end);
@@ -896,14 +1013,23 @@ impl<'a> Gen<'a> {
                         self.frame_op(Op::Lw, POOL[1], self.ret_slot, "");
                         self.copy(POOL[1], 0, POOL[0], 0, self.size(&e.ty), 2)?;
                     }
-                    Some(e) if is_simple(e) => self.into(e, A0)?,
+                    Some(e) if is_simple(e) => self.into(e, if e.ty.is_real() { FA0 } else { A0 })?,
                     Some(e) => {
                         self.gen(e, 0)?;
-                        self.mv(A0, POOL[0]);
+                        if e.ty.is_real() {
+                            self.fmv(FA0, FPOOL[0], &e.ty);
+                        } else {
+                            self.mv(A0, POOL[0]);
+                        }
                     }
                     None => {}
                 }
                 self.jump(self.ret);
+            }
+            SK::Label(i) => self.bind(self.places[*i]),
+            SK::Goto(i) => {
+                self.step(s.sp, PointKind::Stmt);
+                self.jump(self.places[*i]);
             }
             SK::Break => {
                 self.step(s.sp, PointKind::Stmt);
@@ -959,43 +1085,49 @@ impl<'a> Gen<'a> {
         Ok(())
     }
 
-    fn init_local(&mut self, var: usize, init: &'a [InitItem], zero: bool) -> R<()> {
+    fn init_local(&mut self, var: usize, init: &'a [InitItem], zero: bool, d: usize) -> R<()> {
         let l = &self.f.locals[var];
         let off = self.offs[var];
         let name = l.name.clone();
         if let ([it], false) = (init, zero) {
             if is_struct(&it.ty) {
-                self.gen(&it.e, 0)?;
-                return self.copy(S0, off, POOL[0], 0, self.size(&it.ty), 1);
+                self.gen(&it.e, d)?;
+                return self.copy(S0, off, POOL[d], 0, self.size(&it.ty), d + 1);
             }
             let zero_reg = matches!(it.e.k, EK::Num(0));
             if !zero_reg {
-                self.gen(strip(&it.e), 0)?;
+                self.gen(strip(&it.e), d)?;
             }
-            self.frame_op(store_op(&it.ty), if zero_reg { ZERO } else { POOL[0] }, off + it.off as i32, &name);
+            let r = if zero_reg { ZERO } else { self.reg(d, &it.ty, it.e.sp)? };
+            self.frame_op(store_op(&it.ty), r, off + it.off as i32, &name);
             return Ok(());
         }
         // Build the bytes that are known now, write them a word at a time, then the rest.
         let size = self.size(&l.ty) as usize;
         let mut image = vec![0u8; size];
+        // Bytes that get their value one by one do not have to be cleared first.
+        let mut covered = vec![false; size];
         let mut later = Vec::new();
         for it in init {
+            let bytes = it.off as usize..(it.off + self.size(&it.ty)) as usize;
             match crate::parser::fold(&it.e) {
-                Some(v) => {
-                    let n = self.size(&it.ty) as usize;
-                    image[it.off as usize..it.off as usize + n].copy_from_slice(&(v as u32).to_le_bytes()[..n]);
+                Some(v) => image[bytes.clone()].copy_from_slice(&(v as u32).to_le_bytes()[..bytes.len()]),
+                None => {
+                    covered[bytes].fill(true);
+                    later.push(it);
                 }
-                None => later.push(it),
             }
         }
         let sparse = size > 64 && image.iter().filter(|b| **b != 0).count() * 4 < size;
         if sparse {
+            self.save(d);
             let place = Place { base: Base::Frame, off, root: Make::Local(var as u16), narrow: None };
             self.address(&place, 0, A0)?;
             self.li(A0 + 1, 0);
             self.li(A0 + 2, size as i32);
             let i = self.lib("memset");
             self.call_fn(i);
+            self.restore(d);
         }
         let mut at = 0;
         while at < size {
@@ -1003,25 +1135,22 @@ impl<'a> Gen<'a> {
             let mut w = [0u8; 4];
             w[..n].copy_from_slice(&image[at..at + n]);
             let v = i32::from_le_bytes(w);
-            if v != 0 || !sparse {
+            if (v != 0 || !sparse) && !covered[at..at + n].iter().all(|c| *c) {
+                let r = if v == 0 { ZERO } else { self.r(d, init.first().map_or(Span::default(), |i| i.e.sp))? };
                 if v != 0 {
-                    self.li(POOL[0], v);
+                    self.li(r, v);
                 }
-                self.frame_op(
-                    if n == 4 { Op::Sw } else { Op::Sb },
-                    if v == 0 { ZERO } else { POOL[0] },
-                    off + at as i32,
-                    &name,
-                );
+                self.frame_op(if n == 4 { Op::Sw } else { Op::Sb }, r, off + at as i32, &name);
             }
             at += n;
         }
         for it in later {
-            self.gen(if is_struct(&it.ty) { &it.e } else { strip(&it.e) }, 0)?;
+            self.gen(if is_struct(&it.ty) { &it.e } else { strip(&it.e) }, d)?;
             if is_struct(&it.ty) {
-                self.copy(S0, off + it.off as i32, POOL[0], 0, self.size(&it.ty), 1)?;
+                self.copy(S0, off + it.off as i32, POOL[d], 0, self.size(&it.ty), d + 1)?;
             } else {
-                self.frame_op(store_op(&it.ty), POOL[0], off + it.off as i32, &name);
+                let r = self.reg(d, &it.ty, it.e.sp)?;
+                self.frame_op(store_op(&it.ty), r, off + it.off as i32, &name);
             }
         }
         Ok(())
@@ -1038,6 +1167,11 @@ impl<'a> Gen<'a> {
         let reg = |off| Place { base: Base::Reg, off, root: Make::Nothing, narrow: None };
         let mut p = match &e.k {
             EK::Local(i) => Place { base: Base::Frame, off: self.offs[*i], root: Make::Local(*i as u16), narrow: None },
+            EK::Literal { var, init, zero } => {
+                self.init_local(*var, init, *zero, d)?;
+                self.visible |= 1 << var;
+                Place { base: Base::Frame, off: self.offs[*var], root: Make::Local(*var as u16), narrow: None }
+            }
             EK::Global(i) => Place {
                 base: Base::Data,
                 off: self.global_addr[*i] as i32,
@@ -1158,8 +1292,9 @@ impl<'a> Gen<'a> {
                 self.frame_op(op, rd, p.off, &n);
             }
             Base::Data => {
-                self.la_data(rd, p);
-                self.mem_op(op, rd, rd, 0);
+                let r = if e.ty.is_real() { T6 } else { rd };
+                self.la_data(r, p);
+                self.mem_op(op, rd, r, 0);
             }
             Base::Reg => self.mem_op(op, rd, POOL[d], p.off),
         }
@@ -1228,41 +1363,52 @@ impl<'a> Gen<'a> {
 
     fn save(&mut self, live: usize) {
         for (k, r) in POOL.iter().enumerate().take(live) {
-            let s = self.slot(k);
-            self.frame_op(Op::Sw, *r, s, "keep across the call");
+            if self.real[k] {
+                let s = self.fslot(k);
+                self.frame_op(Op::Fsd, FPOOL[k], s, "keep across the call");
+            } else {
+                let s = self.slot(k);
+                self.frame_op(Op::Sw, *r, s, "keep across the call");
+            }
         }
     }
     fn restore(&mut self, live: usize) {
         for (k, r) in POOL.iter().enumerate().take(live) {
-            let s = self.slot(k);
-            self.frame_op(Op::Lw, *r, s, "");
+            if self.real[k] {
+                let s = self.fslot(k);
+                self.frame_op(Op::Fld, FPOOL[k], s, "");
+            } else {
+                let s = self.slot(k);
+                self.frame_op(Op::Lw, *r, s, "");
+            }
         }
     }
 
     // ---- expressions
 
-    /// Runs an expression for what it does, not for its value.
-    fn effect(&mut self, e: &'a Expr, last: bool) -> R<()> {
+    /// Runs an expression for what it does, not for its value. The registers below `d` are waiting
+    /// for something else and keep what they hold.
+    fn effect(&mut self, e: &'a Expr, last: bool, d: usize) -> R<()> {
         match &e.k {
-            EK::Assign(l, r) => self.assign(l, r, 0, false),
-            EK::AssignOp { .. } | EK::IncDec { .. } => self.update(e, 0, false),
-            EK::Call { .. } => self.call(e, 0, false, last),
+            EK::Assign(l, r) => self.assign(l, r, d, false),
+            EK::AssignOp { .. } | EK::IncDec { .. } => self.update(e, d, false),
+            EK::Call { .. } => self.call(e, d, false, last),
             EK::Comma(a, b) => {
-                self.effect(a, false)?;
-                self.effect(b, last)
+                self.effect(a, false, d)?;
+                self.effect(b, last, d)
             }
-            EK::Cast(x) if e.ty == Ty::Void => self.effect(x, last),
+            EK::Cast(x) if e.ty == Ty::Void => self.effect(x, last, d),
             EK::Cond(c, x, y) => {
                 let (no, end) = (self.label(), self.label());
-                self.jump_if(c, false, no, 0)?;
-                self.effect(x, false)?;
+                self.jump_if(c, false, no, d)?;
+                self.effect(x, false, d)?;
                 self.jump(end);
                 self.bind(no);
-                self.effect(y, false)?;
+                self.effect(y, false, d)?;
                 self.bind(end);
                 Ok(())
             }
-            _ => self.gen(e, 0),
+            _ => self.gen(e, d),
         }
     }
 
@@ -1270,6 +1416,7 @@ impl<'a> Gen<'a> {
     fn into(&mut self, e: &'a Expr, rd: u8) -> R<()> {
         match &e.k {
             EK::Num(v) => self.li(rd, *v as i32),
+            EK::Real(v) => self.real_const(rd, *v, &e.ty),
             EK::Func(i) => self.la_fn(rd, *i),
             EK::Cast(x) => self.into(x, rd)?,
             EK::Addr(x) | EK::Decay(x) => {
@@ -1286,13 +1433,19 @@ impl<'a> Gen<'a> {
 
     /// The value of `e` in pool register `d`. For a struct, its address.
     fn gen(&mut self, e: &'a Expr, d: usize) -> R<()> {
-        let r = self.r(d, e.sp)?;
+        self.work_out(e, d)?;
+        self.real[d] = e.ty.is_real();
+        Ok(())
+    }
+
+    fn work_out(&mut self, e: &'a Expr, d: usize) -> R<()> {
+        let r = self.reg(d, &e.ty, e.sp)?;
         if is_simple(e) {
             return self.into(e, r);
         }
         match &e.k {
-            EK::Num(_) | EK::Func(_) => unreachable!("simple"),
-            EK::Str(_) | EK::Local(_) | EK::Global(_) | EK::Member(..) | EK::Deref(_) => {
+            EK::Num(_) | EK::Real(_) | EK::Func(_) => unreachable!("simple"),
+            EK::Str(_) | EK::Local(_) | EK::Global(_) | EK::Member(..) | EK::Deref(_) | EK::Literal { .. } => {
                 let p = self.place(e, d)?;
                 if is_struct(&e.ty) || matches!(e.ty, Ty::Array(..)) {
                     self.address(&p, d, r)?;
@@ -1307,6 +1460,11 @@ impl<'a> Gen<'a> {
                 }
                 self.address(&p, d, r)?;
             }
+            EK::Neg(x) if x.ty.is_real() => {
+                self.gen(x, d)?;
+                let (op, name) = if x.ty == Ty::Float { (Op::FsgnjnS, "fneg.s") } else { (Op::FsgnjnD, "fneg.d") };
+                self.op_as(op, r, r, r, 0, format!("{name} {0}, {0}", FREGS[r as usize]));
+            }
             EK::Neg(x) => {
                 self.gen(x, d)?;
                 self.op_as(Op::Sub, r, ZERO, r, 0, format!("neg {0}, {0}", REGS[r as usize]));
@@ -1318,6 +1476,15 @@ impl<'a> Gen<'a> {
             EK::LogNot(x) => {
                 self.gen(x, d)?;
                 self.op_as(Op::Sltiu, r, r, 0, 1, format!("seqz {0}, {0}", REGS[r as usize]));
+            }
+            EK::Bin(op, a, b) if a.ty.is_real() => {
+                self.gen(a, d)?;
+                self.gen(b, d + 1)?;
+                if !is_cmp(*op) {
+                    self.farith(*op, &a.ty, r, r, FPOOL[d + 1]);
+                } else if !self.fcompare(*op, &a.ty, r, FPOOL[d], FPOOL[d + 1]) {
+                    self.op(Op::Xori, r, r, 0, 1);
+                }
             }
             EK::Bin(op, a, b) => {
                 self.gen(a, d)?;
@@ -1375,13 +1542,10 @@ impl<'a> Gen<'a> {
             }
             EK::Cast(x) => {
                 self.gen(x, d)?;
-                self.convert(&x.ty, &e.ty, r);
+                self.convert_at(&x.ty, &e.ty, d);
             }
             EK::Comma(a, b) => {
-                // The left side may use every register, so anything already waiting is parked.
-                self.save(d);
-                self.effect(a, false)?;
-                self.restore(d);
+                self.effect(a, false, d)?;
                 self.gen(b, d)?;
             }
             EK::Assign(l, x) => self.assign(l, x, d, true)?,
@@ -1420,6 +1584,108 @@ impl<'a> Gen<'a> {
                 self.op(if *to == Ty::UShort { Op::Srli } else { Op::Srai }, r, r, 0, by);
             }
         }
+    }
+
+    /// Converts the value at depth `d`, which may have to change rows.
+    fn convert_at(&mut self, from: &Ty, to: &Ty, d: usize) {
+        let (r, f) = (POOL[d], FPOOL[d]);
+        let single = |t: &Ty| *t == Ty::Float;
+        match (from.is_real(), to.is_real()) {
+            (false, false) => self.convert(from, to, r),
+            (true, true) if from == to => {}
+            (true, true) if single(to) => self.op(Op::FcvtSD, f, f, 0, DYN),
+            (true, true) => self.op(Op::FcvtDS, f, f, 0, 0),
+            (false, true) => {
+                let wide = matches!(from, Ty::UInt | Ty::Ptr(_));
+                let op = match (single(to), wide) {
+                    (true, false) => Op::FcvtSW,
+                    (true, true) => Op::FcvtSWu,
+                    (false, false) => Op::FcvtDW,
+                    (false, true) => Op::FcvtDWu,
+                };
+                self.op(op, f, r, 0, if single(to) { DYN } else { 0 });
+            }
+            (true, false) if *to == Ty::Bool => {
+                self.fzero(from);
+                self.fcompare(BinOp::Eq, from, r, f, FT11);
+                self.op(Op::Xori, r, r, 0, 1);
+            }
+            (true, false) => {
+                let near = self.twisted("tenth-is-exact") && *from == Ty::Double;
+                if near {
+                    self.op(Op::FcvtSD, f, f, 0, DYN);
+                }
+                let op = match (single(from) || near, *to == Ty::UInt) {
+                    (true, false) => Op::FcvtWS,
+                    (true, true) => Op::FcvtWuS,
+                    (false, false) => Op::FcvtWD,
+                    (false, true) => Op::FcvtWuD,
+                };
+                self.op(op, r, f, 0, if self.twisted("cast-rounds") { NEAREST } else { TO_ZERO });
+                self.convert(&Ty::Int, to, r);
+            }
+        }
+    }
+
+    /// Zero in the spare register.
+    fn fzero(&mut self, t: &Ty) {
+        if *t == Ty::Float {
+            self.op(Op::FmvWX, FT11, ZERO, 0, 0);
+        } else {
+            self.op(Op::FcvtDW, FT11, ZERO, 0, 0);
+        }
+    }
+
+    fn farith(&mut self, op: BinOp, t: &Ty, rd: u8, a: u8, b: u8) {
+        let ins = match (op, *t == Ty::Float) {
+            (BinOp::Add, true) => Op::FaddS,
+            (BinOp::Add, false) => Op::FaddD,
+            (BinOp::Sub, true) => Op::FsubS,
+            (BinOp::Sub, false) => Op::FsubD,
+            (BinOp::Mul, true) => Op::FmulS,
+            (BinOp::Mul, false) => Op::FmulD,
+            (_, true) => Op::FdivS,
+            (_, false) => Op::FdivD,
+        };
+        self.op(ins, rd, a, b, DYN);
+    }
+
+    /// Puts 1 or 0 in `rd`. The answer is the wrong way round when this returns false, because
+    /// there is no instruction for "not equal".
+    fn fcompare(&mut self, op: BinOp, t: &Ty, rd: u8, a: u8, b: u8) -> bool {
+        let near = self.twisted("tenth-is-exact") && *t == Ty::Double;
+        if near {
+            // Numbers that differ in the last digits only are the same for someone who expects 0.3.
+            self.op(Op::FcvtSD, a, a, 0, DYN);
+            self.op(Op::FcvtSD, b, b, 0, DYN);
+        }
+        let float = *t == Ty::Float || near;
+        let (a, b) = if matches!(op, BinOp::Gt | BinOp::Ge) { (b, a) } else { (a, b) };
+        let ins = match op {
+            BinOp::Lt | BinOp::Gt => {
+                if float {
+                    Op::FltS
+                } else {
+                    Op::FltD
+                }
+            }
+            BinOp::Le | BinOp::Ge => {
+                if float {
+                    Op::FleS
+                } else {
+                    Op::FleD
+                }
+            }
+            _ => {
+                if float {
+                    Op::FeqS
+                } else {
+                    Op::FeqD
+                }
+            }
+        };
+        self.op(ins, rd, a, b, 0);
+        op != BinOp::Ne
     }
 
     /// `r = r op n` in one or two instructions, when the instruction set allows it.
@@ -1518,6 +1784,12 @@ impl<'a> Gen<'a> {
                     self.bind(skip);
                 }
             }
+            EK::Bin(op, a, b) if is_cmp(*op) && a.ty.is_real() => {
+                self.gen(a, d)?;
+                self.gen(b, d + 1)?;
+                let straight = self.fcompare(*op, &a.ty, POOL[d], FPOOL[d], FPOOL[d + 1]);
+                self.branch(if want == straight { BinOp::Ne } else { BinOp::Eq }, false, POOL[d], ZERO, l);
+            }
             EK::Bin(op, a, b) if is_cmp(*op) => {
                 self.gen(a, d)?;
                 let rb = if matches!(b.k, EK::Num(0)) {
@@ -1562,10 +1834,46 @@ impl<'a> Gen<'a> {
         if !zero {
             self.gen(if want { x } else { strip(x) }, v)?;
         }
-        let rv = if zero { ZERO } else { self.r(v, x.sp)? };
+        let rv = if zero { ZERO } else { self.reg(v, &l.ty, x.sp)? };
         self.store(&p, l, d, rv);
         if want {
-            self.mv(POOL[d], rv);
+            let r = self.reg(d, &l.ty, l.sp)?;
+            self.copy_reg(r, rv, &l.ty);
+        }
+        Ok(())
+    }
+
+    /// `update` where a number with a fraction takes part.
+    fn update_real(&mut self, e: &'a Expr, d: usize, want: bool) -> R<()> {
+        let (EK::AssignOp { lhs, .. } | EK::IncDec { lhs, .. }) = &e.k else { unreachable!("only updates come here") };
+        let p = self.place(lhs, d)?;
+        let v = d + (p.base == Base::Reg) as usize;
+        let rv = self.reg(v, &lhs.ty, e.sp)?;
+        let next = self.reg(v + 1, &Ty::Double, e.sp)?;
+        match &e.k {
+            EK::IncDec { delta, post, .. } => {
+                self.load(&p, lhs, d, rv);
+                self.li(T6, *delta);
+                let op = if lhs.ty == Ty::Float { (Op::FcvtSW, DYN) } else { (Op::FcvtDW, 0) };
+                self.op(op.0, FT11, T6, 0, op.1);
+                let keep_old = *post && want;
+                let rn = if keep_old { next } else { rv };
+                self.farith(BinOp::Add, &lhs.ty, rn, rv, FT11);
+                self.store(&p, lhs, d, rn);
+            }
+            EK::AssignOp { op, rhs, calc, .. } => {
+                self.gen(rhs, v + 1)?;
+                self.load(&p, lhs, d, rv);
+                self.convert_at(&lhs.ty, calc, v);
+                self.farith(*op, calc, FPOOL[v], FPOOL[v], next);
+                self.convert_at(calc, &lhs.ty, v);
+                self.store(&p, lhs, d, rv);
+            }
+            _ => unreachable!("only updates come here"),
+        }
+        if want {
+            let r = self.reg(d, &lhs.ty, e.sp)?;
+            self.copy_reg(r, rv, &lhs.ty);
         }
         Ok(())
     }
@@ -1573,6 +1881,9 @@ impl<'a> Gen<'a> {
     /// `x += e`, `x++` and their relatives: load, change, store.
     fn update(&mut self, e: &'a Expr, d: usize, want: bool) -> R<()> {
         let (EK::AssignOp { lhs, .. } | EK::IncDec { lhs, .. }) = &e.k else { unreachable!("only updates come here") };
+        if lhs.ty.is_real() || matches!(&e.k, EK::AssignOp { calc, .. } if calc.is_real()) {
+            return self.update_real(e, d, want);
+        }
         let p = self.place(lhs, d)?;
         let v = d + (p.base == Base::Reg) as usize;
         let rv = self.r(v, e.sp)?;
@@ -1643,50 +1954,86 @@ impl<'a> Gen<'a> {
             self.gen(f, k)?;
             k += 1;
         }
-        // The first eight words travel in a0 to a7, the rest on the stack.
-        let shift = tmp.is_some() as usize;
-        let mut held = Vec::new();
-        for (i, a) in args.iter().enumerate().filter(|(_, a)| !is_simple(a)) {
+        let named = match &f.ty {
+            Ty::Func(t) => t.params.len(),
+            Ty::Ptr(t) => {
+                if let Ty::Func(t) = &**t {
+                    t.params.len()
+                } else {
+                    0
+                }
+            }
+            _ => 0,
+        };
+        let (ways, above) = ways(args.iter().map(|a| &a.ty), named, tmp.is_some() as usize);
+        let mut held = vec![None; args.len()];
+        for (a, h) in args.iter().zip(&mut held).filter(|(a, _)| !is_simple(a)) {
             self.gen(a, k)?;
-            held.push((i + shift, k));
+            *h = Some(k);
             k += 1;
         }
         self.save(d);
-        for (_, p) in held.iter().filter(|h| h.1 >= POOL_ARGS) {
-            let s = self.slot(*p);
-            self.frame_op(Op::Sw, POOL[*p], s, "");
+        // Values that wait in argument registers, or that travel in pieces, go through memory.
+        for (a, w, p) in args.iter().zip(&ways).zip(&held).filter_map(|((a, w), h)| h.map(|p| (a, w, p))) {
+            if a.ty.is_real() && matches!(w, Way::Pair(_)) {
+                let s = self.fslot(p);
+                self.frame_op(Op::Fsd, FPOOL[p], s, "");
+            } else if !a.ty.is_real() && p >= POOL_ARGS {
+                let s = self.slot(p);
+                self.frame_op(Op::Sw, POOL[p], s, "");
+            }
         }
-        let pushed = round_up((args.len() + shift).saturating_sub(8) as i32 * 4, 16);
+        let pushed = round_up(above, 16);
         if pushed > 0 {
             self.op(Op::Addi, SP, SP, 0, -pushed);
-            for (i, a) in args.iter().enumerate().skip(8 - shift) {
-                let at = (i + shift - 8) as i32 * 4;
-                let r = match held.iter().find(|h| h.0 == i + shift) {
-                    Some((_, p)) if *p < POOL_ARGS => POOL[*p],
-                    Some((_, p)) => {
-                        let s = self.slot(*p);
+            for ((a, w), h) in args.iter().zip(&ways).zip(&held) {
+                let Way::Stack(at) = *w else { continue };
+                let r = match *h {
+                    Some(p) if a.ty.is_real() => FPOOL[p],
+                    Some(p) if p < POOL_ARGS => POOL[p],
+                    Some(p) => {
+                        let s = self.slot(p);
                         self.frame_op(Op::Lw, T6, s, "");
                         T6
                     }
                     None => {
-                        self.into(a, T6)?;
-                        T6
+                        let spare = if a.ty.is_real() { FT11 } else { T6 };
+                        self.into(a, spare)?;
+                        spare
                     }
                 };
-                self.op(Op::Sw, 0, SP, r, at);
+                let op = if a.ty.is_real() { store_op(&a.ty) } else { Op::Sw };
+                self.op(op, 0, SP, r, at);
             }
         }
-        for (i, p) in held.into_iter().filter(|h| h.0 < 8) {
-            let r = A0 + i as u8;
-            if p >= POOL_ARGS {
-                let s = self.slot(p);
-                self.frame_op(Op::Lw, r, s, "");
-            } else {
-                self.mv(r, POOL[p]);
+        for ((a, w), p) in args.iter().zip(&ways).zip(&held).filter_map(|(x, h)| h.map(|p| (x, p))) {
+            match *w {
+                Way::Real(r) => self.fmv(r, FPOOL[p], &a.ty),
+                Way::Pair(r) => {
+                    let s = self.fslot(p);
+                    self.frame_op(Op::Lw, r, s, "");
+                    self.frame_op(Op::Lw, r + 1, s + 4, "");
+                }
+                Way::Int(r) if a.ty == Ty::Float => self.op(Op::FmvXW, r, FPOOL[p], 0, 0),
+                Way::Int(r) if p >= POOL_ARGS => {
+                    let s = self.slot(p);
+                    self.frame_op(Op::Lw, r, s, "");
+                }
+                Way::Int(r) => self.mv(r, POOL[p]),
+                Way::Stack(_) => {}
             }
         }
-        for (i, a) in args.iter().enumerate().take(8 - shift).filter(|(_, a)| is_simple(a)) {
-            self.into(a, A0 + (i + shift) as u8)?;
+        for (a, w) in args.iter().zip(&ways).filter(|(a, _)| is_simple(a)) {
+            match *w {
+                Way::Real(r) => self.into(a, r)?,
+                Way::Int(r) if a.ty == Ty::Float => {
+                    self.into(a, FT11)?;
+                    self.op(Op::FmvXW, r, FT11, 0, 0);
+                }
+                Way::Int(r) => self.into(a, r)?,
+                Way::Pair(r) => self.give_pair(a, r)?,
+                Way::Stack(_) => {}
+            }
         }
         if let Some(t) = tmp {
             let p = Place { base: Base::Frame, off: self.offs[*t], root: Make::Local(*t as u16), narrow: None };
@@ -1697,10 +2044,12 @@ impl<'a> Gen<'a> {
             None => self.op_as(Op::Jalr, RA, POOL[d], 0, 0, format!("jalr {}", REGS[POOL[d] as usize])),
         }
         let own = direct.is_none_or(|i| !self.u.fns[i].lib);
-        if own && !(last && !want) {
+        // The library comes back to this line after every call it makes itself.
+        let calls_back = direct.is_some_and(|i| matches!(self.u.fns[i].name.as_str(), "qsort" | "bsearch"));
+        if own && !(last && !want) || calls_back {
             let sp = self.points[self.point].span;
             let p = self.new_point(sp, PointKind::Resume);
-            self.next_point = Some(p);
+            self.next_point = own.then_some(p);
         }
         if let (Some("by-reference"), Some(i)) = (self.twist, direct) {
             self.copy_back(i, args);
@@ -1710,13 +2059,13 @@ impl<'a> Gen<'a> {
         }
         self.restore(d);
         if want {
-            let r = self.r(d, e.sp)?;
+            let r = self.reg(d, &e.ty, e.sp)?;
             match tmp {
                 Some(t) => {
                     let p = Place { base: Base::Frame, off: self.offs[*t], root: Make::Local(*t as u16), narrow: None };
                     self.address(&p, d, r)?;
                 }
-                None => self.mv(r, A0),
+                None => self.copy_reg(r, if e.ty.is_real() { FA0 } else { A0 }, &e.ty),
             }
         }
         Ok(())
@@ -1724,6 +2073,34 @@ impl<'a> Gen<'a> {
 }
 
 impl<'a> Gen<'a> {
+    /// A simple double as printf takes it, in two registers for whole numbers.
+    fn give_pair(&mut self, e: &'a Expr, r: u8) -> R<()> {
+        match &e.k {
+            EK::Real(v) => {
+                let bits = v.to_bits();
+                self.li(r, bits as i32);
+                self.note(&show_real(*v, false));
+                self.li(r + 1, (bits >> 32) as i32);
+            }
+            EK::Local(i) => {
+                let name = self.f.locals[*i].name.clone();
+                self.frame_op(Op::Lw, r, self.offs[*i], &name);
+                self.blame(e.sp);
+                self.frame_op(Op::Lw, r + 1, self.offs[*i] + 4, &name);
+                self.blame(e.sp);
+            }
+            _ => {
+                let p = self.place(e, 0)?;
+                self.la_data(r + 1, &p);
+                self.mem_op(Op::Lw, r, r + 1, 0);
+                self.blame(e.sp);
+                self.mem_op(Op::Lw, r + 1, r + 1, 4);
+                self.blame(e.sp);
+            }
+        }
+        Ok(())
+    }
+
     fn twisted(&self, idea: &str) -> bool {
         self.twist == Some(idea)
     }
@@ -1817,6 +2194,8 @@ fn load_op(t: &Ty) -> Op {
         Ty::UChar | Ty::Bool => Op::Lbu,
         Ty::Short => Op::Lh,
         Ty::UShort => Op::Lhu,
+        Ty::Float => Op::Flw,
+        Ty::Double => Op::Fld,
         _ => Op::Lw,
     }
 }
@@ -1825,6 +2204,8 @@ fn store_op(t: &Ty) -> Op {
     match t {
         Ty::Char | Ty::UChar | Ty::Bool => Op::Sb,
         Ty::Short | Ty::UShort => Op::Sh,
+        Ty::Float => Op::Fsw,
+        Ty::Double => Op::Fsd,
         _ => Op::Sw,
     }
 }
