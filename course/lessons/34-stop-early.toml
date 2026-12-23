@@ -1,0 +1,108 @@
+id = "stop-early"
+title = "The right side may never run"
+minutes = 8
+can = "use `&&` and `||` to guard a pointer or an index, and put the two sides in the right order."
+ideas = ["both-sides-run"]
+after = ["conditions", "pointers"]
+
+[programs]
+counts = '''
+#include <stdio.h>
+
+int asked = 0;
+
+int ask(int answer) {
+    asked = asked + 1;
+    return answer;
+}
+
+int main(void) {
+    int ok = ask(1) && ask(0) && ask(1);
+    printf("%d %d\n", ok, asked);
+    return 0;
+}
+'''
+wrong = '''
+#include <stdio.h>
+
+int main(void) {
+    int a[4] = {5, 8, 2, 9};
+    int i = 0;
+    while (a[i] != 7 && i < 4) {
+        i = i + 1;
+    }
+    printf("%d\n", i);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "predict"
+title = "Three questions in one line"
+text = "`ask` counts how often it is called. What are the two numbers?"
+program = "counts"
+ask = { kind = "prints", line = 12 }
+
+[[step]]
+kind = "read"
+title = "C stops when it knows"
+text = '''
+`a && b` needs both sides to be true. When the left side turns out to be false, nothing on the right can change the answer any more, so C does not look at it. With `||` it is the other way round, and a true left side settles it.
+
+This is not a trick to save time. It is a promise, and programs are built on it:
+
+```
+if (p != NULL && p->value == 7)
+```
+
+If `p` is `NULL`, the part that follows the pointer is never reached. Swap the two sides and the program crashes.
+'''
+
+[[step]]
+kind = "watch"
+title = "The wrong way round"
+text = '''
+This loop looks for a 7, and there is none. It does check that `i` is still inside the array. Run it to the end.
+'''
+program = "wrong"
+until = { line = 0 }
+notice = "`a[4]` was read before anybody asked whether 4 is still inside. The check is there and it is correct. It just comes one step too late. With the two sides swapped, the loop is fine."
+
+[[step]]
+kind = "write"
+title = "Look for it, carefully"
+text = '''
+Write `find`. It returns the index of the first `x` in the array, or `n` if it is not there. It must never read past the end.
+'''
+start = '''
+int find(const int *a, int n, int x) {
+    int i = 0;
+    while (a[i] != x && i < n) {
+        i++;
+    }
+    return i;
+}
+'''
+solution = '''
+int find(const int *a, int n, int x) {
+    int i = 0;
+    while (i < n && a[i] != x) {
+        i++;
+    }
+    return i;
+}
+'''
+hints = [
+    "The numbers it returns are right already. Look at which address is read last when `x` is not in the array.",
+    "The side that makes sure an index is allowed has to stand on the left.",
+]
+note = "An array of length 0 works too. Nothing is read at all, because the very first question already gets a no."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "Finds it in the middle", kind = "returns", call = { name = "find", args = [[4, 7, 1, 7], 4, 7] }, value = 1 },
+    { name = "Finds the last one", kind = "returns", call = { name = "find", args = [[4, 7, 1], 3, 1] }, value = 2 },
+    { name = "Gives the length when it is not there", kind = "returns", call = { name = "find", args = [[4, 7, 1], 3, 9] }, value = 3 },
+    { name = "Never reads outside the array", kind = "clean" },
+]
