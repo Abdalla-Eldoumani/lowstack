@@ -198,6 +198,7 @@ function CheckSwitch({ a, act }: { a: AssignmentView; act: (p: Promise<unknown>)
             <p style={{ color: 'inherit' }}>
               Write this code on the board. {a.check?.questions} questions, {a.check?.minutes} minutes for each student from when they
               begin.
+              {a.check?.longer ? ` More for ${a.check.longer} of them.` : ''}
             </p>
           </div>
           <p className={css.code}>{a.check?.code}</p>
@@ -218,7 +219,8 @@ function CheckSwitch({ a, act }: { a: AssignmentView; act: (p: Promise<unknown>)
             <h2>Lab check</h2>
             <p style={{ color: 'inherit' }}>
               Every student gets a few questions about the program they handed in themselves. Open it when you are in the room with them,
-              and close it when the last one is done. They see the answers after that.
+              and close it when the last one is done. They see the answers after that. Who needs more time gets it in{' '}
+              <Link href={`/class/?id=${a.class.id}`}>the list of the class</Link>.
             </p>
           </div>
           <div className={css.inline}>
