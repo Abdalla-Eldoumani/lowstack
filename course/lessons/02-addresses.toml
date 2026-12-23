@@ -2,6 +2,7 @@ id = "addresses"
 title = "Every variable lives somewhere"
 minutes = 7
 can = "say what an address is, print one, and tell how much room a variable takes."
+terms = ["address-of operator", "sizeof", "data types", "memory layout"]
 ideas = ["value-for-address"]
 after = ["one-line-at-a-time"]
 
