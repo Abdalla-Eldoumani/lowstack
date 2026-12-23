@@ -237,6 +237,7 @@ impl Run {
             _ => unreachable!("every library function is handled"),
         };
         self.set_reg(A0, result, 0);
+        self.flow.forget(A0);
         Ok(())
     }
 
