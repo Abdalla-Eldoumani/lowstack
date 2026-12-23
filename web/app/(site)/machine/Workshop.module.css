@@ -5,6 +5,8 @@
   width: min(100% - 2 * var(--edge), 94rem);
   margin-inline: auto;
   padding-top: var(--s6);
+  /* As much of the program as leaves room for the button under it. */
+  --tall: clamp(13rem, 100dvh - 27rem, 34rem);
 }
 .write,
 .see {
@@ -18,6 +20,7 @@
 }
 .see {
   padding-top: var(--s2);
+  scroll-margin-top: var(--s3);
 }
 
 .tools {
