@@ -2,6 +2,7 @@ id = "two-things"
 title = "Two things at once"
 minutes = 9
 can = "do several things at the same time with one processor and no waiting."
+terms = ["non-blocking code", "millis", "cooperative multitasking", "superloop"]
 after = ["button"]
 
 [programs]
