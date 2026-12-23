@@ -2,6 +2,7 @@ id = "decode"
 title = "An instruction is a number"
 minutes = 12
 can = "take a RISC-V instruction apart with shifts and masks, the way the processor does."
+terms = ["machine code", "instruction encoding", "opcode", "instruction formats"]
 after = ["fields", "registers"]
 
 [programs]
