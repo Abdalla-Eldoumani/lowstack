@@ -933,7 +933,7 @@ impl Run {
             let n = i as u32 + 1;
             let names = l.split(|c: char| !c.is_alphanumeric() && c != '_').any(|w| w == root);
             if names && n != line {
-                o.add(format!("line {n}"), "count-is-last-index");
+                o.add(format!("line {n}"), "only-what-it-names");
             }
         }
         for n in [line + 1, line.saturating_sub(1), line + 2] {
