@@ -1,0 +1,182 @@
+[[drill]]
+id = "fetch-from-an-address"
+topic = "assembly"
+idea = "load-gives-address"
+lang = "asm"
+ask = { kind = "value", line = 7 }
+code = '''
+    .data
+{{l}}:
+    .word {{v}}
+    .text
+main:
+    la   t0, {{l}}
+    lw   a0, {{o}}(t0)
+    ret
+'''
+fill = { l = ["price", "v"], v = ["40, 15, 7", "9, 100, -3"], o = ["0", "4", "8"] }
+
+[[drill]]
+id = "what-is-a-label"
+topic = "assembly"
+idea = "la-gives-value"
+lang = "asm"
+ask = { kind = "value", line = 6 }
+code = '''
+    .data
+{{l}}:
+    .word {{v}}
+    .text
+main:
+    la   {{r}}, {{l}}
+    li   a0, 0
+    ret
+'''
+fill = { l = ["price", "limit"], v = ["40", "7", "1000"], r = ["t0", "a1"] }
+
+[[drill]]
+id = "where-does-it-go"
+topic = "assembly"
+idea = "store-is-load"
+lang = "asm"
+ask = { kind = "changes", line = 8 }
+code = '''
+    .data
+a:  .word {{x}}
+b:  .word {{y}}
+    .text
+main:
+    la   t0, a
+    li   t1, {{v}}
+    sw   t1, {{o}}(t0)
+    li   a0, 0
+    ret
+'''
+fill = { x = ["1", "20"], y = ["2", "30"], v = ["5", "99"], o = ["0", "4"] }
+
+[[drill]]
+id = "offset-in-bytes"
+topic = "assembly"
+idea = "offset-is-index"
+lang = "asm"
+ask = { kind = "value", line = 6 }
+code = '''
+    .data
+v:  .word {{v}}
+    .text
+main:
+    la   t0, v
+    lw   a0, {{o}}(t0)
+    ret
+'''
+fill = { v = ["10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 97, 98, 99", "3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5, 8, 9"], o = ["4", "8"] }
+
+[[drill]]
+id = "shift-is-doubling"
+topic = "assembly"
+idea = "shift-multiplies"
+lang = "asm"
+ask = { kind = "value", line = 3 }
+code = '''
+main:
+    li   t0, {{v}}
+    slli {{r}}, t0, {{k}}
+    li   a0, 0
+    ret
+'''
+fill = { v = ["3", "5", "10"], r = ["t1", "a1"], k = ["1", "3", "4"] }
+
+[[drill]]
+id = "which-minus-which"
+topic = "assembly"
+idea = "sub-backwards"
+lang = "asm"
+ask = { kind = "value", line = 4 }
+code = '''
+main:
+    li   t0, {{x}}
+    li   t1, {{y}}
+    sub  a0, {{p}}, {{q}}
+    ret
+'''
+fill = { x = ["10", "3"], y = ["4", "25"], p = ["t0"], q = ["t1"] }
+
+[[drill]]
+id = "taken-or-not"
+topic = "assembly"
+idea = "branch-inverted"
+lang = "asm"
+ask = { kind = "next", line = 4 }
+code = '''
+main:
+    li   t0, {{x}}
+    li   t1, {{y}}
+    {{b}} t0, t1, over
+    addi a0, a0, 1
+over:
+    addi a0, a0, 10
+    ret
+'''
+fill = { x = ["5", "8", "-2"], y = ["5", "7"], b = ["beq", "bne", "blt", "bge"] }
+
+[[drill]]
+id = "rounds-of-a-loop"
+topic = "assembly"
+idea = "one-too-many"
+lang = "asm"
+ask = { kind = "times", line = 5 }
+code = '''
+main:
+    li   t0, {{n}}
+    li   a0, 0
+loop:
+    add  a0, a0, t0
+    addi t0, t0, -{{k}}
+    bgtz t0, loop
+    ret
+'''
+fill = { n = ["4", "6", "9"], k = ["1", "2"] }
+
+[[drill]]
+id = "back-to-where"
+topic = "assembly"
+idea = "ret-knows"
+lang = "asm"
+ask = { kind = "next", line = 5 }
+code = '''
+main:
+    li   a0, {{v}}
+    call {{f}}
+    addi a0, a0, 1
+    ret
+
+{{f}}:
+    slli a0, a0, {{k}}
+    ret
+'''
+fill = { v = ["3", "7"], f = ["twice", "scale"], k = ["1", "2"] }
+
+[[drill]]
+id = "kept-in-t"
+topic = "assembly"
+idea = "t-survives"
+lang = "asm"
+ask = { kind = "value", line = 7 }
+code = '''
+main:
+    addi sp, sp, -16
+    sw   ra, 12(sp)
+    li   {{t}}, {{v}}
+    li   a0, {{x}}
+    call square
+    add  a0, a0, {{t}}
+    lw   ra, 12(sp)
+    addi sp, sp, 16
+    ret
+
+square:
+    mul  {{t}}, a0, a0
+    mv   a0, {{t}}
+    ret
+'''
+fill = { t = ["t0", "t3"], v = ["100", "50"], x = ["3", "6"] }
