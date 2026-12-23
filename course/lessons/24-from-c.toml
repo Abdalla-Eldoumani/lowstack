@@ -2,6 +2,7 @@ id = "from-c"
 title = "Reading what a compiler wrote"
 minutes = 12
 can = "find your own C in the assembly a compiler made of it, and turn assembly back into C."
+terms = ["compiler output", "disassembly", "reverse engineering", "translation"]
 after = ["keep-promises"]
 
 [programs]
