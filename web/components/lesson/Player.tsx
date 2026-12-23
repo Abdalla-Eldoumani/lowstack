@@ -5,7 +5,7 @@ import { Inline } from '@/components/Rich'
 import { Says } from '@/components/Says'
 import { Moment } from '@/components/Views'
 import type { Lesson, Outline, Step } from '@/lib/course'
-import type { Idea, Verdict } from '@/lib/engine'
+import type { Idea } from '@/lib/engine'
 import { save, useSaved } from '@/lib/progress'
 import { useEngine, useRun } from '@/lib/useMachine'
 import Link from 'next/link'
@@ -56,11 +56,7 @@ export function Player({ lesson, next }: { lesson: Lesson; next: Outline | null 
     [lesson.id, total],
   )
   const done = useCallback(() => goTo(at + 1), [goTo, at])
-  const answered = (v: Verdict) => {
-    const idea = v.idea
-    if (idea) setTripped((t) => (t.some((i) => i.id === idea.id) ? t : [...t, idea]))
-    done()
-  }
+  const caught = (idea: Idea) => setTripped((t) => (t.some((i) => i.id === idea.id) ? t : [...t, idea]))
 
   const far = Math.max(saved?.far ?? 0, at)
   const step = lesson.step[at]
@@ -88,7 +84,7 @@ export function Player({ lesson, next }: { lesson: Lesson; next: Outline | null 
             bar={<JobBar mood="bad" job="Without the machine the lesson cannot go on." action="Try again" act={retry} />}
           />
         ) : step ? (
-          <OneStep key={at} lesson={lesson} at={at} step={step} shared={shared} done={done} answered={answered} />
+          <OneStep key={at} lesson={lesson} at={at} step={step} shared={shared} done={done} caught={caught} />
         ) : (
           <End lesson={lesson} next={next} tripped={tripped} focus={moved} />
         )}
@@ -103,14 +99,14 @@ function OneStep({
   step,
   shared,
   done,
-  answered,
+  caught,
 }: {
   lesson: Lesson
   at: number
   step: Step
   shared: { lang: Lesson['lang']; ready: boolean; focus: boolean }
   done: () => void
-  answered: (v: Verdict) => void
+  caught: (idea: Idea) => void
 }) {
   const slot = (i: number) => `${lesson.id}/${i}`
   const program = 'program' in step && step.program ? (lesson.programs[step.program] ?? '') : ''
@@ -132,7 +128,10 @@ function OneStep({
           seed={at + lesson.id.length * 7}
           note={step.note}
           onward="Continue"
-          done={answered}
+          done={({ idea }) => {
+            if (idea) caught(idea)
+            done()
+          }}
         />
       )
     case 'watch':
@@ -142,7 +141,9 @@ function OneStep({
     case 'own': {
       const from = lesson.step.findLastIndex((s, i) => i < at && s.kind === 'write')
       const task = lesson.step[from]
-      return task?.kind === 'write' ? <Own {...shared} step={step} task={{ slot: slot(from), ...task }} done={done} /> : null
+      return task?.kind === 'write' ? (
+        <Own {...shared} step={step} task={{ slot: slot(from), ...task }} caught={caught} done={done} />
+      ) : null
     }
   }
 }
