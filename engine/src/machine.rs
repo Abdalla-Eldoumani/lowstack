@@ -132,6 +132,8 @@ pub struct Inputs {
     pub events: Vec<Event>,
     /// Call this function instead of main.
     pub call: Option<Call>,
+    /// Call this one when there is no main.
+    pub trial: Option<Call>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -319,6 +321,9 @@ impl Run {
         self.pc = self.p.entry;
         if self.p.lang == Lang::Asm {
             self.stale = (0..32).filter(|r| caller_saved(*r)).fold(0, |m, r| m | 1 << r);
+        }
+        if self.inputs.call.is_none() && self.p.func_named("main").is_none() {
+            self.inputs.call = self.inputs.trial.take();
         }
         let Some(call) = self.inputs.call.clone() else { return Ok(()) };
         let Some(f) = self.p.func_named(&call.name).filter(|f| !self.p.funcs[*f].lib) else {
@@ -967,6 +972,8 @@ impl Run {
             _ => return,
         };
         self.clock_read = true;
+        // Asking a device takes much longer than an instruction, as it does on a real board.
+        self.micros += DEVICE_READ;
         self.cell(MEM + (at / 4) as usize, v);
     }
 
