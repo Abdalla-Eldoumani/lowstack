@@ -166,19 +166,7 @@ export interface StackBytes {
 }
 
 export type AskKind =
-  | 'value'
-  | 'target'
-  | 'changes'
-  | 'caller'
-  | 'next'
-  | 'times'
-  | 'prints'
-  | 'address'
-  | 'byte'
-  | 'size'
-  | 'depth'
-  | 'culprit'
-  | 'returns'
+  'value' | 'target' | 'changes' | 'caller' | 'next' | 'times' | 'prints' | 'address' | 'byte' | 'size' | 'depth' | 'culprit' | 'returns'
 
 export interface Ask {
   kind?: AskKind
