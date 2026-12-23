@@ -1,0 +1,250 @@
+id = "game"
+title = "Forty lines, and it is a game"
+minutes = 15
+can = "write a small game that reads buttons, moves things and counts points."
+after = ["moving", "button"]
+
+[[step]]
+kind = "read"
+title = "The same three things, for ever"
+text = '''
+Every game does the same three things, many times a second. It looks at the buttons, it changes the world by a small step, and it paints the result. People call this the game loop.
+
+Ours is about catching. A dot falls from the top, and at the bottom there is a paddle, 6 dots wide. If the paddle is there when the dot arrives, you get a point. The lights count the points in binary.
+
+Most of it is written. The dot falls, and the paddle is painted. But the paddle does not move, and nobody counts.
+'''
+
+[[step]]
+kind = "write"
+title = "Let us play"
+text = '''
+Fill in the two gaps in `play`.
+
+- While button 3 is down, the paddle moves one dot to the left, and while button 0 is down, one to the right. It must not leave the screen.
+- When the dot reaches row 31, there is a point for it if the paddle covers its column.
+'''
+start = '''
+#include <stdlib.h>
+#include "board.h"
+
+int paddle = 13;
+int x = 8, y = 0;
+int points = 0;
+
+void row(int r, int from, int to, int colour) {
+    for (int c = from; c < to; c++) {
+        SCREEN[r][c] = colour;
+    }
+}
+
+void play(void) {
+    SCREEN[y][x] = 0;
+    row(31, 0, 32, 0);
+
+    /* Button 3 moves the paddle to the left, button 0 to the right. */
+
+    y++;
+    if (y == 31) {
+        /* Is the paddle under it? */
+        y = 0;
+        x = rand() % 32;
+    }
+
+    SCREEN[y][x] = 14;
+    row(31, paddle, paddle + 6, 11);
+    LEDS = points;
+}
+
+int main(void) {
+    while (1) {
+        play();
+        sleep_ms(50);
+    }
+}
+'''
+solution = '''
+#include <stdlib.h>
+#include "board.h"
+
+int paddle = 13;
+int x = 8, y = 0;
+int points = 0;
+
+void row(int r, int from, int to, int colour) {
+    for (int c = from; c < to; c++) {
+        SCREEN[r][c] = colour;
+    }
+}
+
+void play(void) {
+    SCREEN[y][x] = 0;
+    row(31, 0, 32, 0);
+
+    if ((BUTTONS & 8) && paddle > 0) {
+        paddle--;
+    }
+    if ((BUTTONS & 1) && paddle < 26) {
+        paddle++;
+    }
+
+    y++;
+    if (y == 31) {
+        if (x >= paddle && x < paddle + 6) {
+            points++;
+        }
+        y = 0;
+        x = rand() % 32;
+    }
+
+    SCREEN[y][x] = 14;
+    row(31, paddle, paddle + 6, 11);
+    LEDS = points;
+}
+
+int main(void) {
+    while (1) {
+        play();
+        sleep_ms(50);
+    }
+}
+'''
+hints = [
+    "Button 3 is the bit worth 8, so ask `if (BUTTONS & 8)`. Button 0 is the bit worth 1.",
+    "`paddle` is the column on its left. It may go from 0 to 26, because it covers 6 columns and the last one is 31.",
+    "The paddle covers the columns from `paddle` up to `paddle + 5`. The dot is caught if `x` is one of them.",
+]
+note = "Everything you used, you knew before. A bit that is on or off, a table, a step at a time. Nobody told the program what a game is."
+
+[step.exercise]
+lang = "c"
+millis = 1800
+inputs = { events = [{ ms = 100, buttons = 8 }, { ms = 485, buttons = 0 }] }
+checks = [
+    { name = "Button 3 moves the paddle to the left", kind = "screen", ms = 700, rows = [
+        "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", ".....bbbbbb.....................",
+    ] },
+    { name = "Button 0 moves it to the right", kind = "screen", ms = 700, events = [{ ms = 100, buttons = 1 }, { ms = 485, buttons = 0 }], rows = [
+        "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", ".....................bbbbbb.....",
+    ] },
+    { name = "It stops at the edge", kind = "screen", ms = 1500, events = [{ ms = 100, buttons = 1 }, { ms = 1400, buttons = 0 }], rows = [
+        "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "?", "..........................bbbbbb",
+    ] },
+    { name = "A dot that is caught gives a point", kind = "leds", at = [[1500, 0], [1700, 1]] },
+    { name = "One that is missed does not", kind = "leds", at = [[1700, 0]], events = [] },
+    { name = "Nothing is drawn beside the screen", kind = "clean" },
+]
+
+[[step]]
+kind = "write"
+title = "Now make it yours"
+text = '''
+There is no right answer here. Change something, run it, and play it. Some ideas, from easy to hard:
+
+- Another colour, or a wider paddle.
+- The dot falls a little faster after every point.
+- Two dots at the same time.
+- Three lives. Each miss costs one, and at the end the whole screen turns red.
+'''
+start = '''
+#include <stdlib.h>
+#include "board.h"
+
+int paddle = 13;
+int x = 8, y = 0;
+int points = 0;
+
+void row(int r, int from, int to, int colour) {
+    for (int c = from; c < to; c++) {
+        SCREEN[r][c] = colour;
+    }
+}
+
+void play(void) {
+    SCREEN[y][x] = 0;
+    row(31, 0, 32, 0);
+
+    if ((BUTTONS & 8) && paddle > 0) {
+        paddle--;
+    }
+    if ((BUTTONS & 1) && paddle < 26) {
+        paddle++;
+    }
+
+    y++;
+    if (y == 31) {
+        if (x >= paddle && x < paddle + 6) {
+            points++;
+        }
+        y = 0;
+        x = rand() % 32;
+    }
+
+    SCREEN[y][x] = 14;
+    row(31, paddle, paddle + 6, 11);
+    LEDS = points;
+}
+
+int main(void) {
+    while (1) {
+        play();
+        sleep_ms(50);
+    }
+}
+'''
+solution = '''
+#include <stdlib.h>
+#include "board.h"
+
+int paddle = 13;
+int x = 8, y = 0;
+int points = 0;
+
+void row(int r, int from, int to, int colour) {
+    for (int c = from; c < to; c++) {
+        SCREEN[r][c] = colour;
+    }
+}
+
+void play(void) {
+    SCREEN[y][x] = 0;
+    row(31, 0, 32, 0);
+
+    if ((BUTTONS & 8) && paddle > 0) {
+        paddle--;
+    }
+    if ((BUTTONS & 1) && paddle < 26) {
+        paddle++;
+    }
+
+    y++;
+    if (y == 31) {
+        if (x >= paddle && x < paddle + 6) {
+            points++;
+        }
+        y = 0;
+        x = rand() % 32;
+    }
+
+    SCREEN[y][x] = 14;
+    row(31, paddle, paddle + 6, 11);
+    LEDS = points;
+}
+
+int main(void) {
+    while (1) {
+        play();
+        sleep_ms(50);
+    }
+}
+'''
+hints = []
+note = "If you like what you made, open it under Your own code and send somebody the link. The whole game is inside it."
+open = true
+
+[step.exercise]
+lang = "c"
+millis = 3000
+checks = [
+    { name = "It draws only on the screen", kind = "clean" },
+]
