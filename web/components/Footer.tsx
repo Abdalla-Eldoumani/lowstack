@@ -7,8 +7,8 @@ export function Footer() {
     <footer className={css.foot}>
       <div className={`page ${css.row}`}>
         <p className={css.what}>
-          Lowstack is built by four students at the University of Calgary. It runs entirely in your browser, and your code stays
-          there until you hand it in to a class.
+          Lowstack is built by four students at the University of Calgary. It runs entirely in your browser, and your code stays there until
+          you hand it in to a class.
         </p>
         <ul>
           <li>
