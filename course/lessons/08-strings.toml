@@ -68,7 +68,7 @@ notice = "The last three letters are still in memory. Nobody can see them, becau
 kind = "predict"
 title = "Digits are letters too"
 text = '''
-`seat[1]` holds the character `7`. What does line 6 print for it, and what is `row`?
+`seat[1]` holds the character `7`. Line 6 prints it as a number, and then `row`.
 '''
 program = "letters"
 ask = { kind = "prints", line = 6 }
