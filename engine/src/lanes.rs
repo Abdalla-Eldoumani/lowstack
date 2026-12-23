@@ -147,7 +147,7 @@ impl Run {
         let (text, to) = match target {
             Some(p) if p.to != "NULL" => {
                 let to = tracks.iter().find(|o| o.open && o.at >= 32 && o.at == held.0).map(|o| o.lane.id.clone());
-                (format!("→ {}", p.to), to)
+                (format!("→ {}", self.short_name(held.1, held.0, k)), to)
             }
             Some(p) if t.at >= 32 => (p.to, None),
             _ => (text, None),
