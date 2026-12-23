@@ -111,6 +111,17 @@
 .sample > p {
   max-width: 42rem;
 }
+.covers > div {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 9fr);
+  gap: var(--s1) var(--s5);
+  padding-block: 0.6rem;
+  border-top: 1px solid var(--rule);
+}
+.covers dt a {
+  color: var(--ink);
+  font-weight: 700;
+}
 .limits {
   display: grid;
   gap: var(--s3);
@@ -121,7 +132,8 @@
 
 @media (max-width: 60rem) {
   .part,
-  .example {
+  .example,
+  .covers > div {
     grid-template-columns: minmax(0, 1fr);
   }
 }
