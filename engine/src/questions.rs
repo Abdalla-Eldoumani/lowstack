@@ -218,6 +218,11 @@ impl Run {
         for (_, ks) in by_point.iter().take(120) {
             // Early rounds are the ones a person can follow by hand.
             let k = ks[dice.below(ks.len().min(5) as u64) as usize];
+            // What a device gives depends on when it is read, and nobody can work that out from the code.
+            let text = self.p.text(self.span_at(k));
+            if ["BUTTONS", "SENSOR", "MILLIS"].iter().any(|d| text.contains(d)) {
+                continue;
+            }
             for kind in kinds {
                 if let Some(q) = self.make(kind, k, "") {
                     let ideas = q.wrong.iter().filter(|w| w.idea.is_some()).count() as u64;
@@ -262,18 +267,25 @@ impl Run {
         self.p.points.get(self.steps.get(k)?.point as usize)
     }
 
-    /// "Line 7 is about to run for the third time."
+    /// "Line 7 is about to run for the third time." A line can hold more than one statement, as the
+    /// first line of a `for` does. Then this says which of them is meant.
     fn about(&self, k: usize) -> String {
         let point = self.steps[k].point;
-        let line = self.span_at(k).line;
+        let span = self.span_at(k);
+        let line = span.line;
+        let shared = self.p.points.iter().filter(|p| p.span.line == line && p.kind != PointKind::Resume).count() > 1;
+        let tested = shared && self.point(k).is_some_and(|p| matches!(p.kind, PointKind::Cond(_)));
+        let what = if shared {
+            format!("`{}` on line {line}", self.p.text(span).trim_end_matches(';'))
+        } else {
+            format!("Line {line}")
+        };
+        let runs = if tested { "is about to be tested" } else { "is about to run" };
         let same: Vec<usize> = (0..self.steps.len() - 1).filter(|i| self.steps[*i].point == point).collect();
         if same.len() < 2 {
-            return format!("Line {line} is about to run.");
+            return format!("{what} {runs}.");
         }
-        format!(
-            "Line {line} is about to run for the {} time.",
-            ordinal(same.iter().position(|i| *i == k).unwrap_or(0) + 1)
-        )
+        format!("{what} {runs} for the {} time.", ordinal(same.iter().position(|i| *i == k).unwrap_or(0) + 1))
     }
 
     /// The step at which the statement started at `k` is finished, calls and all.
@@ -423,13 +435,13 @@ impl Run {
             kind: Kind::Value,
             form: if number(&answer).is_some() { Form::Number } else { Form::Choice },
             blind: false,
-            prompt: format!("{} What does {name} hold after it?", self.about(k)),
+            prompt: format!("{} What does `{name}` hold after it?", self.about(k)),
             line,
             step: k,
             shows: end,
             why: match called {
-                Some(call) => format!("{call} gives back {answer}, and that goes into {name}."),
-                None => format!("{text}{facts}. That leaves {answer} in {name}."),
+                Some(call) => format!("`{call}` gives back {answer}, and that goes into `{name}`."),
+                None => format!("`{text}`{facts}. That leaves {answer} in `{name}`."),
             },
             answer,
             wrong: o.done(),
@@ -445,7 +457,7 @@ impl Run {
         es.iter().for_each(|e| self.leaves(e, &mut names));
         names.dedup();
         names.truncate(4);
-        let said: Vec<String> = names.iter().map(|(n, v)| format!("{n} is {v}")).collect();
+        let said: Vec<String> = names.iter().map(|(n, v)| format!("`{n}` is {v}")).collect();
         match said.as_slice() {
             [] => String::new(),
             [one] => format!(": {one} at that moment"),
@@ -489,19 +501,18 @@ impl Run {
 
     fn target(&mut self, k: usize) -> Option<Question> {
         let (lhs, rhs) = self.stored(k)?;
-        if !lhs.ty.is_ptr() {
-            return None;
-        }
+        let Ty::Ptr(ty) = lhs.ty.clone() else { return None };
+        let ty = Some(&*ty);
         let name = self.p.text(lhs.sp).to_string();
         let name = if matches!(lhs.k, EK::Local(_)) { self.name_at(lhs)? } else { name };
         let at = self.address_of(lhs)?;
         let rhs = rhs.cloned();
-        let was = self.points(self.peek(at, 4), self.peek_obj(at), k).filter(|_| self.is_set(at, 4)).map(|p| p.to);
+        let was = self.points(self.peek(at, 4), self.peek_obj(at), k, ty).filter(|_| self.is_set(at, 4)).map(|p| p.to);
         let others = self.names_in_view(k);
-        let resized = rhs.as_ref().and_then(|r| self.resized(r)).and_then(|(a, o)| self.points(a, o, k));
+        let resized = rhs.as_ref().and_then(|r| self.resized(r)).and_then(|(a, o)| self.points(a, o, k, ty));
         let end = self.finish(k);
         self.seek(end);
-        let to = self.points(self.peek(at, 4), self.peek_obj(at), end)?;
+        let to = self.points(self.peek(at, 4), self.peek_obj(at), end, ty)?;
         if to.state == PointState::Wild {
             return None;
         }
@@ -534,14 +545,15 @@ impl Run {
             kind: Kind::Target,
             form: Form::Choice,
             blind: false,
-            prompt: format!("{} What does {name} point to after it?", self.about(k)),
+            prompt: format!("{} What does `{name}` point to after it?", self.about(k)),
             line: self.span_at(k).line,
             step: k,
             shows: end,
             why: if to.state == PointState::Null {
-                format!("{text} stores 0 in {name}, and a pointer that holds 0 points to nothing.")
+                format!("`{text}` stores 0 in `{name}`, and a pointer that holds 0 points to nothing.")
             } else {
-                format!("{text} stores {:#06x} in {name}, which is the address of {answer}.", to.addr)
+                let spot = if to.state == PointState::End { "" } else { "the address of " };
+                format!("`{text}` stores {:#06x} in `{name}`, which is {spot}{}.", to.addr, place(&answer))
             },
             answer,
             wrong: o.done(),
@@ -561,7 +573,7 @@ impl Run {
         if matches!(self.root(to), Obj::Block(_)) {
             return None;
         }
-        let answer = self.points(at, to, k).filter(|p| p.state == PointState::Ok).map(|p| p.to)?;
+        let answer = self.points(at, to, k, Some(&lhs.ty)).filter(|p| p.state == PointState::Ok).map(|p| p.to)?;
         if answer == text {
             return None;
         }
@@ -573,6 +585,21 @@ impl Run {
         }
         self.names_in_view(k).into_iter().for_each(|n| o.add(n, ""));
         o.add("nothing", "never-reaches");
+        // `a[2]` is reached from wherever a points, which is rarely a[2] itself.
+        let held = self.peek(o_at, 4);
+        let ty = if let Ty::Ptr(t) = &pointer.ty { Some(&**t) } else { None };
+        let from = self.points(held, to, k, ty).filter(|p| p.state == PointState::Ok).map(|p| p.to);
+        let way = match from {
+            Some(from) if from != answer => {
+                format!(
+                    "`{name}` holds the address of {}. From there, `{text}` leads to {}.",
+                    place(&from),
+                    place(&answer)
+                )
+            }
+            _ => format!("`{name}` holds the address of {0}, so `{text}` is another way to write {0}.", place(&answer)),
+        };
+        let why = format!("{way} `{name}` itself stays as it is.");
         let end = self.finish(k);
         Some(Question {
             kind: Kind::Changes,
@@ -582,7 +609,7 @@ impl Run {
             line: self.span_at(k).line,
             step: k,
             shows: end,
-            why: format!("{name} holds the address of {answer}, so {text} is another way to write {answer}. {name} itself stays as it is."),
+            why,
             answer,
             wrong: o.done(),
         })
@@ -641,15 +668,15 @@ impl Run {
             }
             o.add("0", "");
             let why = if by_address {
-                format!("{f_name} was given the address of {name}, so * in {f_name} reaches {name} itself. It went from {before} to {answer}.")
+                format!("`{f_name}` was given the address of `{name}`, so `*` in `{f_name}` reaches `{name}` itself. It went from {before} to {answer}.")
             } else {
-                format!("{f_name} was given the value {before}, not {name}. Its own {} became {copy}, and disappeared when {f_name} returned.", p.name)
+                format!("`{f_name}` was given the value {before}, not `{name}`. Its own `{}` became {copy}, and disappeared when `{f_name}` returned.", p.name)
             };
             return Some(Question {
                 kind: Kind::Caller,
                 form: Form::Number,
                 blind: false,
-                prompt: format!("{} When {f_name} has finished, what does {name} hold?", self.about(k)),
+                prompt: format!("{} When `{f_name}` has finished, what does `{name}` hold?", self.about(k)),
                 line: self.span_at(k).line,
                 step: k,
                 shows: end,
@@ -788,11 +815,11 @@ impl Run {
             kind: Kind::Address,
             form: Form::Number,
             blind: false,
-            prompt: format!("{} {name} holds {}. What address does {shown} hold after it?", self.about(k), hex(from)),
+            prompt: format!("{} `{name}` holds {}. What address does `{shown}` hold after it?", self.about(k), hex(from)),
             line: self.span_at(k).line,
             step: k,
             shows: self.finish(k),
-            why: format!("{name} points to {el}, and one {el} is {} wide. Moving by {n} is {n} × {scale} = {} bytes, so {} becomes {}.", count(scale, "byte"), n * scale as i64, hex(from), hex(to)),
+            why: format!("`{name}` points to `{el}`, and one `{el}` is {} wide. Moving by {n} is {n} × {scale} = {} bytes, so {} becomes {}.", count(scale, "byte"), n * scale as i64, hex(from), hex(to)),
             answer: hex(to),
             wrong: o.done(),
         })
@@ -820,11 +847,11 @@ impl Run {
             kind: Kind::Byte,
             form: Form::Choice,
             blind: false,
-            prompt: format!("After line {}, {} is {v:#010x}. It takes up the 4 bytes from {at:#06x} on. Which byte is at {at:#06x}?", self.span_at(k).line, l.name),
+            prompt: format!("After line {}, `{}` is {v:#010x}. It takes up the 4 bytes from {at:#06x} on. Which byte is at {at:#06x}?", self.span_at(k).line, l.name),
             line: self.span_at(k).line,
             step: end,
             shows: end,
-            why: format!("The lowest byte goes at the lowest address. In memory {} reads {:02x} {:02x} {:02x} {:02x}.", l.name, v & 255, v >> 8 & 255, v >> 16 & 255, v >> 24),
+            why: format!("The lowest byte goes at the lowest address. In memory `{}` reads {:02x} {:02x} {:02x} {:02x}.", l.name, v & 255, v >> 8 & 255, v >> 16 & 255, v >> 24),
             answer: byte(v & 0xff),
             wrong: o.done(),
         })
@@ -860,7 +887,7 @@ impl Run {
                 parts.push(format!("{} unused", f.off - at));
             }
             at = f.off + f.ty.size(&self.p.structs);
-            parts.push(format!("{} for {}", at - f.off, f.name));
+            parts.push(format!("{} for `{}`", at - f.off, f.name));
         }
         if s.size > at {
             parts.push(format!("{} unused at the end", s.size - at));
@@ -869,7 +896,7 @@ impl Run {
             kind: Kind::Size,
             form: Form::Number,
             blind: false,
-            prompt: format!("How many bytes does one struct {} take up?", s.name),
+            prompt: format!("How many bytes does one `struct {}` take up?", s.name),
             line,
             step: k,
             shows: k,
@@ -898,11 +925,11 @@ impl Run {
             kind: Kind::Depth,
             form: Form::Number,
             blind: false,
-            prompt: format!("{} Counting this one, how many calls of {name} have started and not yet returned?", self.about(k)),
+            prompt: format!("{} Counting this one, how many calls of `{name}` have started and not yet returned?", self.about(k)),
             line: self.span_at(k).line,
             step: k,
             shows: k,
-            why: format!("Each {name} waits for the one it called. There are {same} of them on the stack, each with its own variables."),
+            why: format!("Each `{name}` waits for the one it called. There are {same} of them on the stack, each with its own variables."),
             answer: same.to_string(),
             wrong: o.done(),
         })
@@ -944,7 +971,7 @@ impl Run {
             form: Form::Line,
             blind: true,
             prompt: format!(
-                "While the program runs, {name} gets a value nobody meant to give it. Which line does that?"
+                "While the program runs, `{name}` gets a value nobody meant to give it. Which line does that?"
             ),
             line,
             step: 0,
@@ -1062,9 +1089,9 @@ impl Run {
             answer: say(next),
             wrong: o.done(),
             why: if next == 0 {
-                "ra still holds the address that main was given at the start, so ret ends the program.".into()
+                "`ra` still holds the address that `main` was given at the start, so `ret` ends the program.".into()
             } else {
-                format!("ra holds {ra:#06x}, and that is the address of line {next}. The last call put it there.")
+                format!("`ra` holds {ra:#06x}, and that is the address of line {next}. The last call put it there.")
             },
         })
     }
@@ -1094,7 +1121,9 @@ impl Run {
             })
             .count()
             .max(1);
+        // Nobody thinks of a closing bracket as something that runs.
         if per_round != 1
+            || self.p.text(here.span) == "}"
             || !(2..=30).contains(&n)
             || matches!(self.end, crate::machine::End::Steps | crate::machine::End::Loop | crate::machine::End::Time)
         {
@@ -1110,7 +1139,7 @@ impl Run {
                 .filter(|i| self.steps[*i].point == self.steps[k].point && self.steps[*i].taken == Some(false))
                 .count();
             (
-                format!("In the whole run, how many times is {what} on line {line} tested?"),
+                format!("In the whole run, how many times is `{what}` on line {line} tested?"),
                 format!(
                     "It is tested {n} times: {} it is true and the body runs, and {} it is false and the loop ends.",
                     times_word(n - misses),
@@ -1215,12 +1244,12 @@ impl Run {
         }
         let name = REGS[ins.rd as usize];
         let text = self.asm_text(k);
-        let why = format!("{text}: {}", self.asm_why(&ins, a, b, v));
+        let why = format!("`{text}`: {}", self.asm_why(&ins, a, b, v));
         Some(Question {
             kind: Kind::Value,
             form: Form::Number,
             blind: false,
-            prompt: format!("{} What does {name} hold after it?", self.about(k)),
+            prompt: format!("{} What does `{name}` hold after it?", self.about(k)),
             line: self.span_at(k).line,
             step: k,
             shows: k + 1,
@@ -1257,22 +1286,26 @@ impl Run {
         match ins.fmt() {
             Fmt::Load => {
                 let at = a.wrapping_add(ins.imm as u32);
-                let place = self.whose(at).map_or(String::new(), |w| format!(", which is {w}"));
+                let place = match self.whose(at) {
+                    Some(w) if w.starts_with("the ") => format!(", which is in {w}"),
+                    Some(w) => format!(", which is {}", place(&w)),
+                    None => String::new(),
+                };
                 format!(
-                    "{} holds {a:#06x}. Adding {} gives {at:#06x}{place}, and {} is stored there.",
+                    "`{}` holds {a:#06x}. Adding {} gives {at:#06x}{place}, and {} is stored there.",
                     n(ins.rs1),
                     ins.imm,
                     v as i32
                 )
             }
-            Fmt::R => {
-                format!("{} is {x} and {} is {y}, so {} becomes {}.", n(ins.rs1), n(ins.rs2), n(ins.rd), v as i32)
+            Fmt::R if ins.rs1 != ins.rs2 => {
+                format!("`{}` is {x} and `{}` is {y}, so `{}` becomes {}.", n(ins.rs1), n(ins.rs2), n(ins.rd), v as i32)
             }
-            Fmt::U => format!("{} becomes the address of the label, {v:#06x}.", n(ins.rd)),
+            Fmt::U => format!("`{}` becomes the address of the label, {v:#06x}.", n(ins.rd)),
             _ if self.reg_obj(ins.rd) != Obj::Nothing || ins.rd == crate::isa::SP => {
-                format!("{} is {a:#06x}, so {} becomes {v:#06x}.", n(ins.rs1), n(ins.rd))
+                format!("`{}` is {a:#06x}, so `{}` becomes {v:#06x}.", n(ins.rs1), n(ins.rd))
             }
-            _ => format!("{} is {x}, so {} becomes {}.", n(ins.rs1), n(ins.rd), v as i32),
+            _ => format!("`{}` is {x}, so `{}` becomes {}.", n(ins.rs1), n(ins.rd), v as i32),
         }
     }
 
@@ -1299,7 +1332,7 @@ impl Run {
             form: Form::Choice,
             blind: false,
             prompt: format!(
-                "{} {} holds {:#06x}. What does this line change?",
+                "{} `{}` holds {:#06x}. What does this line change?",
                 self.about(k),
                 REGS[ins.rs1 as usize],
                 self.reg(ins.rs1)
@@ -1310,7 +1343,7 @@ impl Run {
             answer: mem(at),
             wrong: o.done(),
             why: format!(
-                "{}: it copies {} into memory at {} + {}. No register changes.",
+                "`{}`: it copies `{}` into memory at `{}` + {}. No register changes.",
                 self.asm_text(k),
                 REGS[ins.rs2 as usize],
                 REGS[ins.rs1 as usize],
@@ -1562,6 +1595,21 @@ impl Run {
             BinOp::Ne => (a != b) as i64,
         };
         Some(if unsigned { v as u32 as i64 } else { v as i32 as i64 })
+    }
+}
+
+/// A place in a sentence. Its name is code, and the words around the name are not.
+pub(crate) fn place(s: &str) -> String {
+    if let Some(of) = s.strip_prefix("just past the end of ") {
+        return format!("just past the end of {}", place(of));
+    }
+    let (name, owner) = s.split_once(" in ").map_or((s, ""), |(n, o)| (n, o));
+    match (name.contains(' '), owner) {
+        // Heap blocks have no name, only a description.
+        (true, _) => s.to_string(),
+        (_, "") => format!("`{name}`"),
+        (_, o) if o.contains(' ') => format!("`{name}` in {o}"),
+        (_, o) => format!("`{name}` in `{o}`"),
     }
 }
 
