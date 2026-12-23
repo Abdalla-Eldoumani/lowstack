@@ -2,6 +2,7 @@ id = "pool"
 title = "Your own malloc"
 minutes = 14
 can = "hand out memory yourself, and keep the list of free pieces inside the free pieces."
+terms = ["memory allocator", "free list", "memory pool", "fixed-size blocks"]
 after = ["heap", "lists"]
 
 [programs]
@@ -160,7 +161,7 @@ hints = [
     "Before you follow `p->next`, make sure that `p` is not `NULL`.",
     "`take_back` gets a `void *`. Put it into a `struct piece *` first, then you can set its `next`.",
 ]
-note = "Both take a handful of instructions, always the same number, no matter how full the pool is. Look at what happens if somebody gives a piece back and goes on using it: he writes over the address of the next free piece. That is why such mistakes blow up somewhere else entirely, and much later."
+note = "Both take a handful of instructions, always the same number, no matter how full the pool is. Look at what happens if somebody gives a piece back and goes on using it: the next thing they store lands on the address of the next free piece. That is why such mistakes blow up somewhere else entirely, and much later."
 
 [step.exercise]
 lang = "c"
