@@ -20,7 +20,9 @@
   justify-items: center;
   gap: 0.35rem;
   font-size: 0.85rem;
-  font-variation-settings: 'MONO' 1, 'CASL' 0;
+  font-variation-settings:
+    'MONO' 1,
+    'CASL' 0;
 }
 .light i {
   width: 1.35rem;
@@ -46,7 +48,9 @@
   background: #e9edf0;
   color: #000000;
   font-weight: 750;
-  font-variation-settings: 'MONO' 1, 'CASL' 0;
+  font-variation-settings:
+    'MONO' 1,
+    'CASL' 0;
   touch-action: none;
   user-select: none;
 }
@@ -68,7 +72,9 @@
   align-self: center;
   font-size: 0.86rem;
   font-weight: 700;
-  font-variation-settings: 'MONO' 1, 'CASL' 0;
+  font-variation-settings:
+    'MONO' 1,
+    'CASL' 0;
   text-align: right;
   white-space: nowrap;
 }
@@ -97,7 +103,9 @@
   border-top: 1px solid var(--rule);
   color: var(--soft);
   font-size: 0.78rem;
-  font-variation-settings: 'MONO' 1, 'CASL' 0;
+  font-variation-settings:
+    'MONO' 1,
+    'CASL' 0;
 }
 .time span {
   position: absolute;
