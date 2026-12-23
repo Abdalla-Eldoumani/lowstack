@@ -10,16 +10,18 @@ interface Props {
   act: () => void
   waiting?: boolean
   other?: { name: string; act: () => void }
+  /** Do not read every change aloud. For a bar with a clock in it. */
+  quiet?: boolean
 }
 
 const ICONS: Record<'good' | 'bad', IconName> = { good: 'check', bad: 'cross' }
 
 /** Always at the bottom, always in the same shape: the task in words, and the button that does it. */
-export function JobBar({ job, mood, action, act, waiting, other }: Props) {
+export function JobBar({ job, mood, action, act, waiting, other, quiet }: Props) {
   return (
     <div className={`${css.bar} ${mood ? css[mood] : ''}`} role="region" aria-label="What to do now">
       <div className={css.row}>
-        <div className={css.job} role="status">
+        <div className={css.job} role={quiet ? undefined : 'status'}>
           {mood && <Icon name={ICONS[mood]} size={28} />}
           <p>{job}</p>
         </div>
