@@ -68,7 +68,7 @@ note = "Copying a pointer copies an address. Afterwards both lead to the same va
 [[step]]
 kind = "predict"
 title = "Put it together"
-text = "You have seen every line of this one. What comes out at the end?"
+text = "You have seen every line of this one before. Now they are all in one program."
 program = "move"
 ask = { kind = "prints", line = 11 }
 
