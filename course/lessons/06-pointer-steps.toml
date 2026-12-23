@@ -60,8 +60,6 @@ kind = "predict"
 title = "Smaller elements"
 text = '''
 A `short` takes 2 bytes. This loop walks over four of them until it meets `end`.
-
-What is the total?
 '''
 program = "walk"
 ask = { kind = "prints", line = 11 }
