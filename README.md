@@ -53,7 +53,7 @@ While you work on the site, `cd web && npm run dev` is quicker. It has everythin
 
 Lessons, practice and your own code run in the browser and send nothing anywhere. When a program is handed in, the server runs it again with the same engine, so a grade does not depend on what a browser said.
 
-The questions about a program come from running it. The wrong answers do too. For "a function can change the variables I pass to it", the engine runs the program on a machine where that is true, and what comes out is the answer that somebody with this idea would give.
+The questions about a program come from running it, and most of the wrong answers do too. For "a function can change the variables I pass to it", the engine runs the program on a machine where that is true, and what comes out is the answer that somebody with this idea would give. For an idea about a single line, such as what `p + 1` means, it works out only that line again.
 
 ## The machine
 
