@@ -13,6 +13,8 @@ test('a program of one’s own is run, looked at and passed on', async ({ page, 
   await page.getByRole('button', { name: 'Step', exact: true }).click()
   await expect(page.getByText('last is now 5.')).toBeVisible()
   await expect(page.getByRole('row', { name: /last 5/ })).toBeVisible()
+  await page.getByText('As a table').click()
+  await expect(page.getByRole('row', { name: '6 0 0 0 0 3', exact: true })).toBeVisible()
   await accessible(page)
 
   await page.getByRole('button', { name: 'Copy a link to this program' }).click()
@@ -44,4 +46,22 @@ test('questions about it hide the pictures until they are answered', async ({ pa
   else await page.locator('main form input').fill('1')
   await page.getByRole('button', { name: 'Check my answer' }).click()
   await expect(page.getByRole('region', { name: 'Memory, right now' })).toBeVisible()
+})
+
+test('nobody ends up in front of an empty page', async ({ page }) => {
+  await page.goto('/machine/')
+  const run = page.getByRole('button', { name: 'Run it', exact: true })
+  await page.getByText('RISC-V assembly').click()
+  await run.click()
+  await expect(page.getByText('It ended with 41 in a0.')).toBeVisible()
+
+  await write(page, 'Your program', '#include <stdio.h>\nint main(void) {\n    int a = 3;\n    return a;\n}\n')
+  await run.click()
+  await page.getByRole('button', { name: 'Run it as C' }).click()
+  await expect(page.getByRole('region', { name: 'Memory, right now' })).toBeVisible()
+  await expect(page.getByRole('radio', { name: 'C', exact: true })).toBeChecked()
+
+  await write(page, 'Your program', '')
+  await run.click()
+  await expect(page.getByText('There is no program yet.')).toBeVisible()
 })
