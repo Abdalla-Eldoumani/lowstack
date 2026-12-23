@@ -1,0 +1,182 @@
+id = "who-runs-next"
+title = "The important one has to wait"
+minutes = 14
+can = "write the part of an operating system that decides which program runs next, and avoid a trap that nearly cost a mission to Mars."
+after = ["structs", "arrays"]
+
+[programs]
+plain = '''
+#include <stdio.h>
+
+struct task {
+    char *name;
+    int priority;
+    int ready;
+};
+
+struct task tasks[3] = {
+    { "weather", 1, 1 },
+    { "radio", 2, 1 },
+    { "wheels", 3, 0 },
+};
+
+int pick(void) {
+    int best = -1;
+    for (int i = 0; i < 3; i++) {
+        if (tasks[i].ready && (best == -1 || tasks[i].priority > tasks[best].priority)) {
+            best = i;
+        }
+    }
+    return best;
+}
+
+int main(void) {
+    printf("%s\n", tasks[pick()].name);
+    tasks[2].ready = 1;
+    printf("%s\n", tasks[pick()].name);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "One processor, many programs"
+text = '''
+While you read this, some hundred programs are running on your computer, and it has perhaps eight processors. The operating system lets one run for a few thousandths of a second, stops it, and picks the next.
+
+In a machine that has to react in time, some programs matter more than others. So each gets a number, its **priority**, and the rule is simple: of all that have something to do, the one with the highest number runs.
+'''
+
+[[step]]
+kind = "watch"
+title = "Pick the most important one"
+text = "Three programs on a small robot. `ready` says whether one has something to do. At first the wheels do not."
+program = "plain"
+until = { line = 0 }
+notice = "First the radio, and as soon as the wheels need something, the wheels. `best == -1` stands for nobody yet, and it has to be asked first, or `tasks[-1]` would be read."
+
+[[step]]
+kind = "read"
+title = "What went wrong on Mars"
+text = '''
+In July 1997 the Pathfinder probe landed on Mars. Soon its computer began to restart, and each time the rest of the day's work had to wait until the next day.
+
+There was one thing that two programs shared, and only one could use it at a time. The unimportant weather program had it. A much more important program needed it, and waited. That is fine, because the weather would be done with it soon.
+
+But there were others of middling importance. They had nothing to do with either of the two. They were more important than the weather, so they ran, and the weather did not. And so one of the most important programs of all waited for one that never had its turn. Another one, whose job was to check that everything is on time, noticed it and restarted the computer.
+
+The cure was a setting that had been overlooked: whoever has the shared thing counts as being as important as the most important one that waits for it.
+'''
+
+[[step]]
+kind = "write"
+title = "Repair it from here"
+text = '''
+Now a task can also have `has`, which means it has the shared thing, or `waits`, which means it needs it. The task that waits cannot run.
+
+Change `pick`: if a task has the shared thing, it counts as much as the most important one that waits for it, if that is more than its own priority.
+'''
+start = '''
+struct task {
+    int priority;
+    int ready;
+    int has;
+    int waits;
+};
+
+int pick(struct task *t, int n) {
+    int best = -1;
+    int most = 0;
+    for (int i = 0; i < n; i++) {
+        if (!t[i].ready || t[i].waits) {
+            continue;
+        }
+        int counts = t[i].priority;
+        if (counts > most) {
+            most = counts;
+            best = i;
+        }
+    }
+    return best;
+}
+
+int normal_day(void) {
+    struct task t[3] = { { 1, 1, 0, 0 }, { 2, 1, 0, 0 }, { 3, 1, 0, 0 } };
+    return pick(t, 3);
+}
+
+int on_mars(void) {
+    struct task t[3] = { { 1, 1, 1, 0 }, { 2, 1, 0, 0 }, { 3, 1, 0, 1 } };
+    return pick(t, 3);
+}
+
+int nobody_waits(void) {
+    struct task t[3] = { { 1, 1, 1, 0 }, { 2, 1, 0, 0 }, { 3, 0, 0, 0 } };
+    return pick(t, 3);
+}
+'''
+solution = '''
+struct task {
+    int priority;
+    int ready;
+    int has;
+    int waits;
+};
+
+int pick(struct task *t, int n) {
+    int best = -1;
+    int most = 0;
+    for (int i = 0; i < n; i++) {
+        if (!t[i].ready || t[i].waits) {
+            continue;
+        }
+        int counts = t[i].priority;
+        if (t[i].has) {
+            for (int k = 0; k < n; k++) {
+                if (t[k].waits && t[k].priority > counts) {
+                    counts = t[k].priority;
+                }
+            }
+        }
+        if (counts > most) {
+            most = counts;
+            best = i;
+        }
+    }
+    return best;
+}
+
+int normal_day(void) {
+    struct task t[3] = { { 1, 1, 0, 0 }, { 2, 1, 0, 0 }, { 3, 1, 0, 0 } };
+    return pick(t, 3);
+}
+
+int on_mars(void) {
+    struct task t[3] = { { 1, 1, 1, 0 }, { 2, 1, 0, 0 }, { 3, 1, 0, 1 } };
+    return pick(t, 3);
+}
+
+int nobody_waits(void) {
+    struct task t[3] = { { 1, 1, 1, 0 }, { 2, 1, 0, 0 }, { 3, 0, 0, 0 } };
+    return pick(t, 3);
+}
+'''
+hints = [
+    "`counts` starts with the task's own priority. Only if the task `has` the shared thing can it become more.",
+    "Then look at all tasks once more. For each one that `waits` with a higher priority than `counts`, take that priority over.",
+]
+note = "The weather runs first, is done with the shared thing, and then the most important task gets it. The engineers let a copy of the probe on Earth do the same work until it restarted too, found the mistake, and sent up a small change. The rule is called priority inheritance, and Linux has it as well."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "On a normal day the most important one runs", kind = "returns", call = { name = "normal_day", args = [] }, value = 2 },
+    { name = "On Mars the weather goes first", kind = "returns", call = { name = "on_mars", args = [] }, value = 0 },
+    { name = "If nobody waits, having it does not count", kind = "returns", call = { name = "nobody_waits", args = [] }, value = 1 },
+    { name = "Never outside of the array", kind = "clean" },
+]
+
+[[source]]
+fact = "What happened on Pathfinder, told by the person who led the software team, and how it was repaired."
+from = "G. Reeves, What Really Happened on Mars?, December 15, 1997"
+url = "https://www.cs.unc.edu/~anderson/teach/comp790/papers/mars_pathfinder_long_version.html"
