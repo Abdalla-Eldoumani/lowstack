@@ -14,6 +14,21 @@ pub struct Idea {
 
 pub const IDEAS: &[Idea] = &[
     Idea {
+        id: "stays-linked",
+        says: "After b = a, changing a changes b as well.",
+        truth: "= copies the value once, at that moment. After that the two variables have nothing to do with each other.",
+    },
+    Idea {
+        id: "all-at-once",
+        says: "a = b; b = a; swaps the two.",
+        truth: "The lines run one after the other. By the time the second one runs, the first has already overwritten what you wanted to keep.",
+    },
+    Idea {
+        id: "arrow-copies-value",
+        says: "p = q copies the value q points to.",
+        truth: "It copies the address, so now p points where q does. To copy the value, write *p = *q.",
+    },
+    Idea {
         id: "by-reference",
         says: "A function can change the variables I pass to it.",
         truth: "C copies the values into new variables. The function changes its copies, and yours stay as they were. To let it change yours, pass their addresses.",
@@ -37,6 +52,36 @@ pub const IDEAS: &[Idea] = &[
         id: "value-for-address",
         says: "&x and x are the same thing.",
         truth: "&x is where x is kept. x is what is kept there.",
+    },
+    Idea {
+        id: "only-what-it-names",
+        says: "A line can only change the variable it names.",
+        truth: "Right after an array comes another variable. A write past the end goes there, and C lets it.",
+    },
+    Idea {
+        id: "grows-in-place",
+        says: "realloc makes the block I already have bigger.",
+        truth: "It may find a bigger place and move everything there. Then the old address is dead, even though your pointer still holds it.",
+    },
+    Idea {
+        id: "mine-after-free",
+        says: "After free, my pointer still leads to my value.",
+        truth: "The next malloc may get that block. Then your old pointer leads into somebody else's data.",
+    },
+    Idea {
+        id: "free-clears",
+        says: "free(p) sets p to NULL.",
+        truth: "free gets a copy of the address, so it cannot change p. The pointer still holds the old address. Set it to NULL yourself.",
+    },
+    Idea {
+        id: "locals-last",
+        says: "A function's variables are still there after it returns.",
+        truth: "Their memory is given up the moment the function returns, and the next call uses it for something else.",
+    },
+    Idea {
+        id: "starts-over",
+        says: "A function that calls itself starts over, like a loop.",
+        truth: "The first call is still there, waiting at that line. When the inner call returns, the outer one carries on from where it stopped.",
     },
     Idea {
         id: "one-byte-step",
