@@ -1,0 +1,272 @@
+[[problem]]
+id = "where-is-the-largest"
+topic = "memory"
+level = 1
+title = "Where is the largest one?"
+text = '''
+Give back the index of the largest number in `a`. If it is there more than once, take the first. `n` is at least 1.
+'''
+start = '''
+int largest(int *a, int n) {
+    return 0;
+}
+'''
+solution = '''
+int largest(int *a, int n) {
+    int best = 0;
+    for (int i = 1; i < n; i++) {
+        if (a[i] > a[best]) {
+            best = i;
+        }
+    }
+    return best;
+}
+'''
+hints = ["Keep the index of the best one so far, and compare `a[i]` with `a[best]`."]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "In the middle", kind = "returns", call = { name = "largest", args = [[3, 9, 4], 3] }, value = 1 },
+    { name = "All below zero", kind = "returns", call = { name = "largest", args = [[-8, -5, -2], 3] }, value = 2 },
+    { name = "Twice, and the first counts", kind = "returns", call = { name = "largest", args = [[1, 7, 7, 2], 4] }, value = 1 },
+    { name = "Never outside of the array", kind = "clean" },
+]
+
+[[problem]]
+id = "turn-it-around"
+topic = "memory"
+level = 1
+title = "Turn it around"
+text = '''
+Reverse the order of the numbers in `a`, in the same array. The first becomes the last.
+'''
+start = '''
+void reverse(int *a, int n) {
+
+}
+'''
+solution = '''
+void reverse(int *a, int n) {
+    for (int i = 0; i < n / 2; i++) {
+        int kept = a[i];
+        a[i] = a[n - 1 - i];
+        a[n - 1 - i] = kept;
+    }
+}
+'''
+hints = [
+    "Swap the first with the last, the second with the one before the last, and so on.",
+    "Stop in the middle. If you go on to the end, everything is turned around twice.",
+]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "An even number of them", kind = "leaves", call = { name = "reverse", args = [[1, 2, 3, 4], 4] }, arg = 0, want = [4, 3, 2, 1] },
+    { name = "An odd number of them", kind = "leaves", call = { name = "reverse", args = [[5, 6, 7], 3] }, arg = 0, want = [7, 6, 5] },
+    { name = "Just one", kind = "leaves", call = { name = "reverse", args = [[9], 1] }, arg = 0, want = [9] },
+    { name = "Never outside of the array", kind = "clean" },
+]
+
+[[problem]]
+id = "both-ends"
+topic = "memory"
+level = 1
+title = "Two answers from one function"
+text = '''
+A function can give back only one number. This one has to find two: the smallest and the largest in `a`. Store them where `low` and `high` point.
+'''
+start = '''
+void range(int *a, int n, int *low, int *high) {
+    low = &a[0];
+    high = &a[0];
+}
+'''
+solution = '''
+void range(int *a, int n, int *low, int *high) {
+    *low = a[0];
+    *high = a[0];
+    for (int i = 1; i < n; i++) {
+        if (a[i] < *low) {
+            *low = a[i];
+        }
+        if (a[i] > *high) {
+            *high = a[i];
+        }
+    }
+}
+'''
+hints = [
+    "`low = ...` only changes the pointer in here. `*low = ...` changes the variable outside.",
+    "Start both of them with the first number.",
+]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "The smallest", kind = "leaves", call = { name = "range", args = [[4, -2, 9, 0], 4, [0], [0]] }, arg = 2, want = [-2] },
+    { name = "The largest", kind = "leaves", call = { name = "range", args = [[4, -2, 9, 0], 4, [0], [0]] }, arg = 3, want = [9] },
+    { name = "Only one number", kind = "leaves", call = { name = "range", args = [[7], 1, [0], [0]] }, arg = 3, want = [7] },
+    { name = "Never outside of the array", kind = "clean" },
+]
+
+[[problem]]
+id = "everyone-moves-up"
+topic = "memory"
+level = 2
+title = "Everyone moves up one"
+text = '''
+Move every number one place to the front. The first one goes to the end.
+'''
+start = '''
+void rotate(int *a, int n) {
+    for (int i = 0; i < n; i++) {
+        a[i] = a[i + 1];
+    }
+}
+'''
+solution = '''
+void rotate(int *a, int n) {
+    int first = a[0];
+    for (int i = 0; i + 1 < n; i++) {
+        a[i] = a[i + 1];
+    }
+    a[n - 1] = first;
+}
+'''
+hints = [
+    "Look at what `a[i + 1]` is in the last round.",
+    "Keep the first number before you write over it, and put it at the end when all the others have moved.",
+]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "Four numbers", kind = "leaves", call = { name = "rotate", args = [[1, 2, 3, 4], 4] }, arg = 0, want = [2, 3, 4, 1] },
+    { name = "Just one", kind = "leaves", call = { name = "rotate", args = [[5], 1] }, arg = 0, want = [5] },
+    { name = "Never outside of the array", kind = "clean" },
+]
+
+[[problem]]
+id = "close-the-gaps"
+topic = "memory"
+level = 2
+title = "Close the gaps"
+text = '''
+Throw out every 0 and push the other numbers together at the front, in the same order. Give back how many are left. What comes after them in the array does not matter.
+
+Go through the array only once.
+'''
+start = '''
+int squeeze(int *a, int n) {
+    return n;
+}
+'''
+solution = '''
+int squeeze(int *a, int n) {
+    int kept = 0;
+    for (int i = 0; i < n; i++) {
+        if (a[i] != 0) {
+            a[kept] = a[i];
+            kept++;
+        }
+    }
+    return kept;
+}
+'''
+hints = [
+    "You need two places in the array: one where you read, and one where the next number goes.",
+    "The second one only moves when you have put something there. At the end it tells you how many there are.",
+]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "It says how many are left", kind = "returns", call = { name = "squeeze", args = [[0, 5, 0, 0, 8, 1], 6] }, value = 3 },
+    { name = "They stand at the front", kind = "leaves", call = { name = "squeeze", args = [[4, 0, 6], 3] }, arg = 0, want = [4, 6, 6] },
+    { name = "Nothing but zeros", kind = "returns", call = { name = "squeeze", args = [[0, 0], 2] }, value = 0 },
+    { name = "Never outside of the array", kind = "clean" },
+]
+
+[[problem]]
+id = "make-room"
+topic = "memory"
+level = 2
+title = "Make room for one more"
+text = '''
+`a` is sorted and holds `n` numbers. There is room for one more. Put `v` in where it belongs, so that the array is still sorted.
+'''
+start = '''
+void insert(int *a, int n, int v) {
+    a[n] = v;
+}
+'''
+solution = '''
+void insert(int *a, int n, int v) {
+    int i = n;
+    while (i > 0 && a[i - 1] > v) {
+        a[i] = a[i - 1];
+        i--;
+    }
+    a[i] = v;
+}
+'''
+hints = [
+    "Start at the end. As long as the number to the left is larger than `v`, move it one place to the right.",
+    "Two things can stop you: a number that is not larger, or the beginning of the array. Ask about the beginning first.",
+]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "In the middle", kind = "leaves", call = { name = "insert", args = [[1, 4, 9, 0], 3, 5] }, arg = 0, want = [1, 4, 5, 9] },
+    { name = "At the front", kind = "leaves", call = { name = "insert", args = [[3, 4, 0], 2, 1] }, arg = 0, want = [1, 3, 4] },
+    { name = "At the end", kind = "leaves", call = { name = "insert", args = [[3, 4, 0], 2, 8] }, arg = 0, want = [3, 4, 8] },
+    { name = "Into an empty array", kind = "leaves", call = { name = "insert", args = [[0], 0, 6] }, arg = 0, want = [6] },
+    { name = "Never outside of the array", kind = "clean" },
+]
+
+[[problem]]
+id = "magic-square"
+topic = "memory"
+level = 3
+title = "Is it magic?"
+text = '''
+A square of 3 by 3 numbers is magic if every row, every column and both diagonals have the same sum. Give back 1 if `s` is magic, and 0 if not.
+
+The nine numbers lie one after the other, row by row.
+'''
+start = '''
+int magic(int *s) {
+    return 1;
+}
+'''
+solution = '''
+int magic(int *s) {
+    int want = s[0] + s[1] + s[2];
+    int down = 0;
+    int up = 0;
+    for (int i = 0; i < 3; i++) {
+        int row = 0;
+        int column = 0;
+        for (int k = 0; k < 3; k++) {
+            row += s[3 * i + k];
+            column += s[3 * k + i];
+        }
+        if (row != want || column != want) {
+            return 0;
+        }
+        down += s[3 * i + i];
+        up += s[3 * i + 2 - i];
+    }
+    return down == want && up == want;
+}
+'''
+hints = [
+    "The number in row `r` and column `c` is `s[3 * r + c]`.",
+    "Work out the sum of the first row and compare all the others with it.",
+    "The diagonals are the places where the column is the same as the row, and where the two add up to 2.",
+]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "The famous one", kind = "returns", call = { name = "magic", args = [[2, 7, 6, 9, 5, 1, 4, 3, 8]] }, value = 1 },
+    { name = "A wrong row", kind = "returns", call = { name = "magic", args = [[1, 2, 3, 4, 5, 6, 7, 8, 9]] }, value = 0 },
+    { name = "Only the diagonals are wrong", kind = "returns", call = { name = "magic", args = [[1, 2, 3, 2, 3, 1, 3, 1, 2]] }, value = 0 },
+    { name = "Never outside of the square", kind = "clean" },
+]
