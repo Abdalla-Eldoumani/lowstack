@@ -260,7 +260,7 @@ export function Wires({ machine, step, go, wire, wait }: Props) {
             {wait}
           </p>
         )}
-        <div className={css.cursor} style={{ transform: `translateX(${cursor}px)` }}>
+        <div className={`${css.cursor} ${step === total ? css.last : ''}`} style={{ transform: `translateX(${cursor}px)` }}>
           <span>{step < total ? machine.lines[step] : 'end'}</span>
         </div>
       </div>
