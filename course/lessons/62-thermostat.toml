@@ -1,0 +1,97 @@
+id = "thermostat"
+title = "On, off, on, off, on"
+minutes = 11
+can = "keep something at a steady value without wearing out the switch."
+after = ["noisy"]
+
+[programs]
+nervous = '''
+#include "board.h"
+
+int main(void) {
+    while (1) {
+        LEDS = SENSOR < 200;
+        sleep_ms(5);
+    }
+}
+'''
+
+[[step]]
+kind = "read"
+title = "A room, a heater and a thermometer"
+text = '''
+So far, the sensor did whatever it liked. Now it measures something that your program can change.
+
+There is a heater, and light 0 switches it on. The sensor shows the temperature in tenths of a degree, so 200 is 20 degrees. Outside it is 10 degrees, and the room is always losing a little warmth. Time runs faster than in your home, or you would be sitting here until tomorrow.
+
+The program measures, compares and switches, and what it switches changes what it will measure next. This is called a **control loop**. There is one in every oven, every drone and every phone charger.
+'''
+
+[[step]]
+kind = "watch"
+title = "Heat while it is too cold"
+text = "The simplest rule there is. Watch the curve of the sensor, and then look at light 0."
+program = "nervous"
+until = { line = 0 }
+millis = 6000
+inputs = { world = { kind = "room", start = 150, outside = 100, power = 250, slow = 1500, noise = 4 } }
+notice = "The temperature is perfect. But the heater was switched more than 500 times in six seconds. The sensor trembles a little, and near 20 degrees every tremble flips the answer. A real switch gives up after some ten thousand clicks."
+
+[[step]]
+kind = "read"
+title = "Two limits instead of one"
+text = '''
+The way out is not to be so strict. Switch on when it is clearly too cold, and off when it is clearly too warm. In between, leave everything as it is.
+
+Then what the program does no longer depends only on the temperature. It also depends on what it did before. Below 19 degrees the heater goes on, and it stays on through 20 until 21. Then it goes off and stays off all the way back to 19.
+
+It is known as **hysteresis**, and you know it from the fridge in your kitchen. It hums for a while and is then quiet for a while.
+'''
+
+[[step]]
+kind = "write"
+title = "Fewer clicks"
+text = '''
+Keep the room between 18 and 22 degrees, from the first second on until the end. The heater may be switched 40 times at most.
+'''
+start = '''
+#include "board.h"
+
+int main(void) {
+    while (1) {
+        LEDS = SENSOR < 200;
+        sleep_ms(5);
+    }
+}
+'''
+solution = '''
+#include "board.h"
+
+int main(void) {
+    while (1) {
+        int now = SENSOR;
+        if (now < 190) {
+            LEDS = 1;
+        }
+        if (now > 210) {
+            LEDS = 0;
+        }
+        sleep_ms(5);
+    }
+}
+'''
+hints = [
+    "Read the sensor once per round and keep the number. If you read it twice, you may get two different answers.",
+    "You need two questions. One switches on, the other one switches off, and if neither is true, nothing happens.",
+    "Below 190 on, above 210 off.",
+]
+note = "Make the gap wider and there are fewer clicks, but the room gets warmer and colder. Make it narrower and it is the other way round. No program can give you both. If you need it steadier, the heater has to be able to do more than on and off."
+
+[step.exercise]
+lang = "c"
+millis = 6000
+inputs = { world = { kind = "room", start = 150, outside = 100, power = 250, slow = 1500, noise = 4 } }
+checks = [
+    { name = "Between 18 and 22 degrees", kind = "keeps", from = 1000, to = 6000, low = 180, high = 220 },
+    { name = "Switched 40 times at most", kind = "switches", most = 40 },
+]
