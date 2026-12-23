@@ -19,6 +19,7 @@ pub mod parser;
 pub mod program;
 pub mod questions;
 pub mod story;
+pub mod twist;
 pub mod types;
 pub mod view;
 
@@ -57,7 +58,7 @@ pub fn build(source: &str, lang: Lang) -> Result<program::Program, Problem> {
     match lang {
         Lang::C => {
             let (unit, warnings) = parser::parse(source)?;
-            codegen::generate(source, &unit, warnings)
+            codegen::generate(source, unit, warnings)
         }
         Lang::Asm => asm::assemble_program(source),
     }
