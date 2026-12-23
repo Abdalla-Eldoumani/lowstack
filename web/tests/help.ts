@@ -1,5 +1,9 @@
 import AxeBuilder from '@axe-core/playwright'
 import { test as plain, expect, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import type { Course } from '../lib/course'
+
+export const course = JSON.parse(readFileSync('generated/course.json', 'utf8')) as Course
 
 /** A page on which nothing may go wrong behind the scenes. */
 export const test = plain.extend<{ page: Page }>({
