@@ -1,0 +1,106 @@
+id = "grid"
+title = "Rows behind rows"
+minutes = 9
+can = "say where `a[r][c]` lies in memory, and hand a table to a function."
+ideas = ["columns-first"]
+after = ["arrays", "pointer-steps"]
+
+[programs]
+map = '''
+#include <stdio.h>
+
+int main(void) {
+    int map[3][3] = {
+        {1, 2, 3},
+        {4, 5, 6},
+        {7, 8, 9},
+    };
+    int there = map[0][2];
+    printf("%d\n", there);
+    return 0;
+}
+'''
+flat = '''
+int main(void) {
+    int map[2][3] = {{1, 2, 3}, {4, 5, 6}};
+    int *first = &map[0][0];
+    int *below = &map[1][0];
+    int apart = below - first;
+    return apart;
+}
+'''
+
+[[step]]
+kind = "predict"
+title = "Two numbers for one place"
+text = "Which of the nine numbers is this?"
+program = "map"
+ask = { kind = "prints", line = 10 }
+
+[[step]]
+kind = "watch"
+title = "One long row"
+text = "We draw it as a table because people like tables. Memory has no such thing. Run it and look at the addresses."
+program = "flat"
+until = { line = 6 }
+notice = "The second row begins right behind the first one. From the 1 to the 4 below it, it is 3 numbers further on, because a row has 3 numbers."
+
+[[step]]
+kind = "read"
+title = "Sixth from the left"
+text = '''
+So for a table with 3 columns, `map[r][c]` is element number `r * 3 + c`, counted from the first one.
+
+The compiler works this out for you every time, and for that it has to know how long a row is. It does not have to know how many rows there are. That is the reason for a rule that looks odd at first. A function that takes a table has to be told the width:
+
+```
+int total(int map[][3], int rows)
+```
+
+A picture is kept in the same way, and so are the frames of a film, the squares of a chess board and the weights of a neural network.
+'''
+
+[[step]]
+kind = "write"
+title = "Down one column"
+text = '''
+Write `column`. The table has 4 numbers in every row. Add up the numbers in column `c`.
+'''
+start = '''
+int column(int a[][4], int rows, int c) {
+    int sum = 0;
+    for (int i = 0; i < 4; i++) {
+        sum += a[c][i];
+    }
+    return sum;
+}
+'''
+solution = '''
+int column(int a[][4], int rows, int c) {
+    int sum = 0;
+    for (int r = 0; r < rows; r++) {
+        sum += a[r][c];
+    }
+    return sum;
+}
+'''
+hints = [
+    "This adds up a row. Which of the two numbers has to stay the same while you go down?",
+    "The column stays and the row changes, so it is `a[r][c]`, and `r` has to go through all the rows.",
+]
+note = "Every step of your loop jumps over 4 numbers. For a large table that is slow, and there is a lesson about why."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "The first column of three rows", kind = "returns", call = { name = "column", args = [[1, 2, 3, 4, 10, 20, 30, 40, 100, 200, 300, 400], 3, 0] }, value = 111 },
+    { name = "The last column", kind = "returns", call = { name = "column", args = [[1, 2, 3, 4, 10, 20, 30, 40, 100, 200, 300, 400], 3, 3] }, value = 444 },
+    { name = "A table of one row", kind = "returns", call = { name = "column", args = [[1, 2, 3, 4], 1, 2] }, value = 3 },
+    { name = "Never outside the table", kind = "clean" },
+]
+
+[[step]]
+kind = "own"
+title = "About your own function"
+text = "Two questions about the first of these runs."
+count = 2
