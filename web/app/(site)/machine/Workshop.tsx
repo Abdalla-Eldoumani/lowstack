@@ -10,6 +10,7 @@ import { save, useSaved } from '@/lib/progress'
 import { pack, unpack } from '@/lib/share'
 import { useEngine, useRun } from '@/lib/useMachine'
 import { usePlay } from '@/lib/usePlay'
+import { useWhenReady } from '@/lib/useWhenReady'
 import { useEffect, useId, useState } from 'react'
 import css from './Workshop.module.css'
 
@@ -63,12 +64,11 @@ export function Workshop({ examples }: { examples: Example[] }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const run = () => {
-    if (!ready) return
+  const run = useWhenReady(ready, () => {
     setQuiz(0)
     go(0)
     setRan({ source, lang, input, asked: Date.now() })
-  }
+  })
   const copy = async () => {
     const hash = await pack({ lang, source })
     const link = `${window.location.origin}${window.location.pathname}#${hash}`
@@ -168,12 +168,15 @@ export function Workshop({ examples }: { examples: Example[] }) {
           </div>
         ) : problem && ran ? (
           <div className={css.problem} role="alert">
-            <h2>Line {problem.line} is not C yet</h2>
+            <h2>
+              Line {problem.line} is not {ran.lang === 'c' ? 'C' : 'an instruction'} yet
+            </h2>
             <p>{problem.message}</p>
             {problem.hint && <p>{problem.hint}</p>}
           </div>
         ) : machine && o ? (
           <>
+            <h2 className="unseen">What it did</h2>
             {!fresh && <p className={css.old}>You have changed the program since this run.</p>}
             <Findings findings={o.findings} open={(f) => go(f.step)} />
             {end && <p>{end}</p>}
