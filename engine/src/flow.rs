@@ -1,10 +1,10 @@
 //! Where values come from. Every register remembers the places its value was read from, so that a
 //! store can say which variables fed it. The timeline draws these as wires.
 //!
-//! A place is an address. In assembly the registers are places too, numbered 1 to 31, which no
+//! A place is an address. In assembly the registers are places too, numbered 1 to 63, which no
 //! variable can have as an address.
 
-use crate::isa::{Fmt, Ins, Op};
+use crate::isa::{Fmt, Ins};
 use crate::Lang;
 
 /// Up to three places. More than that is a tangle on the screen, and says nothing.
@@ -14,11 +14,11 @@ const MOST_STORES: usize = 200_000;
 
 #[derive(Default)]
 pub(crate) struct Flow {
-    regs: [Places; 32],
+    regs: Vec<Places>,
     /// Step, where to, and where from.
     pub stores: Vec<(u32, u32, Places)>,
     /// The step that first wrote each register, plus one. 0 means none did.
-    first: [u32; 32],
+    first: Vec<u32>,
     off: bool,
 }
 
@@ -36,7 +36,7 @@ fn join(a: Places, b: Places) -> Places {
 
 impl Flow {
     pub fn new(on: bool) -> Flow {
-        Flow { off: !on, ..Flow::default() }
+        Flow { off: !on, regs: vec![[0; 3]; 64], first: vec![0; 64], ..Flow::default() }
     }
 
     fn put(&mut self, step: u32, to: u32, from: Places) {
@@ -58,34 +58,50 @@ impl Flow {
         if self.off {
             return;
         }
-        let (rd, a, b) = (ins.rd as usize, ins.rs1 as usize, ins.rs2 as usize);
+        let ([a, b], to) = (ins.reads(), ins.writes());
+        let made = !matches!(ins.fmt(), Fmt::U | Fmt::J | Fmt::Jalr);
         if lang == Lang::Asm {
-            let regs = |x: usize, y: usize| join([x as u32, 0, 0], [y as u32, 0, 0]);
-            match ins.fmt() {
-                Fmt::Store => self.put(step, at, regs(b, 0)),
-                Fmt::Load => self.put(step, rd as u32, [at, 0, 0]),
-                Fmt::R => self.put(step, rd as u32, regs(a, b)),
-                Fmt::I | Fmt::Shift => self.put(step, rd as u32, regs(a, 0)),
-                Fmt::Branch | Fmt::Sys => {}
-                _ => self.put(step, rd as u32, [0; 3]),
+            if ins.stores() {
+                self.put(step, at, [b as u32, 0, 0]);
+            } else if to != 0 {
+                let from = join([a as u32, 0, 0], [b as u32, 0, 0]);
+                self.put(
+                    step,
+                    to as u32,
+                    if ins.loads() {
+                        [at, 0, 0]
+                    } else if made {
+                        from
+                    } else {
+                        [0; 3]
+                    },
+                );
             }
             return;
         }
-        match ins.fmt() {
-            Fmt::Store => self.put(step, at, self.regs[b]),
-            Fmt::Load => self.regs[rd] = [at, 0, 0],
-            Fmt::R => self.regs[rd] = join(self.regs[a], self.regs[b]),
+        if ins.stores() {
+            self.put(step, at, self.regs[b as usize]);
+        } else if to != 0 {
             // An address on the stack is worked out from sp or s0, which come from nowhere.
-            Fmt::I | Fmt::Shift => self.regs[rd] = self.regs[a],
-            Fmt::Branch | Fmt::Sys => {}
-            _ => self.regs[rd] = [0; 3],
+            let from = join(self.regs[a as usize], self.regs[b as usize]);
+            self.regs[to as usize] = if ins.loads() {
+                [at, 0, 0]
+            } else if made {
+                from
+            } else {
+                [0; 3]
+            };
         }
-        self.regs[0] = [0; 3];
     }
 
     /// A library call leaves its answer in a0, made from nothing we follow.
     pub fn forget(&mut self, r: u8) {
         self.regs[r as usize] = [0; 3];
+    }
+
+    /// An answer in `r` that was made from it and from what `other` holds.
+    pub fn blend(&mut self, r: u8, other: u8) {
+        self.regs[r as usize] = join(self.regs[r as usize], self.regs[other as usize]);
     }
 
     /// The places that fed whatever was stored in `lo..hi` during a step.
@@ -103,9 +119,4 @@ impl Flow {
         let end = self.stores.partition_point(|s| s.0 <= step);
         self.stores[..end].iter().rev().take(4000).find(|s| s.1 == at).map(|s| (s.0, s.2))
     }
-}
-
-/// Whether an instruction reads or writes memory, and the size of what it moves.
-pub(crate) fn touches(ins: Ins) -> bool {
-    matches!(ins.op, Op::Lb | Op::Lh | Op::Lw | Op::Lbu | Op::Lhu | Op::Sb | Op::Sh | Op::Sw)
 }
