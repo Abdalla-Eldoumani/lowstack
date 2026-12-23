@@ -8,8 +8,8 @@ We are four students at the University of Calgary, and this is our project in CP
 
 ## What it does
 
-- **Lessons.** Thirty of them, from the first variable to a program on a board with lights and a button. Most ask for an answer before the program runs.
-- **Practice.** 47 kinds of question, with new names and numbers every time. When an answer is wrong in a way that many people are wrong, Lowstack says which idea is behind it and asks again some days later.
+- **Lessons.** Thirty-one of them, from the first variable to a program on a board with lights and a button. Most ask for an answer before the program runs.
+- **Practice.** 53 kinds of question, with new names and numbers every time. When an answer is wrong in a way that many people are wrong, Lowstack says which idea is behind it and asks again some days later.
 - **Your own code.** Paste a program and run it forwards and backwards. A write past the end of an array, which a normal run would hide, stops with an explanation.
 - **Classes.** An instructor sets a task and students hand in. In the lab, a short check asks every student about the program they handed in themselves. The results leave as a file for Brightspace or Canvas.
 - **Roadmaps** into four kinds of job, with the skills that employers asked for in 303 job postings from 75 companies, counted on December 22, 2026.
@@ -57,13 +57,14 @@ The questions about a program come from running it. The wrong answers do too. Fo
 
 ## The machine
 
-It is a 32-bit RISC-V machine (RV32IM) with 64 KB of memory, eight lights, buttons, a clock, a serial port and a sensor. The compiler produces the kind of code that `gcc -O0` does, so that every line of C has its own instructions.
+It is a 32-bit RISC-V machine (RV32IMFD) with 64 KB of memory, eight lights, buttons, a clock, a serial port and a sensor. The compiler produces the kind of code that `gcc -O0` does, so that every line of C has its own instructions. The assembler reads what GCC writes for RV32, and a system call can be made as in RARS, Venus or Linux.
 
 It differs from the compiler on your computer in a few ways:
 
-- There is no `float`, `double` or 64-bit `long long`, no `goto`, and there are no files and no threads.
+- `long` has 32 bits, and there is no `long long`. There are no files and no threads, and the size of an array has to be a constant.
 - `char` is signed, as it is on a PC. GCC for RISC-V makes it unsigned unless it is told otherwise.
-- The library has the functions a first course uses: printing and reading, strings, characters, `malloc`, `calloc`, `realloc` and `free`.
+- The arguments of a call are worked out from left to right. Where C leaves that open and it makes a difference, there is a note, and no question is asked about the line.
+- The library has the functions a first course uses: printing and reading, strings and characters, `malloc` and `free`, `qsort` and `bsearch`, `rand`, `time`, and most of `math.h`.
 - Reading a value that was never set, using memory after `free`, or going past the end of an array is an error here. On a real machine it may look as if nothing happened.
 
 ## Tests
