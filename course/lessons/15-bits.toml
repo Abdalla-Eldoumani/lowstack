@@ -1,0 +1,205 @@
+id = "bits"
+title = "One bit at a time"
+minutes = 11
+can = "switch a single bit on or off, and tell whether it is on, without touching the ones beside it."
+after = ["one-line-at-a-time"]
+
+[programs]
+lamps = '''
+#include <stdio.h>
+
+int main(void) {
+    int lamps = 0b0000;
+    lamps = lamps | 0b0100;
+    lamps = lamps | 0b0001;
+    lamps = lamps | 0b0100;
+    lamps = lamps & ~0b0001;
+    printf("%d\n", lamps);
+    return 0;
+}
+'''
+both = '''
+#include <stdio.h>
+
+int main(void) {
+    int a = 6;
+    int b = 3;
+    printf("%d %d\n", a & b, a && b);
+    return 0;
+}
+'''
+test = '''
+#include <stdio.h>
+
+int main(void) {
+    int doors = 0b101100;
+    int third = doors & (1 << 3);
+    printf("%d\n", third);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "Eight lamps in one number"
+text = '''
+A number is a row of switches. In `0b0101` the switch on the far right counts 1, the next 2, then 4, then 8. Here 4 and 1 are on, so the number is 5. The `0b` only tells the compiler that you are writing it switch by switch.
+
+Hardware is controlled this way. One number in one place, and each bit of it is a lamp, a motor or a permission. So you have to change one bit and leave its neighbours alone.
+
+`|` switches bits **on**: the result has a 1 wherever either side has one. `&` **keeps** bits: the result has a 1 only where both sides have one. `~` flips all of them.
+'''
+program = "lamps"
+at = { line = 5 }
+
+[[step]]
+kind = "predict"
+title = "On, on, on, off"
+text = '''
+Four changes, one after the other. What number is left at the end?
+'''
+program = "lamps"
+ask = { kind = "prints", line = 9 }
+note = "Switching on a lamp that is already on does nothing, so line 7 changes nothing. With `+` instead of `|` it would have added another 4, and a different lamp would have come on."
+
+[[step]]
+kind = "predict"
+title = "One & or two?"
+text = '''
+`&` works on each bit. `&&` asks whether both sides are something other than zero, and answers 1 or 0.
+'''
+program = "both"
+ask = { kind = "prints", line = 6 }
+note = "6 is 110 and 3 is 011. Only the middle bit is on in both, and that bit counts 2."
+
+[[step]]
+kind = "predict"
+title = "Is door 3 open?"
+text = '''
+`1 << 3` is a 1 pushed three places to the left, so only bit 3 is on. Bits are counted from the right, starting at 0. What ends up in `third`?
+'''
+program = "test"
+ask = { kind = "prints", line = 6 }
+note = "The answer to `is it on?` comes out as 8, not as 1. In an `if` both count as yes. But compare it with `== 1` and the door is always shut."
+
+[[step]]
+kind = "write"
+title = "Three tools"
+text = '''
+Write the three functions that every program for a small chip has somewhere. Each works on bit number `n`, counted from the right, starting at 0.
+
+`is_on` has to answer exactly 1 or 0.
+'''
+start = '''
+#include <stdio.h>
+
+int set(int x, int n) {
+    return x;
+}
+
+int clear(int x, int n) {
+    return x;
+}
+
+int is_on(int x, int n) {
+    return 0;
+}
+
+int main(void) {
+    int x = 0b1000;
+    x = set(x, 1);
+    x = clear(x, 3);
+    printf("%d %d %d\n", x, is_on(x, 1), is_on(x, 3));
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+int set(int x, int n) {
+    return x | (1 << n);
+}
+
+int clear(int x, int n) {
+    return x & ~(1 << n);
+}
+
+int is_on(int x, int n) {
+    return (x >> n) & 1;
+}
+
+int main(void) {
+    int x = 0b1000;
+    x = set(x, 1);
+    x = clear(x, 3);
+    printf("%d %d %d\n", x, is_on(x, 1), is_on(x, 3));
+    return 0;
+}
+'''
+hints = [
+    "All three start from a number in which only bit n is on: `1 << n`.",
+    "To switch a bit off, keep all the others. A number with every bit on except bit n is `~(1 << n)`.",
+    "For `is_on`, bring the bit you want all the way to the right with `x >> n`, and then keep only that one.",
+]
+note = "You could write `set` as `x + (1 << n)`, and it would work until the day the bit is already on."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "It prints 2 1 0", kind = "prints", text = "2 1 0" },
+    { name = "Setting a bit that is on already", kind = "returns", call = { name = "set", args = [12, 2] }, value = 12 },
+    { name = "Clearing leaves the others alone", kind = "returns", call = { name = "clear", args = [15, 2] }, value = 11 },
+    { name = "Clearing a bit that is off already", kind = "returns", call = { name = "clear", args = [8, 0] }, value = 8 },
+    { name = "is_on answers 1, not 32", kind = "returns", call = { name = "is_on", args = [36, 5] }, value = 1 },
+    { name = "is_on answers 0", kind = "returns", call = { name = "is_on", args = [36, 0] }, value = 0 },
+]
+
+[[step]]
+kind = "write"
+title = "How many are on?"
+text = '''
+Write `ones`, which counts how many bits of x are on. It has to work for negative numbers too.
+'''
+start = '''
+#include <stdio.h>
+
+int ones(unsigned int x) {
+
+    return 0;
+}
+
+int main(void) {
+    printf("%d %d %d\n", ones(0), ones(255), ones(-1));
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+int ones(unsigned int x) {
+    int count = 0;
+    while (x != 0) {
+        x = x & (x - 1);
+        count++;
+    }
+    return count;
+}
+
+int main(void) {
+    printf("%d %d %d\n", ones(0), ones(255), ones(-1));
+    return 0;
+}
+'''
+hints = [
+    "The bit on the far right is `x & 1`. After you have looked at it, `x >> 1` brings the next one there.",
+    "Repeat that until x is 0, or 32 times.",
+]
+note = "Try `x & (x - 1)` on paper with a few numbers. It switches off the lowest bit that is on, whichever that is. So the loop runs once for each 1, and skips the zeros."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "It prints 0 8 32", kind = "prints", text = "0 8 32" },
+    { name = "One bit, far to the left", kind = "returns", call = { name = "ones", args = [1073741824] }, value = 1 },
+    { name = "Every other bit", kind = "returns", call = { name = "ones", args = [1431655765] }, value = 16 },
+]
