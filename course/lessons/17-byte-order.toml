@@ -1,0 +1,119 @@
+id = "byte-order"
+title = "Which end comes first"
+minutes = 9
+can = "say in which order the bytes of a number are stored, and read a number that came from a file or a network."
+after = ["small-numbers", "pointer-steps"]
+
+[programs]
+look = '''
+#include <stdio.h>
+
+int main(void) {
+    int year = 2026;
+    unsigned char *p = (unsigned char *)&year;
+    printf("%d %d\n", p[0], p[1]);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "Four bytes, two ways to line them up"
+text = '''
+An `int` is four bytes, and somebody had to decide which one goes first. 2026 is 7 times 256, plus 234. Should memory hold the 7 first, as we write it? Or the 234?
+
+Nearly every processor you will meet stores the small end first: 234, 7, 0, 0. Files and networks often do it the other way around.
+
+You never notice, until you look at a number byte by byte. Then it matters a great deal.
+'''
+
+[[step]]
+kind = "predict"
+title = "Look inside a number"
+text = '''
+`p` holds the address of `year`, but as the address of single bytes. The first two of them are printed.
+'''
+program = "look"
+ask = { kind = "prints", line = 6 }
+note = "There is an advantage in it. The same address gives the right answer whether you read one byte, two or four, as long as the number is small enough to fit."
+
+[[step]]
+kind = "watch"
+title = "See it in memory"
+text = "Run line 4 and look at the four bytes of `year`."
+program = "look"
+until = { line = 6 }
+notice = "234 sits at the lowest address. If you write bytes from left to right, as we do, the number looks backwards."
+
+[[step]]
+kind = "write"
+title = "Read a real file"
+text = '''
+These are the first 24 bytes of a real PNG picture. The width of the picture is in bytes 16 to 19 and its height in bytes 20 to 23. The PNG standard puts the **big end first**.
+
+Write `big_end`, which puts four such bytes together into one number.
+'''
+start = '''
+#include <stdio.h>
+
+unsigned int big_end(const unsigned char *p) {
+
+    return 0;
+}
+
+int main(void) {
+    unsigned char file[24] = {
+        0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a,
+        0x00, 0x00, 0x00, 0x0d, 'I', 'H', 'D', 'R',
+        0x00, 0x00, 0x07, 0x80, 0x00, 0x00, 0x04, 0x38
+    };
+    printf("%u by %u\n", big_end(file + 16), big_end(file + 20));
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+unsigned int big_end(const unsigned char *p) {
+    unsigned int n = 0;
+    for (int i = 0; i < 4; i++) {
+        n = n << 8 | p[i];
+    }
+    return n;
+}
+
+int main(void) {
+    unsigned char file[24] = {
+        0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a,
+        0x00, 0x00, 0x00, 0x0d, 'I', 'H', 'D', 'R',
+        0x00, 0x00, 0x07, 0x80, 0x00, 0x00, 0x04, 0x38
+    };
+    printf("%u by %u\n", big_end(file + 16), big_end(file + 20));
+    return 0;
+}
+'''
+hints = [
+    "If a number is 7 and the next byte is 128, together they mean 7 * 256 + 128. Multiplying by 256 is the same as `<< 8`.",
+    "Start with n = 0. For each of the four bytes: make room with `n << 8`, then put the byte in with `|`.",
+]
+note = "You could also have tried `*(unsigned int *)p`. On this processor it would give the bytes the wrong way round, and on some others it would crash, because the address may not be a multiple of four. Shifting works everywhere."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "The picture is 1920 by 1080", kind = "prints", text = "1920 by 1080" },
+    { name = "All four bytes count", kind = "returns", call = { name = "big_end", args = [[1, 2, 3, 4]] }, value = 16909060 },
+    { name = "A byte above 127 does not turn negative", kind = "returns", call = { name = "big_end", args = [[0, 0, 0, 200]] }, value = 200 },
+    { name = "Only the four bytes are read", kind = "clean" },
+]
+
+[[step]]
+kind = "own"
+title = "About your own program"
+text = "Two questions about your `big_end`."
+count = 2
+
+[[source]]
+fact = "PNG stores numbers of more than one byte with the most significant byte first. The width and height come right after the letters IHDR."
+from = "W3C, Portable Network Graphics (PNG) Specification, Third Edition, sections 7.1 and 11.2.1"
+url = "https://www.w3.org/TR/png-3/"
