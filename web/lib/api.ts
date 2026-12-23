@@ -158,5 +158,12 @@ export interface SittingView {
   picture?: { step: number; lines: number[]; state: State; lanes: Lane[]; scopes: Scope[] } | null
 }
 
-const DAY = new Intl.DateTimeFormat('en-CA', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+const DAY = new Intl.DateTimeFormat('en-CA', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
 export const when = (seconds: number) => DAY.format(new Date(seconds * 1000))
