@@ -1,0 +1,88 @@
+id = "space"
+title = "Space"
+short = "A computer that nobody can visit to press the reset button."
+picture = [
+    "................",
+    ".f...........f..",
+    ".......77.......",
+    "......7777......",
+    "99.99..77..99.99",
+    "99.99.7777.99.99",
+    "99.99.7ee7.99.99",
+    "8888887ee7888888",
+    "99.99.7777.99.99",
+    "99.99.7777.99.99",
+    "99.99..77..99.99",
+    ".......66.......",
+    ".....ffffff.....",
+    "......ffff......",
+    ".f.....ff.....f.",
+    "................",
+]
+what = '''
+You write the software that runs in a satellite or a rocket, or the software on the ground that talks to it. Once it is up there, all you have is a radio link for a few minutes at a time. So the program has to notice by itself that something is wrong, get into a safe state, and wait for you.
+'''
+day = [
+    "Go through a list of everything that could break, and write down what the software does then.",
+    "Test the flight software on a table full of real electronics that believes it is in orbit.",
+    "Squeeze one more measurement into a message that is already full.",
+    "Read what the satellite sent last night, and look for the number that does not fit.",
+]
+honest = '''
+37 of the 59 postings are only open to people whom the United States counts as US persons, which means citizens, permanent residents and a few others. The reason is its export rules. At the companies we looked at there were two openings in Canada, both in Toronto and both for people with a lot of experience.
+
+There is another way in, and it is open to every student. University teams build small satellites that really fly. FrontierSat, built by students in Calgary, was launched on May 3, 2026.
+'''
+
+[[stages]]
+title = "C without surprises"
+why = "31 of the 59 ask for C and 42 for C++. Code for a spacecraft follows strict rules, and most of them exist to make it easy to read and easy to prove."
+lessons = ["pointers", "arrays", "past-the-end", "structs", "bits", "fields", "small-numbers", "pool"]
+elsewhere = [
+    { topic = "Ten rules for programs that must not fail, with the reasons", source = "G. J. Holzmann, The Power of 10", url = "https://spinroot.com/gerard/pdf/P10.pdf" },
+]
+build = "Take a program of your own and rewrite it so that it follows all ten rules. Write down which of them hurt, and what you found on the way."
+
+[[stages]]
+title = "Talk across a great distance"
+why = "Messages from orbit are short, late and sometimes damaged. A program on the ground has to find where each one begins, and to know which ones are missing."
+lessons = ["packing", "ring-buffer", "framing", "checksum", "lost", "squeeze"]
+build = "Two programs and a bad connection between them that loses one message in ten and flips a bit now and then. Send a photo through it, and show that it arrives without a scratch."
+
+[[stages]]
+title = "Survive alone"
+why = "Radiation flips bits, and on a part of every round the Earth is in front of the sun and there is no power. The software has to deal with both without asking anybody."
+lessons = ["vote", "state-machine", "who-runs-next", "append-log", "fixed-point"]
+build = "A small control program with a safe mode. Let a friend change random bits in its memory while it runs, and see how long it goes on."
+
+[[stages]]
+title = "Real flight software"
+why = "18 of the 59 name a real-time operating system, and 21 test with the real electronics in the loop. You can have both on your desk."
+elsewhere = [
+    { topic = "The software that many NASA missions are built on, open source", source = "NASA, core Flight System", url = "https://github.com/nasa/cFS" },
+    { topic = "A smaller one with good tutorials, open source", source = "NASA's Jet Propulsion Laboratory, F Prime", url = "https://fprime.jpl.nasa.gov/" },
+]
+build = "Get one of the two to run on a Raspberry Pi, and add a component of your own that reads a sensor and reports it in every message to the ground."
+
+[[stages]]
+title = "Join people who launch"
+why = "Nothing on a resume says as much as a satellite that answered."
+elsewhere = [
+    { topic = "The student team in Calgary", source = "CalgaryToSpace", url = "https://www.calgarytospace.ca/" },
+    { topic = "Where the other Canadian teams are", source = "Canadian Space Agency, Canadian CubeSat Project", url = "https://www.asc-csa.gc.ca/eng/satellites/cubesat/what-is-the-canadian-cubesat-project.asp" },
+]
+build = "One part of a real satellite, however small, with your name in its history."
+
+[asked]
+postings = 59
+companies = 13
+canada = 2
+counted = "2026-12-23"
+reading = "C and C++ on board, Python on the ground and in the tests. More than half of the openings are closed to people without a US passport or a green card, so read that line first."
+skills = [["C++", 42], ["US persons only", 37], ["Python", 35], ["C", 31], ["Linux", 27], ["Tests with real electronics", 21], ["Simulation", 19], ["A real-time operating system", 18], ["Oscilloscope or logic analyzer", 14], ["Control theory", 11]]
+common = [["C", 31], ["C++", 42], ["Python", 35], ["Rust", 7], ["Linux", 27], ["Assembly", 5]]
+seen = [
+    { title = "Flight Software Intern, Summer 2027", company = "Astranis", place = "San Francisco", url = "https://job-boards.greenhouse.io/astranis/jobs/4704598006" },
+    { title = "Flight Software Engineering Intern, Summer 2027", company = "Muon Space", place = "San Jose", url = "https://job-boards.greenhouse.io/muonspace/jobs/5247725007" },
+    { title = "Flight Software Engineer I", company = "Rocket Lab", place = "Littleton, Colorado", url = "https://job-boards.greenhouse.io/rocketlab/jobs/7785980003" },
+]
