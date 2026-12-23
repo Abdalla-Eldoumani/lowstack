@@ -31,7 +31,7 @@ export interface Run {
 
 const NOTHING: Run = { machine: null, problem: null, wire: () => undefined }
 
-/** Runs a program whenever it changes, and gives the memory of the old run back. */
+/** Runs a program whenever it changes. */
 export function useRun(ready: boolean, source: string, lang: Lang, inputs?: Inputs, millis = 0): Run {
   const given = JSON.stringify(inputs ?? {})
   const run = useMemo((): Run => {
