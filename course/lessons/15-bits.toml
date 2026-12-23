@@ -51,6 +51,7 @@ Hardware is controlled this way. One number in one place, and each bit of it is 
 '''
 program = "lamps"
 at = { line = 5 }
+panel = "bits"
 
 [[step]]
 kind = "predict"
