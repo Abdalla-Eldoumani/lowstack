@@ -48,7 +48,7 @@ at = { line = 3 }
 [[step]]
 kind = "predict"
 title = "The first way back"
-text = "`double` has done its work. Where does its `ret` go?"
+text = "`double` has done its work, and wants to go back."
 program = "once"
 ask = { kind = "next", line = 8 }
 
