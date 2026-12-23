@@ -1,6 +1,6 @@
 //! C types for a 32-bit machine: `int`, `long` and pointers are 4 bytes.
 
-use std::rc::Rc;
+use std::sync::Arc;
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Ty {
@@ -12,10 +12,10 @@ pub enum Ty {
     UShort,
     Int,
     UInt,
-    Ptr(Rc<Ty>),
-    Array(Rc<Ty>, u32),
+    Ptr(Arc<Ty>),
+    Array(Arc<Ty>, u32),
     Struct(usize),
-    Func(Rc<FnTy>),
+    Func(Arc<FnTy>),
 }
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -47,10 +47,10 @@ pub const UNSIZED: u32 = u32::MAX;
 
 impl Ty {
     pub fn ptr(self) -> Ty {
-        Ty::Ptr(Rc::new(self))
+        Ty::Ptr(Arc::new(self))
     }
     pub fn array(self, n: u32) -> Ty {
-        Ty::Array(Rc::new(self), n)
+        Ty::Array(Arc::new(self), n)
     }
     pub fn is_int(&self) -> bool {
         matches!(self, Ty::Bool | Ty::Char | Ty::UChar | Ty::Short | Ty::UShort | Ty::Int | Ty::UInt)
