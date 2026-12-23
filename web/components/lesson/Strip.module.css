@@ -1,0 +1,93 @@
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 9;
+  border-bottom: 2px solid var(--ink);
+  background: var(--paper);
+}
+.strip {
+  width: min(100% - 2 * var(--edge), 90rem);
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(8rem, 22rem);
+  align-items: center;
+  gap: var(--s2) var(--s5);
+  min-height: 3.75rem;
+}
+.home {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  color: var(--ink);
+  font-weight: 600;
+}
+.strip h1 {
+  overflow: hidden;
+  font-size: 1.1rem;
+  font-weight: 780;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The steps of the lesson. What is behind you is solid, where you are is taller. */
+.steps {
+  display: flex;
+  gap: 3px;
+  padding: 0;
+  list-style: none;
+}
+.steps li {
+  flex: 1;
+}
+.steps li > * {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.steps li > *::before {
+  content: '';
+  position: absolute;
+  inset: calc(50% - 0.32rem) 0;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+}
+.steps .past > *::before {
+  background: var(--ink);
+}
+.steps .now > *::before {
+  inset: calc(50% - 0.62rem) 0;
+  background: var(--mark);
+}
+.steps .next > *::before {
+  border-color: var(--rule);
+}
+.steps .right > *::before {
+  background: var(--good);
+}
+/* Not only another colour: a wrong answer is also only half as tall. */
+.steps .wrong > *::before {
+  inset: calc(50% - 0.05rem) 0 calc(50% - 0.32rem);
+  background: var(--bad);
+}
+
+@media (max-width: 48rem) {
+  .strip {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding-block: var(--s1) 0;
+  }
+  .strip nav {
+    grid-column: 1 / -1;
+  }
+  .home span {
+    display: none;
+  }
+  .steps li > * {
+    height: 1.9rem;
+  }
+}
