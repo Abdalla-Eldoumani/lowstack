@@ -163,6 +163,12 @@ html {
   background: var(--paper);
   color: var(--ink);
 }
+@media (max-width: 48rem) {
+  html {
+    /* The bar stands its words above its button here. */
+    scroll-padding-bottom: calc(var(--bar) * 1.7);
+  }
+}
 
 body {
   margin: 0;
@@ -306,10 +312,6 @@ button:disabled {
     color var(--quick),
     transform var(--quick) var(--out);
 }
-.key:hover {
-  background: var(--link);
-  border-color: var(--link);
-}
 .key:active {
   transform: translateY(2px);
 }
@@ -317,9 +319,16 @@ button:disabled {
   background: transparent;
   color: var(--ink);
 }
-.key.second:hover {
-  background: var(--shade);
-  border-color: var(--ink);
+/* A finger leaves a button in this state until it touches something else. */
+@media (hover: hover) {
+  .key:hover {
+    background: var(--link);
+    border-color: var(--link);
+  }
+  .key.second:hover {
+    background: var(--shade);
+    border-color: var(--ink);
+  }
 }
 .key:disabled {
   background: transparent;
