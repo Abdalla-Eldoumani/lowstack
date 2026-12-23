@@ -91,7 +91,8 @@ export interface ClassView {
   term: string
   teaches: boolean
   code?: string
-  people?: { id: number; name: string; email: string; teaches: boolean }[]
+  /** `extra` is how much more time somebody has in checks, in percent. */
+  people?: { id: number; name: string; email: string; teaches: boolean; extra: number }[]
   assignments: {
     id: string
     title: string
@@ -126,7 +127,8 @@ export interface AssignmentView {
   due: number | null
   /** The results are those of the checks above, in the same order. The hidden ones are only counted. */
   mine: { source: string; report: Report & { hiddenPassed: number }; made: number } | null
-  check: { minutes: number; questions: number; open: boolean; code?: string } | null
+  /** A student is told their own minutes. `longer` is how many students have more than that. */
+  check: { minutes: number; questions: number; open: boolean; code?: string; longer?: number } | null
   sitting: { id: string; done: boolean } | null
   /** Which checks students do not see. Only an instructor is told. */
   hidden?: number[]
