@@ -60,7 +60,7 @@ lessons = ["count-work", "binary-search", "merge", "hash-table", "tree", "cache"
 [[unit]]
 id = "messages"
 title = "Talking to another computer"
-intro = "Bytes on a wire have no types, no borders and no guarantee to arrive. This is how programs understand each other all the same."
+intro = "Bytes on a wire have no types, no borders and no guarantee to arrive. This is how programs understand each other anyway."
 lessons = ["packing", "ring-buffer", "framing", "checksum", "lost"]
 
 [[unit]]
