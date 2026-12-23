@@ -2,6 +2,7 @@ id = "stop-early"
 title = "The right side may never run"
 minutes = 8
 can = "use `&&` and `||` to guard a pointer or an index, and put the two sides in the right order."
+terms = ["short-circuit evaluation", "logical operators", "null check"]
 ideas = ["both-sides-run"]
 after = ["conditions", "pointers"]
 
@@ -52,7 +53,7 @@ text = '''
 This is not a trick to save time. It is a promise, and programs are built on it:
 
 ```
-if (p != NULL && p->value == 7)
+if (p != NULL && *p == 7)
 ```
 
 If `p` is `NULL`, the part that follows the pointer is never reached. Swap the two sides and the program crashes.
