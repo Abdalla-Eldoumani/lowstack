@@ -2,6 +2,7 @@ id = "bits"
 title = "One bit at a time"
 minutes = 11
 can = "switch a single bit on or off, and tell whether it is on, without touching the ones beside it."
+ideas = ["bits-are-logic"]
 after = ["one-line-at-a-time"]
 
 [programs]
