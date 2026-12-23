@@ -1,0 +1,162 @@
+id = "switch"
+title = "Jumping into the middle"
+minutes = 9
+can = "read a `switch` that falls through, and choose between `break` and `continue`."
+ideas = ["case-stops", "break-is-continue"]
+after = ["conditions"]
+
+[programs]
+coins = '''
+#include <stdio.h>
+
+int main(void) {
+    int size = 2;
+    int price = 0;
+    switch (size) {
+    case 3:
+        price = price + 100;
+    case 2:
+        price = price + 50;
+    case 1:
+        price = price + 25;
+    }
+    printf("%d\n", price);
+    return 0;
+}
+'''
+skip = '''
+#include <stdio.h>
+
+int main(void) {
+    int total = 0;
+    for (int i = 1; i <= 6; i++) {
+        if (i == 3) {
+            continue;
+        }
+        total = total + i;
+    }
+    printf("%d\n", total);
+    return 0;
+}
+'''
+trapped = '''
+#include <stdio.h>
+
+int main(void) {
+    char keys[] = "aqb";
+    int seen = 0;
+    for (int i = 0; keys[i] != 0; i++) {
+        switch (keys[i]) {
+        case 'q':
+            break;
+        default:
+            seen = seen + 1;
+        }
+    }
+    printf("%d\n", seen);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "predict"
+title = "A medium one, please"
+text = "The size is 2. What does it cost?"
+program = "coins"
+ask = { kind = "prints", line = 14 }
+
+[[step]]
+kind = "watch"
+title = "A case is a place to land"
+text = "Run it and watch which lines are visited."
+program = "coins"
+until = { line = 14 }
+notice = "It jumped to `case 2` and then just kept walking. `case 1` was no wall, only a name for a place. If that is what you want, it is handy. If it is not, end every case with `break`."
+
+[[step]]
+kind = "read"
+title = "It has cost real money"
+text = '''
+Falling through is useful now and then, so C kept it. But most of the time a missing `break` is a slip, and it does not look like one, because the program builds and runs.
+
+The people who write the Linux kernel went through their whole source for this. Every place where a case runs on is now marked with the word `fallthrough;`, and the compiler complains about any that is not.
+
+GCC does the same for your programs with `-Wimplicit-fallthrough`.
+'''
+
+[[step]]
+kind = "predict"
+title = "Skip the third"
+text = "1, 2, 3, 4, 5 and 6 make 21. This loop does something else at 3."
+program = "skip"
+ask = { kind = "prints", line = 11 }
+
+[[step]]
+kind = "predict"
+title = "Stop at q?"
+text = "The author wanted the loop to end at the letter `q`. How many letters does it count?"
+program = "trapped"
+ask = { kind = "prints", line = 14 }
+note = "Inside a `switch`, `break` leaves the switch and nothing more. To leave the loop as well you need another way out, for example a variable that the loop looks at, or a `return` from a function of its own."
+
+[[step]]
+kind = "write"
+title = "How many days?"
+text = '''
+Write `days`. It gives the number of days in a month from 1 to 12, for a year with 28 days in February. Any other month gives 0.
+
+Use a `switch`, and let the months with 30 days share one line.
+'''
+start = '''
+int days(int month) {
+    int n = 0;
+    switch (month) {
+    case 2:
+        n = 28;
+    default:
+        n = 31;
+    }
+    return n;
+}
+'''
+solution = '''
+int days(int month) {
+    if (month < 1 || month > 12) {
+        return 0;
+    }
+    switch (month) {
+    case 2:
+        return 28;
+    case 4:
+    case 6:
+    case 9:
+    case 11:
+        return 30;
+    default:
+        return 31;
+    }
+}
+'''
+hints = [
+    "February gets 31 days at the moment. Follow the lines after `n = 28`.",
+    "Several cases can stand on top of each other with nothing between them: `case 4: case 6: case 9: case 11:`. Whichever is hit, the lines below them run.",
+    "`default` also catches month 13. Deal with those before the switch.",
+]
+note = "Four labels in a row is falling through as well, and nobody minds. There is nothing in between that could be forgotten."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "January has 31", kind = "returns", call = { name = "days", args = [1] }, value = 31 },
+    { name = "February has 28", kind = "returns", call = { name = "days", args = [2] }, value = 28 },
+    { name = "April has 30", kind = "returns", call = { name = "days", args = [4] }, value = 30 },
+    { name = "So has November", kind = "returns", call = { name = "days", args = [11] }, value = 30 },
+    { name = "December has 31", kind = "returns", call = { name = "days", args = [12] }, value = 31 },
+    { name = "There is no month 13", kind = "returns", call = { name = "days", args = [13] }, value = 0 },
+    { name = "You used a switch", kind = "uses", word = "switch" },
+]
+
+[[source]]
+fact = "The Linux kernel marks every case that runs on with fallthrough, and has GCC check it."
+from = "Linux kernel documentation, Deprecated Interfaces, Implicit switch case fall-through"
+url = "https://www.kernel.org/doc/html/latest/process/deprecated.html#implicit-switch-case-fall-through"
