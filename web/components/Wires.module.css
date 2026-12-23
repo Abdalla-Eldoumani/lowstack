@@ -1,0 +1,169 @@
+.box {
+  position: relative;
+  display: flex;
+  max-height: 27rem;
+  overflow: auto;
+  overscroll-behavior-x: contain;
+  padding-bottom: var(--s2);
+}
+
+/* Who is on each row right now. Rows are used again when a call has ended. */
+.gutter {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  flex: none;
+  background: linear-gradient(90deg, var(--paper) 88%, transparent);
+}
+.who {
+  position: absolute;
+  right: 0.9rem;
+  max-width: calc(100% - 0.9rem);
+  overflow: hidden;
+  transform: translateY(-50%);
+  border-bottom: 0.2rem solid var(--wire);
+  font-size: 0.84rem;
+  font-weight: 700;
+  font-variation-settings: 'MONO' 1, 'CASL' 0;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.sheet {
+  position: relative;
+  flex: none;
+  cursor: col-resize;
+  touch-action: pan-y pan-x;
+}
+
+.still {
+  cursor: default;
+}
+.lines {
+  position: absolute;
+  top: 0.15rem;
+  right: 0.9rem;
+  color: var(--soft);
+  font-size: 0.8rem;
+}
+
+.head {
+  position: relative;
+  height: 30px;
+}
+.head span {
+  position: absolute;
+  top: 0.15rem;
+  color: var(--soft);
+  font-size: 0.76rem;
+  font-variation-settings: 'MONO' 1, 'CASL' 0;
+  text-align: center;
+  user-select: none;
+}
+.head .ran {
+  color: var(--ink);
+}
+
+.pictures {
+  position: relative;
+}
+.pictures svg {
+  position: absolute;
+  inset: 0 auto auto 0;
+  overflow: visible;
+}
+.clip {
+  position: absolute;
+  inset: 0;
+  transition: clip-path var(--step) linear;
+}
+.future {
+  opacity: 0.16;
+}
+
+.call {
+  fill: var(--shade);
+}
+.name {
+  fill: var(--soft);
+  font-size: 12.5px;
+  font-variation-settings: 'MONO' 1, 'CASL' 0;
+}
+.edge {
+  fill: none;
+  stroke: var(--wire-edge);
+  stroke-width: 6.5;
+  stroke-linecap: butt;
+}
+.wire {
+  fill: none;
+  stroke: var(--wire);
+  stroke-width: 4.5;
+  stroke-linecap: butt;
+}
+.unset {
+  fill: none;
+  stroke: var(--soft);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 5;
+}
+.cap {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.tag {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+.fresh {
+  fill: var(--mark);
+}
+.value {
+  fill: var(--ink);
+  font-size: 13.3px;
+  font-weight: 600;
+  font-variation-settings: 'MONO' 1, 'CASL' 0;
+  font-feature-settings: 'ss10';
+}
+
+.arrows {
+  z-index: 2;
+}
+.arrow {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.8;
+}
+
+.wait {
+  position: absolute;
+  max-width: 20rem;
+  color: var(--soft);
+  font-size: 1.1rem;
+  font-variation-settings: 'MONO' 0, 'CASL' 1;
+}
+
+.cursor {
+  position: absolute;
+  inset: 0 auto 0 -1px;
+  z-index: 2;
+  width: 2px;
+  background: var(--ink);
+  pointer-events: none;
+  transition: transform var(--step) linear;
+}
+.cursor span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  min-width: 1.6rem;
+  padding: 0.05rem 0.35rem;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-variation-settings: 'MONO' 1, 'CASL' 0;
+  text-align: center;
+}
