@@ -73,16 +73,6 @@
 .wrong svg {
   color: var(--bad);
 }
-.said blockquote {
-  margin: 0;
-  padding-left: var(--s4);
-  border-left: 4px solid var(--ink);
-  font-size: 1.2rem;
-  font-weight: 700;
-  font-variation-settings:
-    'MONO' 0,
-    'CASL' 1;
-}
 .keys {
   display: flex;
   flex-wrap: wrap;
