@@ -11,7 +11,12 @@ export interface Segment {
 }
 
 /** The line at the top: the way out, where you are, and how far it goes. */
-export function Strip({ back, title, segments, label }: {
+export function Strip({
+  back,
+  title,
+  segments,
+  label,
+}: {
   back: { href: string; name: string }
   title: string
   segments: Segment[]
