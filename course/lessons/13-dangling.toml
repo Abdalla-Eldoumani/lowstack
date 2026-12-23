@@ -37,7 +37,7 @@ int main(void) {
 kind = "predict"
 title = "What free changes"
 text = '''
-`free(score)` gives the block back. What does the variable `score` hold afterwards?
+`free(score)` gives the block back. Line 8 looks at the variable `score` afterwards.
 '''
 program = "still"
 ask = { kind = "prints", line = 8 }
