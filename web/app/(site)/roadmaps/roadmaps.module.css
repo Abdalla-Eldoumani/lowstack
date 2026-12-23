@@ -73,7 +73,9 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  font-variation-settings: 'MONO' 1, 'CASL' 0;
+  font-variation-settings:
+    'MONO' 1,
+    'CASL' 0;
   font-size: 0.95rem;
 }
 .compare td span::before {
