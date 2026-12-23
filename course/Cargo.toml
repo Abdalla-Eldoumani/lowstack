@@ -1,0 +1,13 @@
+[package]
+name = "lowstack-course"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Lessons, drills and roadmaps, and the tool that checks them against the machine"
+
+[dependencies]
+lowstack-engine = { path = "../engine" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+toml = "1"
