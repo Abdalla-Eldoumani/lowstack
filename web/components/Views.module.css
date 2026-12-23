@@ -8,10 +8,7 @@
   color: var(--soft);
 }
 
-.help {
-  text-align: right;
-}
-.help summary {
+.fold summary {
   display: inline-block;
   min-height: 1.6rem;
   color: var(--link);
@@ -20,14 +17,14 @@
   cursor: pointer;
   list-style: none;
 }
-.help summary::-webkit-details-marker {
+.fold summary::-webkit-details-marker {
   display: none;
 }
-.help[open] {
+.fold[open] {
   flex-basis: 100%;
-  text-align: left;
+  min-width: 0;
 }
-.help p {
+.fold p {
   max-width: 38rem;
   padding-block: var(--s1) var(--s3);
   color: var(--ink);
