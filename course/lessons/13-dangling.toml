@@ -2,6 +2,7 @@ id = "dangling"
 title = "Given back, but not gone"
 minutes = 8
 can = "explain what is left in a pointer after free, and why a program that uses it can work for years."
+terms = ["use after free", "double free", "dangling pointer"]
 ideas = ["mine-after-free", "free-clears"]
 after = ["heap"]
 
