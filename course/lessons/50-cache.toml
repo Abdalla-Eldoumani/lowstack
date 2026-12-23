@@ -1,0 +1,150 @@
+id = "cache"
+title = "Close by and far away"
+minutes = 12
+can = "say why the order of two loops can decide how fast a program is."
+after = ["grid", "count-work"]
+
+[programs]
+rows = '''
+#include <stdio.h>
+
+int a[32][32];
+
+int main(void) {
+    int sum = 0;
+    for (int r = 0; r < 32; r++) {
+        for (int c = 0; c < 32; c++) {
+            sum += a[r][c];
+        }
+    }
+    printf("%d\n", sum);
+    return 0;
+}
+'''
+columns = '''
+#include <stdio.h>
+
+int a[32][32];
+
+int main(void) {
+    int sum = 0;
+    for (int c = 0; c < 32; c++) {
+        for (int r = 0; r < 32; r++) {
+            sum += a[r][c];
+        }
+    }
+    printf("%d\n", sum);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "The fridge and the shop"
+text = '''
+A processor can add two numbers in a third of a billionth of a second. Fetching one from memory takes about 300 times as long.
+
+So next to the processor sits a small and very fast memory, the **cache**. It is like the fridge at home. You do not drive to the shop for every egg.
+
+And when you are at the shop, you do not buy a single egg either. The processor always fetches 64 bytes at once, which is a line of 16 `int`s that lie next to each other. The hope is that you will want the neighbours too.
+
+The one on our machine is small and keeps the last 16 lines that were used. We count every time it has to go to the shop, and call that a trip to memory.
+'''
+
+[[step]]
+kind = "watch"
+title = "Along the rows"
+text = "This adds up a table of 32 by 32 numbers, one row after the other."
+program = "rows"
+until = { line = 0 }
+panel = "work"
+notice = "1,024 numbers and only about 65 trips. Each trip brought 16 numbers, and the next 15 were in the fridge already."
+
+[[step]]
+kind = "watch"
+title = "Down the columns"
+text = "The same table, and the two loops have changed places. The number of instructions stays the same."
+program = "columns"
+until = { line = 0 }
+panel = "work"
+notice = "Over 1,000 trips for the same sum. The next number is always a whole row away, so 15 of the 16 that were fetched are never used. By the time the loop comes back for them, they have been thrown out for something else."
+
+[[step]]
+kind = "read"
+title = "On a real computer"
+text = '''
+A real cache is much larger, so you need a larger table to see it. With 10,000 by 10,000 numbers the second order is easily ten times as slow, although a course on algorithms would call the two the same.
+
+This is why people who write games, databases or programs for neural networks think so much about where their data lies. Often the fastest program is not the one that does less, but the one that walks through memory in a straight line.
+'''
+
+[[step]]
+kind = "write"
+title = "The total of every column"
+text = '''
+This program works out 32 totals, one for each column, and it goes down the columns to do it. Get the same totals with fewer than 100 trips to memory.
+'''
+start = '''
+#include <stdio.h>
+
+int a[32][32];
+int total[32];
+
+void add_up(void) {
+    for (int c = 0; c < 32; c++) {
+        for (int r = 0; r < 32; r++) {
+            total[c] += a[r][c];
+        }
+    }
+}
+
+int main(void) {
+    a[0][0] = 5;
+    a[31][0] = 6;
+    a[7][31] = 40;
+    add_up();
+    printf("%d %d %d\n", total[0], total[1], total[31]);
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+int a[32][32];
+int total[32];
+
+void add_up(void) {
+    for (int r = 0; r < 32; r++) {
+        for (int c = 0; c < 32; c++) {
+            total[c] += a[r][c];
+        }
+    }
+}
+
+int main(void) {
+    a[0][0] = 5;
+    a[31][0] = 6;
+    a[7][31] = 40;
+    add_up();
+    printf("%d %d %d\n", total[0], total[1], total[31]);
+    return 0;
+}
+'''
+hints = [
+    "It does not matter in which order the numbers are added to a total. All 32 totals can grow at the same time.",
+    "Let the rows be the outer loop. Then `c` runs along the row, and `total[c]` moves along with it.",
+]
+note = "`total` is only two lines long, so it stays in the cache the whole time. You swapped two lines of code and saved 15 of 16 trips."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "The totals are right", kind = "prints", text = "11 0 40" },
+    { name = "Fewer than 100 trips to memory", kind = "work", misses = 99 },
+    { name = "Never outside the table", kind = "clean" },
+]
+
+[[source]]
+fact = "An access to main memory takes around 100 nanoseconds on current processors, and an access to the first cache around one."
+from = "D. Gove and others, Agner Fog, Optimizing software in C++, chapter 9"
+url = "https://www.agner.org/optimize/optimizing_cpp.pdf"
