@@ -57,7 +57,11 @@ export function Predict({ title, text, given: input, source, lang, run, ready, q
     if (!given.trim()) return setNudge(true)
     const v = mark(q, given)
     setVerdict(v)
-    score(v.right, v.idea?.id, q.wrong.flatMap((w) => (w.idea ? [w.idea] : [])))
+    score(
+      v.right,
+      v.idea?.id,
+      q.wrong.flatMap((w) => (w.idea ? [w.idea] : [])),
+    )
   }
   const showWhy = () => {
     setShown(true)
@@ -88,9 +92,8 @@ export function Predict({ title, text, given: input, source, lang, run, ready, q
     <JobBar
       mood="bad"
       job={`Not this time. The machine says ${plain(q.answer)}.`}
-      action={shown ? onward : 'Show me why'}
-      act={shown ? () => done(verdict) : showWhy}
-      waiting={running}
+      action={running ? 'Skip ahead' : shown ? onward : 'Show me why'}
+      act={running ? () => go(q.shows) : shown ? () => done(verdict) : showWhy}
     />
   )
 
