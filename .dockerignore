@@ -1,0 +1,15 @@
+*
+!Cargo.toml
+!Cargo.lock
+!engine
+!engine-wasm
+!course
+!server
+!scripts
+!web
+web/node_modules
+web/.next
+web/out
+web/generated
+web/test-results
+web/playwright-report
