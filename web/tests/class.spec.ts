@@ -40,15 +40,15 @@ async function person(browser: Browser, name: string): Promise<Page> {
 test('a lab, from the task to the grades', async ({ browser }) => {
   const teacher = await person(browser, 'Rosa Quintero')
   await accessible(teacher)
-  await teacher.getByLabel('Name of the course').fill('Computing Machinery')
+  await teacher.getByLabel('Name of the course').fill('Computer Organization')
   await teacher.getByLabel('Term').fill('Winter 2027')
   await teacher.getByRole('button', { name: 'Make the class' }).click()
-  await expect(teacher.getByRole('heading', { name: 'Computing Machinery' })).toBeVisible()
+  await expect(teacher.getByRole('heading', { name: 'Computer Organization' })).toBeVisible()
   // To the list of classes and back, which is the same page with another address.
   await teacher.getByRole('main').getByRole('link', { name: 'Your classes' }).click()
   await expect(teacher.getByRole('heading', { name: 'Your classes' })).toBeVisible()
-  await teacher.getByRole('link', { name: 'Computing Machinery' }).click()
-  await expect(teacher.getByRole('heading', { name: 'Computing Machinery' })).toBeVisible()
+  await teacher.getByRole('link', { name: 'Computer Organization' }).click()
+  await expect(teacher.getByRole('heading', { name: 'Computer Organization' })).toBeVisible()
   const code = (await teacher.getByText(/^[A-Z0-9]{6}$/).textContent()) ?? ''
 
   // The instructor sets a task of their own, with a test that students do not see.
@@ -83,7 +83,7 @@ test('a lab, from the task to the grades', async ({ browser }) => {
 
   // This student is allowed twice the time.
   await teacher.reload()
-  await teacher.getByRole('link', { name: 'Computing Machinery' }).click()
+  await teacher.getByRole('link', { name: 'Computer Organization' }).click()
   await Promise.all([
     teacher.waitForResponse((r) => r.url().includes('/people/') && r.ok()),
     teacher.getByLabel('Time in lab checks for Bea Lindqvist').selectOption('twice as long'),
@@ -147,4 +147,41 @@ test('a busy server is asked again, and the visitor only has to wait', async ({ 
   await page.getByRole('button', { name: 'Make the class' }).click()
   await expect(page.getByRole('heading', { name: 'Operating Systems' })).toBeVisible({ timeout: 15_000 })
   expect(asked).toBe(3)
+})
+
+test('an account gets a new password, and goes', async ({ browser }) => {
+  const page = await person(browser, 'Omar Haddad')
+  await page.getByRole('button', { name: 'Change my password' }).click()
+  await page.getByLabel('The password you have now').fill('three words in a row')
+  await page.getByLabel('A new one').fill('four words in a row')
+  await accessible(page)
+  await page.getByRole('button', { name: 'Change it' }).click()
+  await expect(page.getByText('You have a new password.')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  const enter = async (password: string) => {
+    await page.getByLabel('Your university email').fill('omar.haddad@example.edu')
+    await page.getByLabel('Password').fill(password)
+    await page.getByRole('button', { name: 'Sign in' }).click()
+  }
+  await enter('three words in a row')
+  await expect(page.getByText('The email or the password is wrong.')).toBeVisible()
+  await enter('four words in a row')
+  await page.getByRole('button', { name: 'Delete my account' }).click()
+  await page.getByRole('button', { name: 'Yes, delete omar.haddad@example.edu and all of it' }).click()
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+  await enter('four words in a row')
+  await expect(page.getByText('The email or the password is wrong.')).toBeVisible()
+})
+
+test('somebody who comes to teach is asked to make a class', async ({ page }) => {
+  await page.goto('/teach/')
+  await page.getByRole('link', { name: 'Make a class' }).click()
+  await expect(page.getByRole('heading', { name: 'Make an account' })).toBeVisible()
+  await page.getByLabel('Your name').fill('Lena Fischer')
+  await page.getByLabel('Your university email').fill('lena.fischer@example.edu')
+  await page.getByLabel('Password').fill('three words in a row')
+  await page.getByRole('button', { name: 'Make my account' }).click()
+  await expect(page.getByRole('main').getByRole('heading', { level: 2 }).first()).toHaveText('Teach a class')
+  await accessible(page)
 })
