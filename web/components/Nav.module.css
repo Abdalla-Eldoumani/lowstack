@@ -48,7 +48,7 @@
   font-weight: 750;
 }
 
-@media (max-width: 56rem) {
+@media (max-width: 60rem) {
   .nav {
     padding-block: var(--s2) 0;
   }
