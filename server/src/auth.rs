@@ -237,7 +237,7 @@ pub async fn me(State(app): State<App>, user: Result<User, Error>) -> Result<Jso
 /// Everything the server keeps about somebody, for them to take away.
 pub async fn export(State(app): State<App>, user: User) -> Result<Json<Value>, Error> {
     let id = user.id;
-    let (submissions, sittings) = app
+    let (classes, submissions, sittings) = app
         .db
         .call(move |c| {
             let list = |c: &Connection, sql: &str, names: &[&str]| -> Result<Vec<Value>, Error> {
@@ -259,6 +259,12 @@ pub async fn export(State(app): State<App>, user: User) -> Result<Json<Value>, E
             Ok((
                 list(
                     c,
+                    "SELECT name, term, teaches, extra, members.made FROM members JOIN classes ON classes.id = members.class
+                     WHERE user = ? ORDER BY members.made",
+                    &["class", "term", "teaches", "moreTimePercent", "at"],
+                )?,
+                list(
+                    c,
                     "SELECT title, source, passed, total, submissions.made FROM submissions
                      JOIN assignments ON assignments.id = submissions.assignment WHERE user = ? ORDER BY submissions.id",
                     &["assignment", "source", "passed", "of", "at"],
@@ -272,7 +278,7 @@ pub async fn export(State(app): State<App>, user: User) -> Result<Json<Value>, E
             ))
         })
         .await?;
-    Ok(Json(json!({ "user": user, "submissions": submissions, "answers": sittings })))
+    Ok(Json(json!({ "user": user, "classes": classes, "submissions": submissions, "answers": sittings })))
 }
 
 /// Deletes an account and everything that hangs on it.
