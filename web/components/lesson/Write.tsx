@@ -6,7 +6,7 @@ import { Icon } from '@/components/Icon'
 import { Rich } from '@/components/Rich'
 import { Moment, Timeline } from '@/components/Views'
 import type { Step } from '@/lib/course'
-import { checkSource, grade, type Inputs, type Lang, type Report } from '@/lib/engine'
+import { type Check, grade, type Inputs, type Lang, type Report } from '@/lib/engine'
 import { save, useSaved } from '@/lib/progress'
 import { useRun } from '@/lib/useMachine'
 import { useEffect, useState } from 'react'
@@ -95,29 +95,7 @@ export function Write({ slot, step: s, lang, ready, focus, done }: Props) {
       }
       read={
         <>
-          <ul className={css.checks} aria-label="Checks">
-            {s.exercise.checks.map((c, i) => {
-              const r = report?.results[i]
-              return (
-                <li key={c.name} className={r ? (r.passed ? css.ok : css.no) : undefined}>
-                  {r ? <Icon name={r.passed ? 'check' : 'cross'} title={r.passed ? 'passes' : 'does not pass'} /> : <span className={css.empty} />}
-                  <div>
-                    {c.name}
-                    {r && !r.passed && (
-                      <>
-                        <p>{r.detail}</p>
-                        {r.open && (
-                          <button type="button" className="quiet" onClick={() => setWatching(r.open ?? null)}>
-                            Show me this run
-                          </button>
-                        )}
-                      </>
-                    )}
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
+          <Checks checks={s.exercise.checks} report={report} watch={setWatching} />
           {passed && (
             <div className={`${css.passed} prose`}>
               <Rich text={s.note} lang={lang} />
@@ -144,13 +122,43 @@ export function Write({ slot, step: s, lang, ready, focus, done }: Props) {
   )
 }
 
+/** What a program has to do, and how far it is. */
+export function Checks({ checks, report, watch }: { checks: Check[]; report: Report | null; watch?: (inputs: Inputs) => void }) {
+  return (
+    <ul className={css.checks} aria-label="Checks">
+      {checks.map((c, i) => {
+        const r = report?.results[i]
+        const run = r?.open
+        return (
+          <li key={c.name} className={r ? (r.passed ? css.ok : css.no) : undefined}>
+            {r ? <Icon name={r.passed ? 'check' : 'cross'} title={r.passed ? 'passes' : 'does not pass'} /> : <span className={css.empty} />}
+            <div>
+              {c.name}
+              {r && !r.passed && (
+                <>
+                  <p>{r.detail}</p>
+                  {run && watch && (
+                    <button type="button" className="quiet" onClick={() => watch(run)}>
+                      Show me this run
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
 /** The run in which a check did not pass, to look at. */
 function Replay({ source, lang, inputs, millis, checks }: {
   source: string
   lang: Lang
   inputs: Inputs
   millis: number
-  checks: { kind: string; at?: [number, number][] }[]
+  checks: Check[]
 }) {
   const { machine, wire } = useRun(true, source, lang, inputs, millis)
   const total = machine?.overview.micros ?? 0
@@ -183,6 +191,3 @@ function Replay({ source, lang, inputs, millis, checks }: {
     </>
   )
 }
-
-/** The first mistake in a program, for places that want to know before anything runs. */
-export const firstProblem = (source: string, lang: Lang) => checkSource(source, lang)
