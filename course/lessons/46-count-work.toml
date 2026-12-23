@@ -1,0 +1,160 @@
+id = "count-work"
+title = "The loop that starts over"
+minutes = 11
+can = "tell how the work of a program grows with its input, and get rid of a loop inside a loop."
+after = ["same-text", "arrays"]
+
+[programs]
+slow = '''
+#include <stdio.h>
+#include <string.h>
+
+int spaces(const char *s) {
+    int n = 0;
+    for (unsigned int i = 0; i < strlen(s); i++) {
+        if (s[i] == ' ') {
+            n++;
+        }
+    }
+    return n;
+}
+
+int main(void) {
+    printf("%d\n", spaces("the quick brown fox jumps over the lazy dog"));
+    return 0;
+}
+'''
+fast = '''
+#include <stdio.h>
+#include <string.h>
+
+int spaces(const char *s) {
+    int n = 0;
+    unsigned int length = strlen(s);
+    for (unsigned int i = 0; i < length; i++) {
+        if (s[i] == ' ') {
+            n++;
+        }
+    }
+    return n;
+}
+
+int main(void) {
+    printf("%d\n", spaces("the quick brown fox jumps over the lazy dog"));
+    return 0;
+}
+'''
+short = '''
+#include <string.h>
+
+int main(void) {
+    char s[] = "a b c d";
+    int n = 0;
+    for (unsigned int i = 0; i < strlen(s); i++) {
+        n += s[i] == ' ';
+    }
+    return n;
+}
+'''
+
+[[step]]
+kind = "watch"
+title = "Eight spaces"
+text = '''
+The sentence has 43 letters and spaces. This program counts the spaces, and it gets them right. Below you see how many instructions it needed.
+'''
+program = "slow"
+until = { line = 0 }
+panel = "work"
+notice = "More than 2,500 instructions for 43 letters. That is about 60 for each of them, and the loop does not look like that much work."
+
+[[step]]
+kind = "predict"
+title = "How often?"
+text = "The same loop with a shorter text of 7 characters. Each time the condition is tested, `strlen` is called."
+program = "short"
+ask = { kind = "times", line = 6 }
+note = "And each time, `strlen` starts at the first letter and walks to the end. It has no idea that it was asked the same thing a moment ago."
+
+[[step]]
+kind = "watch"
+title = "Ask once"
+text = "One line is different. The length is worked out before the loop and kept."
+program = "fast"
+until = { line = 0 }
+panel = "work"
+notice = "Now it is about 700. The answer is the same, and so is the number of rounds."
+
+[[step]]
+kind = "read"
+title = "What happens to a whole book?"
+text = '''
+A factor of 4 may not sound like much. But look at what happens when the text gets longer.
+
+If it is twice as long, the second program needs twice as much time. The first one needs four times as much, because there are twice as many rounds and each `strlen` takes twice as long. For a text of 100,000 letters it would walk past 10,000,000,000 of them.
+
+So before you ask how fast a program is, ask how it grows. A loop inside a loop is a good place to look, even when the inner one is hiding in a function.
+
+In 2021 a player who goes by T0ST looked into why Grand Theft Auto Online took six minutes to load. It was a `strlen` inside a loop, together with a search that began from the front for every item. With both of them gone, it loaded in under two.
+'''
+
+[[step]]
+kind = "write"
+title = "Two that make a hundred"
+text = '''
+`pair` says whether any two numbers in the array add up to `x`. The array is sorted, smallest first.
+
+It is correct as it is. It tries every number with every other one, and that is too slow. Use the fact that they are sorted.
+'''
+start = '''
+int pair(const int *a, int n, int x) {
+    for (int i = 0; i < n; i++) {
+        for (int j = i + 1; j < n; j++) {
+            if (a[i] + a[j] == x) {
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+'''
+solution = '''
+int pair(const int *a, int n, int x) {
+    int low = 0;
+    int high = n - 1;
+    while (low < high) {
+        int sum = a[low] + a[high];
+        if (sum == x) {
+            return 1;
+        }
+        if (sum < x) {
+            low++;
+        } else {
+            high--;
+        }
+    }
+    return 0;
+}
+'''
+hints = [
+    "Put one finger on the smallest number and one on the largest, and add them up. What do you know if the sum is too small?",
+    "If the sum is too small, the smallest number cannot be part of any pair, because the largest partner was not enough. So move the lower finger up. If it is too large, move the upper one down.",
+    "Stop when the two meet. No number may be used twice.",
+]
+note = "Every round throws one number away for good, so there are at most as many rounds as numbers. The first version had about 500 pairs to try for these 32 numbers. Yours looked at 31."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "3 and 9 make 12", kind = "returns", call = { name = "pair", args = [[1, 3, 4, 9], 4, 12] }, value = 1 },
+    { name = "Nothing here makes 11", kind = "returns", call = { name = "pair", args = [[1, 3, 4, 9], 4, 11] }, value = 0 },
+    { name = "4 may not be counted twice", kind = "returns", call = { name = "pair", args = [[1, 3, 4, 9], 4, 8] }, value = 0 },
+    { name = "One number is no pair", kind = "returns", call = { name = "pair", args = [[5], 1, 10] }, value = 0 },
+    { name = "32 numbers in 1,000 instructions", kind = "work", instructions = 1000, call = { name = "pair", args = [[2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 48, 50, 52, 54, 56, 58, 60, 62, 64], 32, 65] } },
+    { name = "Nothing is read past the end", kind = "clean" },
+]
+
+[[source]]
+fact = "The loading time of GTA Online went from six minutes to under two after two repeated searches were removed, one of them a strlen inside sscanf."
+from = "T0ST, How I cut GTA Online loading times by 70%, 2021"
+url = "https://nee.lv/2021/02/28/How-I-cut-GTA-Online-loading-times-by-70/"
