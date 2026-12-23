@@ -1,6 +1,7 @@
 //! Says in a sentence what a step did.
 
-use crate::isa::{Fmt, A0, RA, REGS, SP};
+use crate::float::show_real;
+use crate::isa::{any_reg, Fmt, A0, F, FA0, RA, SP};
 use crate::machine::{End, Obj, Run};
 use crate::program::*;
 use crate::questions::place;
@@ -149,7 +150,7 @@ impl Run {
         let from = ((self.steps[k].pc - TEXT) / 4) as usize;
         let len = self.p.meta[from + 1..].iter().take_while(|m| m.point == 0).count() + 1;
         (from..from + len)
-            .find(|i| self.p.ins[*i].fmt() == Fmt::Store && self.p.meta[*i].span != 0)
+            .find(|i| self.p.ins[*i].stores() && self.p.meta[*i].span != 0)
             .map(|i| self.p.text(self.p.spans[self.p.meta[i].span as usize - 1]).to_string())
     }
 
@@ -211,6 +212,7 @@ impl Run {
         let ty = &self.p.funcs[self.frames[frame].func].ret;
         let v = self.reg(A0);
         match ty {
+            t if t.is_real() => show_real(self.real(FA0).0, *t == Ty::Float),
             Ty::Ptr(t) => match self.points(v, self.reg_obj(A0), k + 1, Some(t)) {
                 Some(p) if p.state == PointState::Null => "NULL".into(),
                 Some(p) if p.state == PointState::Wild => format!("{v:#06x}"),
@@ -229,14 +231,14 @@ impl Run {
         let Some(ins) = self.p.ins.get(((s.pc.wrapping_sub(TEXT)) / 4) as usize).copied() else { return String::new() };
         let next = self.steps[k + 1];
         let line = |pc| self.line_of_pc(pc).unwrap_or(0);
-        let name = |r: u8| REGS[r as usize];
+        let name = any_reg;
         let mut say = vec![];
         match ins.fmt() {
-            Fmt::Store => {
+            Fmt::Store | Fmt::FStore => {
                 let at = self.reg(ins.rs1).wrapping_add(ins.imm as u32);
                 let to =
                     self.whose(at).map_or(format!("memory at {at:#06x}"), |w| format!("{}, at {at:#06x}", place(&w)));
-                say.push(format!("`{}` goes into {to}.", name(ins.rs2)));
+                say.push(format!("`{}` goes into {to}.", name(ins.reads()[1])));
             }
             Fmt::Branch => {
                 let is = |r: u8| format!("`{}` is {}", name(r), self.reg(r) as i32);
@@ -264,6 +266,12 @@ impl Run {
             )),
             Fmt::J | Fmt::Jalr => say.push(format!("It jumps to line {}.", line(next.pc))),
             Fmt::Sys => {}
+            _ if ins.writes() >= F => {
+                let r = ins.writes();
+                let (v, single) = self.real(r - F);
+                let still = if self.changes(k).0.contains(&r) { "is now" } else { "is still" };
+                say.push(format!("`{}` {still} {}.", name(r), show_real(v, single)));
+            }
             _ => {
                 let (r, v) = (ins.rd, self.reg(ins.rd));
                 let to = self
