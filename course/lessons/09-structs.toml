@@ -57,7 +57,7 @@ note = "An int wants to start at an address that is a multiple of four, because 
 [[step]]
 kind = "watch"
 title = "Look at the gaps"
-text = "Run line 10 and compare the addresses of the three members in the memory panel."
+text = "Run line 10 and compare the addresses of the three members in memory."
 program = "gaps"
 until = { line = 11 }
 notice = "Three bytes after `sensor` and three after `unit` belong to nobody. Put the two chars next to each other and the struct shrinks from 12 bytes to 8. In a program with ten million readings, that is 40 megabytes."
