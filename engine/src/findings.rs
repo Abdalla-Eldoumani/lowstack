@@ -116,6 +116,7 @@ impl Run {
 
     /// Everything a load or a store has to pass.
     pub(crate) fn check(&mut self, at: u32, size: u32, write: bool, obj: u32, base: u8, m: Meta) -> Res<()> {
+        self.touch(at, write);
         let obj = Obj::unpack(obj);
         let own = self.p.lang == Lang::C && (base == S0 || base == SP);
         if let Some((lo, n)) = self.extent(obj) {
@@ -191,6 +192,7 @@ impl Run {
             || within(DATA, data_end)
             || within(HEAP, STACK_TOP)
             || within(DEVICES, DEVICES_END)
+            || within(SCREEN, SCREEN_END)
         {
             return Ok(());
         }
