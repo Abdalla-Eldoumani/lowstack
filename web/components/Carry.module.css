@@ -1,0 +1,19 @@
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+}
+/* The field for the file lies unseen over its label, so that a click, a key and a dropped file all reach it. */
+.file {
+  position: relative;
+}
+.file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.file:focus-within {
+  outline: 3px solid var(--link);
+  outline-offset: 2px;
+}
