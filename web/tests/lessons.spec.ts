@@ -1,8 +1,4 @@
-import { readFileSync } from 'node:fs'
-import type { Course } from '../lib/course'
-import { accessible, expect, test, write } from './help'
-
-const course = JSON.parse(readFileSync('generated/course.json', 'utf8')) as Course
+import { accessible, course, expect, test, write } from './help'
 
 // Runs jump to their end instead of playing, for people who ask their device for less motion.
 test.use({ contextOptions: { reducedMotion: 'reduce' } })
@@ -48,7 +44,7 @@ for (const lesson of course.lessons) {
             else await page.locator('main form input').fill('123456')
             await press('Check my answer')
             const on = page.getByRole('button', { name: /^(Continue|Next question)$/ })
-            await expect(page.getByText(/^(Right|Not this time)/)).toBeVisible()
+            await expect(page.getByRole('region', { name: 'What to do now' })).toContainText(/Right|Not this time/)
             if (!(await on.isVisible())) await press('Show me why')
             last = (await on.textContent()) === 'Continue'
             if (!last) await on.click()
