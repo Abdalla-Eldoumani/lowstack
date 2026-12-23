@@ -71,10 +71,12 @@
 .bad {
   color: #ffffff;
 }
-.main:hover {
-  background: #ffe98a;
-  border-color: #ffe98a;
-  color: #000000;
+@media (hover: hover) {
+  .main:hover {
+    background: #ffe98a;
+    border-color: #ffe98a;
+    color: #000000;
+  }
 }
 .main:active {
   transform: translateY(2px);
