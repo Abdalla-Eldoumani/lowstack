@@ -1,0 +1,145 @@
+id = "frames"
+title = "What a call leaves behind"
+minutes = 8
+can = "say how long a variable lives, and why you must not hand out the address of one that is about to go."
+after = ["structs"]
+
+[programs]
+nested = '''
+#include <stdio.h>
+
+int half(int n) {
+    int result = n / 2;
+    return result;
+}
+
+int quarter(int n) {
+    int once = half(n);
+    int again = half(once);
+    return again;
+}
+
+int main(void) {
+    int q = quarter(100);
+    printf("%d\n", q);
+    return 0;
+}
+'''
+lost = '''
+#include <stdio.h>
+
+int *lucky(void) {
+    int number = 7;
+    int *where = &number;
+    return where;
+}
+
+int noise(void) {
+    int a = 1000;
+    return a;
+}
+
+int main(void) {
+    int *p = lucky();
+    noise();
+    printf("%d\n", *p);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "watch"
+title = "A stack of calls"
+text = '''
+Each call gets a piece of memory for its variables. The pieces are piled up: the newest at the lowest address, the oldest, `main`, at the highest.
+
+Run until `half` is about to return for the first time.
+'''
+program = "nested"
+until = { line = 5 }
+notice = "Three functions are running, one inside the other. `main` waits for `quarter`, and `quarter` waits for `half`. When `half` returns, its piece is simply no longer counted. Nothing wipes it."
+
+[[step]]
+kind = "watch"
+title = "The same place, used twice"
+text = '''
+`quarter` calls `half` a second time. Compare the address of `result` now with the one from before, which was `0xefac`.
+'''
+program = "nested"
+from = { line = 5 }
+until = { line = 5, time = 2 }
+notice = "Same address, new variable. The memory was free, so the next call took it. This is why C code can call functions millions of times a second: getting memory for a call means moving one number."
+
+[[step]]
+kind = "predict"
+title = "An address that outlives its variable"
+text = '''
+`lucky` gives back the address of its own variable. Then another function runs, and only then does `main` look.
+'''
+program = "lost"
+ask = { kind = "prints", line = 17 }
+note = "The address was right when `lucky` returned it. By the time `main` used it, `noise` had moved in. Without the call to `noise` this would have printed 7, which is worse: it would have worked until the day somebody added a line."
+
+[[step]]
+kind = "write"
+title = "Let the caller bring the box"
+text = '''
+`label` is meant to fill in a two-letter label such as `A3`. It returns the address of its own array, which is gone by the time `main` prints it.
+
+Change it so that `main` owns the array, and `label` fills it in.
+'''
+start = '''
+#include <stdio.h>
+
+char *label(int row, int seat) {
+    char text[3];
+    text[0] = 'A' + row;
+    text[1] = '0' + seat;
+    text[2] = '\0';
+    return text;
+}
+
+int main(void) {
+    char *mine = label(0, 3);
+    char *yours = label(2, 8);
+    printf("%s %s\n", mine, yours);
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+void label(char *text, int row, int seat) {
+    text[0] = 'A' + row;
+    text[1] = '0' + seat;
+    text[2] = '\0';
+}
+
+int main(void) {
+    char mine[3];
+    char yours[3];
+    label(mine, 0, 3);
+    label(yours, 2, 8);
+    printf("%s %s\n", mine, yours);
+    return 0;
+}
+'''
+hints = [
+    "The arrays have to live in `main`, because `main` is still running when they are used.",
+    "Give `label` a first parameter, `char *text`, and let it write there. It no longer has to return anything.",
+    "In `main`: `char mine[3];` and then `label(mine, 0, 3);`. One array each, or the second call overwrites the first.",
+]
+note = "You will see this shape all over the C library. `snprintf`, `fgets` and `read` all ask you to bring the array, and its size."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "It prints both labels", kind = "prints", text = "A3 C8" },
+    { name = "Nobody uses a variable that is gone", kind = "clean" },
+]
+
+[[step]]
+kind = "own"
+title = "About your own program"
+text = "Two questions about your labels."
+count = 2
