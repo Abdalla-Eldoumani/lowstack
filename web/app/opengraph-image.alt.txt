@@ -1,0 +1,1 @@
+A question on Lowstack. A short C program calls swap(x, y) and prints x and y. What does it print?
