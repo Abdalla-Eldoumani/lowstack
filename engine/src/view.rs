@@ -558,7 +558,7 @@ impl Run {
     /// its target, such as `void *` or a register, means a whole struct.
     pub(crate) fn path_to(&self, ty: &Ty, name: String, off: u32, want: Option<&Ty>) -> String {
         let here = match want {
-            None | Some(Ty::Void | Ty::Char | Ty::UChar) => matches!(ty, Ty::Struct(_)),
+            None | Some(Ty::Void | Ty::Char | Ty::SChar | Ty::UChar) => matches!(ty, Ty::Struct(_)),
             Some(w) => w == ty,
         };
         if off == 0 && here {
@@ -739,6 +739,7 @@ pub fn show_value(ty: &Ty, v: u32) -> String {
             c @ 32..=126 => format!("'{}'", c as char),
             c => (c as i8).to_string(),
         },
+        Ty::SChar => (v as i8).to_string(),
         Ty::UChar => (v as u8).to_string(),
         Ty::Short => (v as i16).to_string(),
         Ty::UShort => (v as u16).to_string(),
