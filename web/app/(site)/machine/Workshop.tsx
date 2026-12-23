@@ -3,8 +3,10 @@
 import { Editor } from '@/components/Editor'
 import { ending, Findings, noted } from '@/components/Findings'
 import { LiveBoard } from '@/components/LiveBoard'
+import { Options } from '@/components/Options'
 import { Quiz } from '@/components/Quiz'
 import { Moment, Timeline } from '@/components/Views'
+import type { Example } from '@/lib/course'
 import type { Lang } from '@/lib/engine'
 import { save, useSaved } from '@/lib/progress'
 import { pack, type Shared, unpack } from '@/lib/share'
@@ -13,12 +15,6 @@ import { usePlay } from '@/lib/usePlay'
 import { useWhenReady } from '@/lib/useWhenReady'
 import { useEffect, useId, useMemo, useState } from 'react'
 import css from './Workshop.module.css'
-
-export interface Example {
-  name: string
-  lang: Lang
-  source: string
-}
 
 const FIRST = `#include <stdio.h>
 
@@ -51,7 +47,7 @@ export function Workshop({ examples }: { examples: Example[] }) {
   const { ready, failed, retry } = useEngine()
   const kept = useSaved().code
   const lang: Lang = kept['own/lang'] === 'asm' ? 'asm' : 'c'
-  const source = kept[`own/${lang}`] ?? (lang === 'c' ? FIRST : (examples.find((x) => x.lang === lang)?.source ?? ''))
+  const source = kept[`own/${lang}`] ?? (lang === 'c' ? FIRST : (examples.find((x) => x.lang === lang)?.code ?? ''))
   const [input, setInput] = useState('')
   const [words, setWords] = useState('')
   const [ran, setRan] = useState<(Shared & { asked: number }) | null>(null)
@@ -129,17 +125,13 @@ export function Workshop({ examples }: { examples: Example[] }) {
               value=""
               onChange={(e) => {
                 const x = examples[Number(e.target.value)]
-                if (x) change(x.source, x.lang)
+                if (x) change(x.code, x.lang)
               }}
             >
               <option value="" disabled>
                 Load an example
               </option>
-              {examples.map((x, i) => (
-                <option key={x.name} value={i}>
-                  {x.name}
-                </option>
-              ))}
+              <Options of={examples} />
             </select>
           </label>
         </div>
