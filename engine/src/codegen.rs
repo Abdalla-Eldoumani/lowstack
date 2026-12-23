@@ -7,6 +7,7 @@ use crate::program::*;
 use crate::types::Ty;
 use crate::{Lang, Problem};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 type R<T> = Result<T, Problem>;
 type Label = usize;
@@ -67,6 +68,7 @@ struct Gen<'a> {
     string_addr: Vec<u32>,
     /// Branches cannot reach: go around a long jump.
     long: bool,
+    twist: Option<&'static str>,
     /// The last instruction jumped away and nothing jumps here.
     dead: bool,
     next_point: Option<usize>,
@@ -86,15 +88,24 @@ struct Gen<'a> {
     switches: Vec<Switch>,
 }
 
-pub fn generate(src: &str, u: &Unit, warnings: Vec<Problem>) -> R<Program> {
+pub fn generate(src: &str, u: Unit, warnings: Vec<Problem>) -> R<Program> {
+    let u = Arc::new(u);
+    let mut p = generate_as(src, &u, None)?;
+    p.warnings = warnings;
+    Ok(p)
+}
+
+/// Compiles the program as someone with a wrong idea believes it works. Running the result shows
+/// what that person expects to see.
+pub fn generate_as(src: &str, u: &Arc<Unit>, twist: Option<&'static str>) -> R<Program> {
     // A branch reaches 4 KB. A function longer than that is generated again with long jumps.
-    match run(src, u, &warnings, false)? {
+    match run(src, u, false, twist)? {
         Some(p) => Ok(p),
-        None => Ok(run(src, u, &warnings, true)?.expect("long jumps reach all of the code")),
+        None => Ok(run(src, u, true, twist)?.expect("long jumps reach all of the code")),
     }
 }
 
-fn run(src: &str, u: &Unit, warnings: &[Problem], long: bool) -> R<Option<Program>> {
+fn run(src: &str, u: &Arc<Unit>, long: bool, twist: Option<&'static str>) -> R<Option<Program>> {
     let mut d = lay_out_data(u)?;
     let mut g = Gen {
         src: src.lines().collect(),
@@ -113,6 +124,7 @@ fn run(src: &str, u: &Unit, warnings: &[Problem], long: bool) -> R<Option<Progra
         global_addr: d.globals,
         string_addr: d.strings,
         long,
+        twist,
         dead: false,
         next_point: None,
         next_marks: vec![],
@@ -223,7 +235,8 @@ fn run(src: &str, u: &Unit, warnings: &[Problem], long: bool) -> R<Option<Progra
         structs: u.structs.clone(),
         narrow: g.narrow,
         listing: g.lines,
-        warnings: warnings.to_vec(),
+        unit: Some(u.clone()),
+        warnings: vec![],
     }))
 }
 
@@ -548,6 +561,32 @@ impl<'a> Gen<'a> {
 
     // ---- functions
 
+    /// Where each variable goes, from the caller's stack pointer, and how far down that reaches.
+    fn layout(&self, f: &Function) -> (Vec<i32>, i32) {
+        let Ty::Func(ft) = &self.u.fns[f.sym].ty else { unreachable!("functions have function types") };
+        // The first variable declared sits closest to the return address, as gcc does it, so an
+        // array that is written past its end reaches what a real one would reach.
+        let mut low = -8;
+        let mut offs = vec![0; f.locals.len()];
+        let rank = |l: &Local| if l.hidden { 2 } else { l.param as u8 };
+        let in_regs = 8 - is_struct(&ft.ret) as usize;
+        for (k, &i) in f.params.iter().enumerate().skip(in_regs) {
+            offs[i] = (k - in_regs) as i32 * 4;
+        }
+        for pass in 0..3 {
+            for (i, l) in f
+                .locals
+                .iter()
+                .enumerate()
+                .filter(|(i, l)| rank(l) == pass && !f.params.iter().skip(in_regs).any(|p| p == i))
+            {
+                low = -round_up(-low + self.size(&l.ty) as i32, slot_align(&l.ty, self.u) as i32);
+                offs[i] = low;
+            }
+        }
+        (offs, low)
+    }
+
     fn function(&mut self) -> R<Func> {
         let f = self.f;
         let sym = &self.u.fns[f.sym];
@@ -561,25 +600,10 @@ impl<'a> Gen<'a> {
             )
             .hint("Move some of its work into another function."));
         }
-        // The first variable declared sits closest to the return address, as gcc does it, so an
-        // array that is written past its end reaches what a real one would reach.
-        let mut low = -8;
-        self.offs = vec![0; f.locals.len()];
-        let rank = |l: &Local| if l.hidden { 2 } else { l.param as u8 };
-        let in_regs = 8 - is_struct(&ft.ret) as usize;
-        for (k, &i) in f.params.iter().enumerate().skip(in_regs) {
-            self.offs[i] = (k - in_regs) as i32 * 4;
-        }
-        for pass in 0..3 {
-            for (i, l) in f
-                .locals
-                .iter()
-                .enumerate()
-                .filter(|(i, l)| rank(l) == pass && !f.params.iter().skip(in_regs).any(|p| p == i))
-            {
-                low = -round_up(-low + self.size(&l.ty) as i32, slot_align(&l.ty, self.u) as i32);
-                self.offs[i] = low;
-            }
+        let (offs, mut low) = self.layout(f);
+        self.offs = offs;
+        if self.twist == Some("stays-linked") {
+            link_copies(&f.body, &f.locals, &mut self.offs);
         }
         if is_struct(&ft.ret) {
             low = -round_up(-low + 4, 4);
@@ -696,8 +720,15 @@ impl<'a> Gen<'a> {
         }
         self.bind(self.ret);
         self.line = f.end.line;
-        if big {
-            self.op(Op::Addi, SP, S0, 0, -16);
+        if self.twisted("locals-last") && !is_main {
+            // The memory of this call is never handed to another one.
+            self.op(Op::Lw, RA, S0, 0, -4);
+            self.op(Op::Lw, S0, S0, 0, -8);
+            self.op_as(Op::Jalr, ZERO, RA, 0, 0, "ret".into());
+            return Ok(round_up(-self.low, 16));
+        }
+        if big || self.twisted("locals-last") {
+            self.op(Op::Addi, SP, S0, 0, -first);
         }
         self.op(Op::Lw, RA, SP, 0, first - 4);
         self.op(Op::Lw, S0, SP, 0, first - 8);
@@ -726,7 +757,18 @@ impl<'a> Gen<'a> {
     // ---- statements
 
     fn stmts(&mut self, items: &'a [Stmt]) -> R<()> {
-        items.iter().try_for_each(|s| self.stmt(s))
+        let mut at = 0;
+        while at < items.len() {
+            let row = items[at..].iter().take(4).take_while(|s| plain_assignment(s)).count();
+            if self.twisted("all-at-once") && row > 1 {
+                self.together(&items[at..at + row])?;
+                at += row;
+            } else {
+                self.stmt(&items[at])?;
+                at += 1;
+            }
+        }
+        Ok(())
     }
 
     fn stmt(&mut self, s: &'a Stmt) -> R<()> {
@@ -1124,6 +1166,9 @@ impl<'a> Gen<'a> {
         self.blame(e.sp);
     }
     fn store(&mut self, p: &Place, e: &Expr, d: usize, rs: u8) {
+        if self.twisted("never-reaches") && through_param(e, self.f) {
+            return self.nop();
+        }
         let op = store_op(&e.ty);
         match p.base {
             Base::Frame => {
@@ -1657,6 +1702,9 @@ impl<'a> Gen<'a> {
             let p = self.new_point(sp, PointKind::Resume);
             self.next_point = Some(p);
         }
+        if let (Some("by-reference"), Some(i)) = (self.twist, direct) {
+            self.copy_back(i, args);
+        }
         if pushed > 0 {
             self.op(Op::Addi, SP, SP, 0, pushed);
         }
@@ -1672,6 +1720,86 @@ impl<'a> Gen<'a> {
             }
         }
         Ok(())
+    }
+}
+
+impl<'a> Gen<'a> {
+    fn twisted(&self, idea: &str) -> bool {
+        self.twist == Some(idea)
+    }
+
+    /// Acts out "by-reference": what the function did to its copies happens to the originals.
+    fn copy_back(&mut self, callee: usize, args: &'a [Expr]) {
+        let Some(f) = self.u.funcs.iter().find(|f| f.sym == callee) else { return };
+        let (offs, _) = self.layout(f);
+        for (a, p) in args.iter().zip(&f.params) {
+            let a = if let EK::Cast(x) = &a.k { x } else { a };
+            let EK::Local(v) = a.k else { continue };
+            if a.ty.is_int() {
+                self.mem_op(load_op(&f.locals[*p].ty), T6, SP, offs[*p]);
+                self.frame_op(store_op(&a.ty), T6, self.offs[v], "");
+            } else if is_struct(&a.ty) {
+                for at in (0..self.size(&a.ty) as i32).step_by(4) {
+                    self.mem_op(Op::Lw, T6, SP, offs[*p] + at);
+                    self.frame_op(Op::Sw, T6, self.offs[v] + at, "");
+                }
+            }
+        }
+    }
+
+    /// Acts out "all-at-once": a row of assignments that all read the values from before the row.
+    fn together(&mut self, row: &'a [Stmt]) -> R<()> {
+        for (i, s) in row.iter().enumerate() {
+            let SK::Expr(Expr { k: EK::Assign(_, x), .. }) = &s.k else { unreachable!("checked by the caller") };
+            self.gen(x, i)?;
+        }
+        for (i, s) in row.iter().enumerate() {
+            let SK::Expr(Expr { k: EK::Assign(l, _), .. }) = &s.k else { unreachable!("checked by the caller") };
+            self.step(s.sp, PointKind::Stmt);
+            let p = self.place(l, POOL.len() - 1)?;
+            self.store(&p, l, i, POOL[i]);
+        }
+        Ok(())
+    }
+}
+
+fn plain_assignment(s: &Stmt) -> bool {
+    matches!(&s.k, SK::Expr(Expr { k: EK::Assign(l, x), .. }) if matches!(l.k, EK::Local(_)) && is_simple(x) && l.ty.is_int())
+}
+
+/// Acts out "stays-linked": a variable that was copied from another shares its place.
+fn link_copies(body: &[Stmt], locals: &[Local], offs: &mut [i32]) {
+    for s in body {
+        let pair = match &s.k {
+            SK::Decl { var, init, .. } => init.first().map(|i| (*var, &i.e)),
+            SK::Expr(Expr { k: EK::Assign(l, x), .. }) => match l.k {
+                EK::Local(v) => Some((v, &**x)),
+                _ => None,
+            },
+            SK::Block(b, _) => {
+                link_copies(b, locals, offs);
+                None
+            }
+            _ => None,
+        };
+        if let Some((to, Expr { k: EK::Local(from), .. })) = pair {
+            if locals[to].ty.is_int() && locals[to].ty == locals[*from].ty && to != *from {
+                offs[to] = offs[*from];
+            }
+        }
+    }
+}
+
+/// The parameter an lvalue goes through, as in `*p = 1` or `p->x = 1`.
+fn through_param(e: &Expr, f: &Function) -> bool {
+    match &e.k {
+        EK::Member(x, _) => through_param(x, f),
+        EK::Deref(p) => match &p.k {
+            EK::Local(i) => f.locals[*i].param,
+            EK::PtrAdd { p, .. } => matches!(p.k, EK::Local(i) if f.locals[i].param),
+            _ => false,
+        },
+        _ => false,
     }
 }
 
