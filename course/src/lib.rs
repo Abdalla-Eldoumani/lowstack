@@ -275,6 +275,15 @@ pub fn find(r: &Run, s: Stop) -> Option<usize> {
     (0..r.steps.len() - 1).filter(|k| r.span_at(*k).line == s.line).nth(s.time as usize - 1)
 }
 
+/// A typed answer needs one trap. A list to choose from needs more.
+fn traps(q: &Question) -> usize {
+    if matches!(q.form, Form::Text | Form::Number) {
+        1
+    } else {
+        2
+    }
+}
+
 impl Course {
     /// Fills in the questions, and lists everything that is wrong.
     pub fn check(&mut self) -> Trouble {
@@ -437,7 +446,7 @@ impl Drill {
                 Ok((None, _)) => t.push(format!("no question from:\n{code}")),
                 Ok((Some(q), _)) => {
                     hits += q.wrong.iter().any(|w| w.idea.as_deref() == Some(&self.idea)) as usize;
-                    if q.wrong.len() < 2 {
+                    if q.wrong.len() < traps(&q) {
                         t.push(format!("too few wrong options from:\n{code}"));
                     }
                 }
