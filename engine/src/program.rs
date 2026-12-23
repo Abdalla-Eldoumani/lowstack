@@ -24,6 +24,10 @@ pub const BUTTONS: u32 = 0xf004;
 pub const MILLIS: u32 = 0xf008;
 pub const SERIAL: u32 = 0xf00c;
 pub const SENSOR: u32 = 0xf010;
+/// The screen: a byte for every dot, row by row.
+pub const SCREEN: u32 = 0xf400;
+pub const SCREEN_SIDE: u32 = 32;
+pub const SCREEN_END: u32 = SCREEN + SCREEN_SIDE * SCREEN_SIDE;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum CondKind {
@@ -138,6 +142,13 @@ pub struct GlobalVar {
     pub addr: u32,
     pub size: u32,
     pub line: u32,
+}
+
+impl GlobalVar {
+    /// Part of the board, which is drawn on its own and not as a variable.
+    pub fn is_device(&self) -> bool {
+        self.addr >= DEVICES
+    }
 }
 
 #[derive(Clone, Debug)]
