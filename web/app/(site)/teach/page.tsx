@@ -89,8 +89,8 @@ export default function Page() {
           <p className={css.soft}>An example with invented numbers: {STUDENTS} students, one lab.</p>
           <Beliefs ideas={BELIEVED} of={STUDENTS} taught={ideas} />
           <p>
-            How does it know? Every wrong option was worked out by running the program the way that idea says it runs. If a student gives
-            exactly that answer, the idea is a good guess, and you see how many made it.
+            How does it know? Every wrong option is what would have come out if that idea were true. When a student gives exactly that
+            answer, the idea is a good guess at what they believe, and you see how many of them share it.
           </p>
         </div>
       </section>
