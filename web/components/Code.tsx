@@ -2,7 +2,7 @@
 
 import type { Lang, Problem, Scope } from '@/lib/engine'
 import { tokenize } from '@/lib/tokens'
-import { colour, scopeAt, type WireOf } from '@/lib/wires'
+import { line as under, scopeAt, type WireOf } from '@/lib/wires'
 import { useEffect, useRef } from 'react'
 import css from './Code.module.css'
 
@@ -56,7 +56,7 @@ export function Code({ source, lang, scopes = [], wire, now, problem, pick, labe
                   <span
                     key={t.col}
                     className={`${css[t.kind] ?? ''} ${w ? css.wired : ''} ${bad ? css.wrong : ''}`}
-                    style={w ? ({ '--wire': colour(w) } as React.CSSProperties) : undefined}
+                    style={w ? ({ '--wire': under(w) } as React.CSSProperties) : undefined}
                   >
                     {t.text}
                   </span>
