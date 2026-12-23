@@ -2,6 +2,7 @@ id = "branches"
 title = "If and while, taken apart"
 minutes = 10
 can = "read a loop made of branches and jumps, and write one."
+terms = ["beq and blt", "conditional branches", "loops in assembly", "jumps"]
 ideas = ["branch-inverted", "one-too-many"]
 after = ["load-store"]
 lang = "asm"
