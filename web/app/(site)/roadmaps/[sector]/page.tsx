@@ -49,7 +49,7 @@ export default async function Page({ params }: Props) {
           {asked.skills.map(([name, n]) => (
             <div key={name}>
               <dt>{name}</dt>
-              <dd style={{ '--share': `${(100 * n) / asked.postings}%` } as React.CSSProperties}>
+              <dd style={{ '--share': n / asked.postings } as React.CSSProperties}>
                 <span>{n}</span>
               </dd>
             </div>
