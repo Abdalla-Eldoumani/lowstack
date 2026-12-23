@@ -220,3 +220,99 @@ int main(void) {
 }
 '''
 fill = { n = ["6", "12"], m = ["3", "8"], op = ["&&", "||"] }
+
+[[drill]]
+id = "half-gone"
+topic = "numbers"
+idea = "keeps-fraction"
+ask = { kind = "value", line = 4 }
+code = '''
+int main(void) {
+    int {{a}} = {{n}};
+    int {{b}} = {{m}};
+    double each = {{a}} / {{b}};
+    return each > 1;
+}
+'''
+fill = { a = ["apples", "sum"], b = ["children", "count"], n = ["7", "9", "15", "30"], m = ["2", "4"] }
+
+[[drill]]
+id = "where-the-point-stands"
+topic = "numbers"
+idea = "keeps-fraction"
+ask = { kind = "prints", line = 6 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    int c = {{c}};
+    double f = {{e}};
+    printf("%.1f\n", f);
+    return 0;
+}
+'''
+fill = { c = ["21", "23", "36", "38"], e = ["9 / 5 * c + 32", "c * 9 / 5 + 32"] }
+
+[[drill]]
+id = "after-the-point"
+topic = "numbers"
+idea = "cast-rounds"
+ask = { kind = "value", line = 4 }
+code = '''
+int main(void) {
+    double {{a}} = {{v}};
+    int whole = 0;
+    whole = {{a}};
+    return whole;
+}
+'''
+fill = { a = ["speed", "x"], v = ["2.75", "9.9", "3.25", "-1.75", "0.5"] }
+
+[[drill]]
+id = "dollars-to-cents"
+topic = "numbers"
+idea = "tenth-is-exact"
+ask = { kind = "prints", line = 6 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    double price = {{v}};
+    int cents = price * 100;
+    printf("%d\n", cents);
+    return 0;
+}
+'''
+fill = { v = ["19.99", "0.29", "1.15", "4.35", "2.50"] }
+
+[[drill]]
+id = "are-they-equal"
+topic = "numbers"
+idea = "tenth-is-exact"
+ask = { kind = "prints", line = 5 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    double {{numbers}};
+    printf("%s\n", a + b == c ? "equal" : "different");
+    return 0;
+}
+'''
+fill = { numbers = ["a = 0.1, b = 0.2, c = 0.3", "a = 0.1, b = 0.7, c = 0.8", "a = 0.25, b = 0.5, c = 0.75", "a = 1.1, b = 2.2, c = 3.3", "a = 0.3, b = 0.6, c = 0.9"] }
+
+[[drill]]
+id = "hat-is-not-square"
+topic = "numbers"
+idea = "hat-is-power"
+ask = { kind = "prints", line = 5 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    int {{a}} = {{n}};
+    printf("%d\n", {{a}} ^ {{m}});
+    return 0;
+}
+'''
+fill = { a = ["side", "r"], n = ["4", "5", "7", "12"], m = ["2", "3"] }
