@@ -25,6 +25,27 @@ export async function accessible(page: Page) {
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
 }
 
+/** A text as the page prints it. */
+export const printed = (text: string) => text.replaceAll('`', '').replaceAll("'", '’')
+
+/** Gives wrong answers to the questions about somebody's own program, and lets the machine explain. */
+export async function guess(page: Page) {
+  const press = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  for (let last = false; !last;) {
+    const radio = page.getByRole('radio')
+    const lines = page.getByRole('button', { name: /^Line \d+:/ })
+    if (await radio.count()) await radio.first().check()
+    else if (await lines.count()) await lines.first().click()
+    else await page.locator('main form input').fill('123456')
+    await press('Check my answer')
+    const on = page.getByRole('button', { name: /^(Continue|Next question)$/ })
+    await expect(page.getByRole('region', { name: 'What to do now' })).toContainText(/Right|Not this time/)
+    if (!(await on.isVisible())) await press('Show me why')
+    last = (await on.textContent()) === 'Continue'
+    if (!last) await on.click()
+  }
+}
+
 /** Replaces what is in the editor. */
 export async function write(page: Page, label: string, text: string) {
   await page.getByRole('textbox', { name: label }).click()
