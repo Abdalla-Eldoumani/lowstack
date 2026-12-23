@@ -92,6 +92,39 @@
   padding: 0;
   list-style: none;
 }
+.terms {
+  color: var(--soft);
+}
+.write {
+  padding: 0;
+  list-style: none;
+  border-top: 2px solid var(--ink);
+}
+.write li {
+  display: grid;
+  grid-template-columns: 1.4rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--s3);
+  min-height: 2.75rem;
+  border-bottom: 1px solid var(--rule);
+}
+.write li::before {
+  content: '';
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--ink);
+}
+.write [data-done]::before {
+  background: var(--ink);
+}
+.write span {
+  color: var(--soft);
+}
+/* A line for people who came here from somewhere else. */
+.before {
+  padding: var(--s3) var(--edge);
+  background: var(--shade);
+}
 .sources {
   padding-left: 1.1rem;
 }
