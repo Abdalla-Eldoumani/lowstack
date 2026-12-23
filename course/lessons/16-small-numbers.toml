@@ -2,6 +2,7 @@ id = "small-numbers"
 title = "When a number does not fit"
 minutes = 11
 can = "say what happens when a value is too big for its variable, and spot the places where it will."
+terms = ["integer overflow", "two's complement", "signed and unsigned", "type conversion"]
 ideas = ["never-wraps", "minus-is-small"]
 after = ["bits"]
 
@@ -103,7 +104,7 @@ checks = [
 
 [[step]]
 kind = "write"
-title = "The bug in everybody's binary search"
+title = "The bug in everybody’s binary search"
 text = '''
 To find the middle of a range, you add the two ends and divide by two. Textbooks did it that way for decades.
 
