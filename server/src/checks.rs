@@ -104,7 +104,13 @@ fn prepare(source: &str, ex: &Exercise, seed: u64, count: usize) -> Result<Paper
                 let step = q.step;
                 let lines: Vec<u32> = (0..=step).map(|k| run.span_at(k).line).collect();
                 let scopes = json!(run.overview())["scopes"].take();
-                json!({ "step": step, "lines": lines, "state": run.state(step), "lanes": run.lanes(0, step), "scopes": scopes })
+                // One step more shows which variables are still there. What it did to them is taken out again.
+                let mut lanes = run.lanes(0, step + 1);
+                for l in &mut lanes {
+                    l.changes.retain(|c| c.0 <= step);
+                }
+                lanes.retain(|l| l.from <= step && l.changes.iter().any(|c| c.2));
+                json!({ "step": step, "lines": lines, "state": run.state(step), "lanes": lanes, "scopes": scopes })
             });
             Item { question: q, picture }
         })
