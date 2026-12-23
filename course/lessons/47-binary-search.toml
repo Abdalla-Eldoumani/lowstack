@@ -1,0 +1,127 @@
+id = "binary-search"
+title = "Half of it is gone"
+minutes = 11
+can = "find something in a sorted array in a handful of steps, without the mistake that waited there for years."
+after = ["count-work"]
+
+[programs]
+guess = '''
+#include <stdio.h>
+
+int main(void) {
+    int secret = 700;
+    int low = 1, high = 1000;
+    int guesses = 0;
+    while (low < high) {
+        int middle = low + (high - low) / 2;
+        guesses++;
+        if (middle < secret) {
+            low = middle + 1;
+        } else {
+            high = middle;
+        }
+    }
+    printf("%d after %d guesses\n", low, guesses);
+    return 0;
+}
+'''
+big = '''
+#include <stdio.h>
+
+int main(void) {
+    int low = 1200000000;
+    int high = 1600000000;
+    int middle = (low + high) / 2;
+    printf("%d\n", middle);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "watch"
+title = "I am thinking of a number"
+text = '''
+It lies between 1 and 1,000. You may guess, and I tell you whether it is larger. The program always guesses in the middle. Step through a few rounds and watch `low` and `high` come together.
+'''
+program = "guess"
+until = { line = 0 }
+notice = "Ten guesses. After each one, half of the numbers that were left are out of the question, and 1,000 can be halved ten times. A million takes 20 guesses and a billion 30."
+
+[[step]]
+kind = "read"
+title = "It has to be sorted"
+text = '''
+The same works for an array, provided that it is sorted. Look at the one in the middle. If it is too small, everything to its left is too small as well.
+
+Keep two positions. What you are looking for can only be from `low` on and before `high`. Every step has to make this piece smaller, and when it is empty, the thing is not there.
+
+It is four lines, and it is well known for going wrong. In the 1980s Jon Bentley gave the task to professional programmers, and even after several hours about 90 percent of them had a mistake in it.
+'''
+
+[[step]]
+kind = "watch"
+title = "The middle of two large numbers"
+text = '''
+The obvious way to find the middle is `(low + high) / 2`. Here it is, with 1.2 and 1.6 billion. Run it to the end.
+'''
+program = "big"
+until = { line = 0 }
+notice = "The middle of two positive numbers is not negative. But their sum is 2.8 billion, and an `int` ends at about 2.1 billion. Exactly this was in the Java library until 2006, and nobody had noticed in nine years, because nobody had arrays that large. `low + (high - low) / 2` gives the same middle and never leaves the range."
+
+[[step]]
+kind = "write"
+title = "Find it"
+text = '''
+`find` gives the index of `x` in a sorted array, or -1 if it is not there. This version looks at one number after the other. Make it halve the search every time.
+'''
+start = '''
+int find(const int *a, int n, int x) {
+    for (int i = 0; i < n; i++) {
+        if (a[i] == x) {
+            return i;
+        }
+    }
+    return -1;
+}
+'''
+solution = '''
+int find(const int *a, int n, int x) {
+    int low = 0;
+    int high = n;
+    while (low < high) {
+        int middle = low + (high - low) / 2;
+        if (a[middle] == x) {
+            return middle;
+        }
+        if (a[middle] < x) {
+            low = middle + 1;
+        } else {
+            high = middle;
+        }
+    }
+    return -1;
+}
+'''
+hints = [
+    "Begin with `low = 0` and `high = n`. The piece that is left goes from `low` up to, but not including, `high`.",
+    "If the middle is too small, go on with `low = middle + 1`. The middle itself is out, so do not keep it, or two numbers will go round for ever.",
+    "If it is too large, `high = middle` is right without the `- 1`, because `high` itself does not belong to the piece.",
+]
+note = "Databases do this with every index they keep. They take pages of a few hundred entries where you took one number, and that way three or four looks are enough for hundreds of millions of rows."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "The first one", kind = "returns", call = { name = "find", args = [[2, 5, 8, 12, 16], 5, 2] }, value = 0 },
+    { name = "The last one", kind = "returns", call = { name = "find", args = [[2, 5, 8, 12, 16], 5, 16] }, value = 4 },
+    { name = "One that is not there", kind = "returns", call = { name = "find", args = [[2, 5, 8, 12, 16], 5, 9] }, value = -1 },
+    { name = "Larger than all of them", kind = "returns", call = { name = "find", args = [[2, 5, 8, 12, 16], 5, 99] }, value = -1 },
+    { name = "An empty array", kind = "returns", call = { name = "find", args = [[], 0, 1] }, value = -1 },
+    { name = "The last of 40 in 200 instructions", kind = "work", instructions = 200, call = { name = "find", args = [[1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31, 33, 35, 37, 39, 41, 43, 45, 47, 49, 51, 53, 55, 57, 59, 61, 63, 65, 67, 69, 71, 73, 75, 77, 79], 40, 79] } },
+    { name = "Nothing is read outside the array", kind = "clean" },
+]
+
+[[source]]
+fact = "Bentley's binary search failed on large arrays, and so did the one in the Java library, for nine years."
+from = "J. Bloch, Nearly All Binary Searches and Mergesorts are Broken, Google Research, 2006"
+url = "https://research.google/blog/extra-extra-read-all-about-it-nearly-all-binary-searches-and-mergesorts-are-broken/"
