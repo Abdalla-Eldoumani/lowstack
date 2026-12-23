@@ -9,6 +9,21 @@
   align-items: center;
   gap: var(--s2) var(--s4);
 }
+@media (hover: none) {
+  .keys {
+    display: none;
+  }
+}
+.stays {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.stays input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--ink);
+}
 .printed {
   max-height: 9rem;
   overflow: auto;
