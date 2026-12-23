@@ -15,6 +15,7 @@ import { usePlay } from '@/lib/usePlay'
 interface Props {
   title: string
   text?: string
+  given?: React.ReactNode
   source: string
   lang: Lang
   run: Run
@@ -42,7 +43,7 @@ const plain = (answer: string) => {
 }
 
 /** A question whose answer comes from running the program. The run is shown once there is an answer. */
-export function Predict({ title, text, source, lang, run, ready, q, seed, note, focus, onward, done }: Props) {
+export function Predict({ title, text, given: input, source, lang, run, ready, q, seed, note, focus, onward, done }: Props) {
   const [given, setGiven] = useState('')
   const [verdict, setVerdict] = useState<Verdict | null>(null)
   const [nudge, setNudge] = useState(false)
@@ -107,6 +108,7 @@ export function Predict({ title, text, source, lang, run, ready, q, seed, note, 
     <Frame
       title={title}
       text={text}
+      given={input}
       lang={lang}
       focus={focus}
       read={
