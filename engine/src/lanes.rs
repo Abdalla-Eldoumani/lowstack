@@ -58,7 +58,7 @@ impl Run {
                 }
             }
             if k == from {
-                for (i, g) in self.p.globals.iter().enumerate() {
+                for (i, g) in self.p.globals.iter().enumerate().filter(|(_, g)| !g.is_device()) {
                     self.open(&mut tracks, format!("g{i}"), &g.name, "", &g.ty, g.addr, k);
                 }
                 if self.p.lang == Lang::Asm {
