@@ -3,7 +3,7 @@ import { Lessons } from './Lessons'
 
 export const metadata = {
   title: 'Lessons',
-  description: 'Thirty-one short lessons, from your first pointer to a program that is hard to break into.',
+  description: `${outline.length} short lessons, from your first pointer to games, networks, robots and the inside of a processor.`,
 }
 
 export default function Page() {
