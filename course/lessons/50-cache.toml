@@ -2,6 +2,7 @@ id = "cache"
 title = "Close by and far away"
 minutes = 12
 can = "say why the order of two loops can decide how fast a program is."
+terms = ["cache misses", "locality", "cache lines", "performance", "optimization"]
 after = ["grid", "count-work"]
 
 [programs]
