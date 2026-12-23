@@ -106,7 +106,8 @@ export function Wires({ machine, step, go, wire, wait }: Props) {
   const height = lanes.length > 9 ? 25 : 34
   const { placed, boxes, height: tall } = useMemo(() => arrange(lanes, wire, height), [lanes, wire, height])
 
-  const gutter = room < 560 ? 64 : 92
+  const narrow = room < 560
+  const gutter = narrow ? 64 : 92
   const count = Math.max(1, end - start)
   const width = Math.max(count > 26 ? 34 : 44, Math.min(134, (room - gutter - 16) / count))
   const x = (k: number) => (k - start) * width
@@ -252,7 +253,10 @@ export function Wires({ machine, step, go, wire, wait }: Props) {
           </svg>
         </div>
         {wait && (
-          <p className={css.wait} style={{ left: cursor + 62, top: HEAD + 12 }}>
+          <p
+            className={css.wait}
+            style={{ left: cursor + (narrow ? 34 : 62), top: HEAD + 12, width: Math.max(130, Math.min(320, room - gutter - cursor - 40)) }}
+          >
             {wait}
           </p>
         )}
