@@ -9,6 +9,7 @@ import { Checks } from '@/components/lesson/Write'
 import { Rich } from '@/components/Rich'
 import { api, type AssignmentView, type GivenView, type Reviewed, said, type Student, useFetched, when } from '@/lib/api'
 import type { Report } from '@/lib/engine'
+import { Wide } from '@/components/Wide'
 import Link from 'next/link'
 import { useEffect, useId, useRef, useState } from 'react'
 import own from './assignment.module.css'
@@ -104,7 +105,7 @@ export function ForInstructor({ a, again }: { a: AssignmentView; again: () => vo
         {students.length === 0 ? (
           <p>Nobody has joined this class yet.</p>
         ) : (
-          <div className={css.wide}>
+          <Wide label="Students">
             <table className={css.table}>
               <thead>
                 <tr>
@@ -136,7 +137,7 @@ export function ForInstructor({ a, again }: { a: AssignmentView; again: () => vo
                 ))}
               </tbody>
             </table>
-          </div>
+          </Wide>
         )}
       </section>
 
