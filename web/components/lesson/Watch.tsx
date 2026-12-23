@@ -23,9 +23,16 @@ interface Props {
   done: () => void
 }
 
+const where = (line: number) => (line === 0 ? 'to the end' : `to line ${line}`)
+const jobOf = ({ eye, until }: Props['step']) =>
+  eye === 'lines'
+    ? `Run the program ${where(until.line)}. Press Step to do it line by line.`
+    : `Run the program and keep an eye on the ${eye}.`
+
 /** A run to look at, from one place to another. Reaching the other place is the job. */
 export function Watch(props: Props) {
   const { machine } = props.run
+  const [asked, setAsked] = useState(false)
   if (!machine) {
     const { step, source, lang, focus } = props
     return (
@@ -36,15 +43,26 @@ export function Watch(props: Props) {
         focus={focus}
         read={<Code source={source} lang={lang} label="The program" />}
         act={<div />}
-        bar={<JobBar job="Starting the machine." action="Run it" act={() => undefined} waiting />}
+        bar={
+          <JobBar
+            job={asked ? 'Starting the machine.' : jobOf(step)}
+            action={step.eye === 'lines' ? `Run ${where(step.until.line)}` : 'Run it'}
+            act={() => setAsked(true)}
+            waiting={asked}
+          />
+        }
       />
     )
   }
-  // A program that waits is watched by the clock, every other one step by step.
-  return machine.overview.board && machine.overview.micros > 5000 ? <OnBoard {...props} /> : <InSteps {...props} />
+  return props.step.eye === 'lines' ? <InSteps {...props} asked={asked} /> : <OnBoard {...props} asked={asked} />
 }
 
-function InSteps({ step: s, source, lang, run, focus, done }: Props) {
+/** Somebody pressed the button before the machine was there. */
+interface Asked {
+  asked: boolean
+}
+
+function InSteps({ step: s, source, lang, run, focus, done, asked }: Props & Asked) {
   const machine = run.machine
   const first = machine && s.from ? machine.find(s.from.line, s.from.time) : 0
   const last = machine ? machine.find(s.until.line, s.until.time) : 0
@@ -54,9 +72,13 @@ function InSteps({ step: s, source, lang, run, focus, done }: Props) {
   useEffect(() => {
     if (step >= last) setSeen(true)
   }, [step, last])
+  useEffect(() => {
+    if (asked) playTo(last)
+    // Once, for the press that came too early.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   if (!machine) return null
 
-  const where = s.until.line === 0 ? 'to the end' : `to line ${s.until.line}`
   return (
     <Frame
       title={s.title}
@@ -90,8 +112,8 @@ function InSteps({ step: s, source, lang, run, focus, done }: Props) {
           <JobBar job="Read what happened, then go on." action="Continue" act={done} />
         ) : (
           <JobBar
-            job={`Run the program ${where}. Press Step to do it line by line.`}
-            action={running ? 'Skip ahead' : `Run ${where}`}
+            job={jobOf(s)}
+            action={running ? 'Skip ahead' : `Run ${where(s.until.line)}`}
             act={() => (running ? go(last) : playTo(last))}
           />
         )
@@ -100,7 +122,7 @@ function InSteps({ step: s, source, lang, run, focus, done }: Props) {
   )
 }
 
-function OnBoard({ step: s, source, lang, run, focus, done }: Props) {
+function OnBoard({ step: s, source, lang, run, focus, done, asked }: Props & Asked) {
   const machine = run.machine
   const total = machine?.overview.micros ?? 0
   const { at, start, finish, running } = useClock(total)
@@ -109,6 +131,10 @@ function OnBoard({ step: s, source, lang, run, focus, done }: Props) {
   useEffect(() => {
     if (at >= total) setSeen(true)
   }, [at, total])
+  useEffect(() => {
+    if (asked) start()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   if (!machine) return null
   const events = s.inputs.events ?? []
   return (
@@ -142,11 +168,7 @@ function OnBoard({ step: s, source, lang, run, focus, done }: Props) {
         seen ? (
           <JobBar job="Read what happened, then go on." action="Continue" act={done} other={{ name: 'Run it again', act: start }} />
         ) : (
-          <JobBar
-            job={`Run the program and keep an eye on the ${machine.overview.screen ? 'screen' : 'lights'}.`}
-            action={running ? 'Skip ahead' : 'Run it'}
-            act={running ? finish : start}
-          />
+          <JobBar job={jobOf(s)} action={running ? 'Skip ahead' : 'Run it'} act={running ? finish : start} />
         )
       }
     />
