@@ -2,6 +2,7 @@ id = "too-much-said"
 title = "The answer that said too much"
 minutes = 9
 can = "spot a program that believes a length it was told, and explain what it gives away."
+terms = ["buffer over-read", "Heartbleed", "input validation", "information leak"]
 ideas = ["stays-inside"]
 after = ["return-address", "structs"]
 
