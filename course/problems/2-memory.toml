@@ -1,5 +1,6 @@
 [[problem]]
 id = "where-is-the-largest"
+after = "arrays"
 topic = "memory"
 level = 1
 title = "Where is the largest one?"
@@ -34,6 +35,7 @@ checks = [
 
 [[problem]]
 id = "turn-it-around"
+after = "arrays"
 topic = "memory"
 level = 1
 title = "Turn it around"
@@ -69,6 +71,7 @@ checks = [
 
 [[problem]]
 id = "both-ends"
+after = "arrays"
 topic = "memory"
 level = 1
 title = "Two answers from one function"
@@ -110,6 +113,7 @@ checks = [
 
 [[problem]]
 id = "everyone-moves-up"
+after = "arrays"
 topic = "memory"
 level = 2
 title = "Everyone moves up one"
@@ -146,6 +150,7 @@ checks = [
 
 [[problem]]
 id = "close-the-gaps"
+after = "arrays"
 topic = "memory"
 level = 2
 title = "Close the gaps"
@@ -186,6 +191,7 @@ checks = [
 
 [[problem]]
 id = "make-room"
+after = "past-the-end"
 topic = "memory"
 level = 2
 title = "Make room for one more"
@@ -223,6 +229,7 @@ checks = [
 
 [[problem]]
 id = "magic-square"
+after = "grid"
 topic = "memory"
 level = 3
 title = "Is it magic?"
