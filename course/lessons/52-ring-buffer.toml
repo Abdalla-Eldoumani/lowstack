@@ -1,0 +1,172 @@
+id = "ring-buffer"
+title = "A queue that goes in circles"
+minutes = 12
+can = "build a queue in an array of fixed size, and tell a full one from an empty one."
+after = ["arrays", "static"]
+
+[programs]
+ring = '''
+#include <stdio.h>
+
+#define SIZE 4
+
+int ring[SIZE];
+int first = 0;
+int count = 0;
+
+void put(int x) {
+    ring[(first + count) % SIZE] = x;
+    count++;
+}
+
+int get(void) {
+    int x = ring[first];
+    first = (first + 1) % SIZE;
+    count--;
+    return x;
+}
+
+int main(void) {
+    put(1);
+    put(2);
+    put(3);
+    printf("%d ", get());
+    printf("%d ", get());
+    put(4);
+    put(5);
+    put(6);
+    while (count > 0) {
+        printf("%d ", get());
+    }
+    return 0;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "Two people at one belt"
+text = '''
+You type faster than a program reads. A sound card needs samples at a steady pace while the program makes them in bursts. A network card receives packets whether or not anybody has time for them.
+
+All of them put a queue in between. The one side adds at the end and the other takes from the front, and for a short time neither has to wait for the other.
+
+An array would do, except that the queue keeps moving to the right. After a while the end of the array is reached, although the beginning has long been free.
+'''
+
+[[step]]
+kind = "watch"
+title = "After the last comes the first"
+text = "So bend the array into a ring. Watch where the 5 and the 6 go."
+program = "ring"
+until = { line = 0 }
+notice = "Nothing was ever moved. `% SIZE` takes a position that has run over the end back to the start, so 4 places are enough for any number of items, as long as there are never more than 4 at once."
+
+[[step]]
+kind = "predict"
+title = "Round the corner"
+text = "Three items have been taken out so far, and the queue begins at place 3, which is the last one. Now the fourth is taken."
+program = "ring"
+ask = { kind = "value", line = 16, time = 4 }
+
+[[step]]
+kind = "write"
+title = "Full is not empty"
+text = '''
+What if somebody adds a fifth item? The queue above would write over the first one and never say a word.
+
+Change `put` so that it gives back 1 when there was room and 0 when there was not, and in that case leaves everything as it is. `get` should give -1 when there is nothing to take.
+'''
+start = '''
+#include <stdio.h>
+
+#define SIZE 4
+
+int ring[SIZE];
+int first = 0;
+int count = 0;
+
+int put(int x) {
+    ring[(first + count) % SIZE] = x;
+    count++;
+    return 1;
+}
+
+int get(void) {
+    int x = ring[first];
+    first = (first + 1) % SIZE;
+    count--;
+    return x;
+}
+
+int main(void) {
+    for (int i = 1; i <= 6; i++) {
+        printf("%d", put(i * 10));
+    }
+    printf("\n");
+    for (int i = 0; i < 5; i++) {
+        printf("%d ", get());
+    }
+    printf("%d", put(70));
+    printf(" %d\n", get());
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+#define SIZE 4
+
+int ring[SIZE];
+int first = 0;
+int count = 0;
+
+int put(int x) {
+    if (count == SIZE) {
+        return 0;
+    }
+    ring[(first + count) % SIZE] = x;
+    count++;
+    return 1;
+}
+
+int get(void) {
+    if (count == 0) {
+        return -1;
+    }
+    int x = ring[first];
+    first = (first + 1) % SIZE;
+    count--;
+    return x;
+}
+
+int main(void) {
+    for (int i = 1; i <= 6; i++) {
+        printf("%d", put(i * 10));
+    }
+    printf("\n");
+    for (int i = 0; i < 5; i++) {
+        printf("%d ", get());
+    }
+    printf("%d", put(70));
+    printf(" %d\n", get());
+    return 0;
+}
+'''
+hints = [
+    "`count` knows both answers. It is full when `count` is `SIZE`, and empty when `count` is 0.",
+    "Ask before you touch anything. After `ring[...] = x` it is too late.",
+]
+note = "Often the two sides run at the same time, one of them in an interrupt. Then both changing `count` is a problem of its own. That is why such queues usually keep two positions, where each side writes only its own."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "Four fit, two are turned away, and it works again afterwards", kind = "prints", text = "111100\n10 20 30 40 -1 1 70" },
+    { name = "Never outside the array", kind = "clean" },
+]
+
+[[step]]
+kind = "own"
+title = "About your own queue"
+text = "Three questions about the program you have just finished."
+count = 3
