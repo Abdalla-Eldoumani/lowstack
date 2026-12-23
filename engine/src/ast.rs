@@ -37,6 +37,8 @@ pub struct Expr {
 #[derive(Clone, Debug)]
 pub enum EK {
     Num(i64),
+    /// A number with a fraction. For a float it is rounded to one already.
+    Real(f64),
     Str(usize),
     Local(usize),
     Global(usize),
@@ -85,6 +87,12 @@ pub enum EK {
         tmp: Option<usize>,
     },
     Comma(Box<Expr>, Box<Expr>),
+    /// `(int[]){1, 2}`: a variable without a name, filled in every time it is reached.
+    Literal {
+        var: usize,
+        init: Vec<InitItem>,
+        zero: bool,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -114,6 +122,8 @@ pub enum SK {
     Return(Option<Expr>),
     Break,
     Continue,
+    Label(usize),
+    Goto(usize),
     Block(Vec<Stmt>, usize),
     Empty,
 }
@@ -166,6 +176,8 @@ pub struct Function {
     pub sym: usize,
     pub params: Vec<usize>,
     pub locals: Vec<Local>,
+    /// How many labels there are for goto.
+    pub labels: usize,
     pub body: Vec<Stmt>,
     pub line: u32,
     /// The closing brace.
@@ -179,4 +191,8 @@ pub struct Unit {
     pub fns: Vec<FnSym>,
     pub funcs: Vec<Function>,
     pub strings: Vec<Vec<u8>>,
+    /// The expressions with parentheses of their own around them.
+    pub grouped: Vec<Span>,
+    /// Lines on which C does not say what is worked out first, and the result depends on it.
+    pub open: Vec<u32>,
 }
