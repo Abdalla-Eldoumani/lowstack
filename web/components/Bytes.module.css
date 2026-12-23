@@ -1,0 +1,36 @@
+.bytes {
+  border-collapse: collapse;
+  font-size: 0.95rem;
+  font-variation-settings: 'MONO' 1, 'CASL' 0;
+}
+.bytes thead th {
+  padding: 0 0.6rem 0.2rem;
+  color: var(--soft);
+  font-size: 0.8rem;
+  font-weight: 400;
+  text-align: center;
+}
+.bytes tbody th {
+  padding-right: 0.8rem;
+  color: var(--soft);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+.bytes td {
+  padding: 0.3rem 0.6rem;
+  border: 1.5px solid var(--ink);
+  text-align: center;
+}
+.bytes td:last-child {
+  border: 0;
+  text-align: left;
+  font-size: 0.9rem;
+  font-variation-settings: 'MONO' 0, 'CASL' 0.35;
+}
+.bytes .back td:last-child {
+  font-weight: 750;
+}
+.bytes .changed {
+  background: var(--mark);
+  font-weight: 700;
+}
