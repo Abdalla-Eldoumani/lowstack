@@ -76,7 +76,7 @@ notice = "It jumped to `case 2` and then just kept walking. `case 1` was no wall
 
 [[step]]
 kind = "read"
-title = "It has cost real money"
+title = "A slip that nobody sees"
 text = '''
 Falling through is useful now and then, so C kept it. But most of the time a missing `break` is a slip, and it does not look like one, because the program builds and runs.
 
