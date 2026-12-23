@@ -1,0 +1,126 @@
+id = "dangling"
+title = "Given back, but not gone"
+minutes = 8
+can = "explain what is left in a pointer after free, and why a program that uses it can work for years."
+after = ["heap"]
+
+[programs]
+still = '''
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(void) {
+    int *score = malloc(sizeof(int));
+    *score = 40;
+    free(score);
+    printf("%s\n", score == NULL ? "NULL" : "an address");
+    return 0;
+}
+'''
+taken = '''
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(void) {
+    int *score = malloc(sizeof(int));
+    *score = 40;
+    free(score);
+    int *lives = malloc(sizeof(int));
+    *lives = 3;
+    printf("%d\n", *score);
+    free(lives);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "predict"
+title = "What free changes"
+text = '''
+`free(score)` gives the block back. What does the variable `score` hold afterwards?
+'''
+program = "still"
+ask = { kind = "prints", line = 8 }
+note = "You passed `score` to a function. You already know what that means: `free` got a copy."
+
+[[step]]
+kind = "predict"
+title = "Somebody else moves in"
+text = '''
+The block is given back on line 7. On line 8 the program asks for a new one of the same size. Then line 10 looks through the old pointer.
+'''
+program = "taken"
+ask = { kind = "prints", line = 10 }
+note = "`score` and `lives` hold the same address now. A write through one changes the other, and nothing in the code says so. If the block held a list of permissions instead of a score, this would be how somebody becomes an administrator."
+
+[[step]]
+kind = "watch"
+title = "See the address come back"
+text = "Watch the heap while lines 7 and 8 run. The number in `score` does not change once."
+program = "taken"
+from = { line = 7 }
+until = { line = 10 }
+notice = "The allocator is not being careless. Handing out the block that was given back last is the quickest thing it can do, and that memory is probably still in the processor's cache."
+
+[[step]]
+kind = "write"
+title = "Clean up properly"
+text = '''
+`forget` gets the address of a pointer. It has to free the block, and then set the caller's pointer to `NULL`, so that nobody can use the old address by mistake.
+
+`main` calls it twice on purpose. That has to be harmless.
+'''
+start = '''
+#include <stdio.h>
+#include <stdlib.h>
+
+void forget(int **p) {
+
+}
+
+int main(void) {
+    int *score = malloc(sizeof(int));
+    *score = 40;
+    forget(&score);
+    forget(&score);
+    printf("%s\n", score == NULL ? "gone" : "still there");
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+#include <stdlib.h>
+
+void forget(int **p) {
+    free(*p);
+    *p = NULL;
+}
+
+int main(void) {
+    int *score = malloc(sizeof(int));
+    *score = 40;
+    forget(&score);
+    forget(&score);
+    printf("%s\n", score == NULL ? "gone" : "still there");
+    return 0;
+}
+'''
+hints = [
+    "`p` holds the address of `score`. So `*p` is `score` itself, the pointer you got from `malloc`.",
+    "`free(*p);` gives the block back. Then change `*p`.",
+    "Calling `free(NULL)` does nothing at all, by design. So after the first call, the second one is safe.",
+]
+note = "A pointer to a pointer looks like a puzzle, and it is only the rule from the swap lesson again: to change my variable, you need its address. This time the variable happens to be a pointer."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "The pointer is NULL afterwards", kind = "prints", text = "gone" },
+    { name = "The block is freed once, not zero times and not twice", kind = "clean" },
+]
+
+[[step]]
+kind = "own"
+title = "About your own program"
+text = "One question about your `forget`."
+count = 1
