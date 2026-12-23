@@ -10,7 +10,7 @@ use crate::isa::{Fmt, Op, F, REGS};
 use crate::machine::{End, Limits, Obj, Run};
 use crate::parser::{is_constant, loses};
 use crate::program::*;
-use crate::twist::{rewrite, TWISTS};
+use crate::twist::{reread, rewrite, TWISTS};
 use crate::types::Ty;
 use crate::view::{show_value, PointState};
 use crate::Lang;
@@ -381,6 +381,7 @@ impl Run {
             "digit-is-number",
             "remainder-is-quotient",
             "shift-multiplies",
+            "bytes-are-positive",
         ] {
             let source = rhs.as_ref().unwrap_or(&whole);
             if ty.is_real() {
@@ -397,6 +398,11 @@ impl Run {
                 };
                 guesses.push((text, id));
             }
+        }
+        let grouped = self.p.unit.as_ref().map_or(vec![], |u| u.grouped.clone());
+        for id in ["between", "bits-come-first", "columns-first"] {
+            let seen = reread(rhs.as_ref().unwrap_or(&whole), id, &grouped).filter(|_| ty.is_int());
+            guesses.extend(seen.and_then(|e| self.eval(&e, None)).map(|v| (show_value(&ty, v as u32), id)));
         }
         if let (EK::AssignOp { rhs, .. }, None) = (&whole.k, &rhs) {
             guesses.extend(self.written(rhs, &ty).map(|t| (t, "adds-is-sets")));
@@ -1269,6 +1275,9 @@ impl Run {
                 if imm == 0 && self.is_set(at.wrapping_sub(4), 4) {
                     guesses.push(((self.peek(at - 4, 4) as i32).to_string(), "counts-from-one"));
                 }
+                if ins.op == Op::Lb && self.peek(at, 1) > 127 {
+                    guesses.push((self.peek(at, 1).to_string(), "bytes-are-positive"));
+                }
                 // What is stored next to it.
                 if ins.op == Op::Lw {
                     for n in [at.wrapping_sub(4), at + 4].into_iter().filter(|n| self.is_set(*n, 4)) {
@@ -1517,7 +1526,7 @@ impl Run {
                 }
                 let v = self.peek(at, size);
                 match e.ty {
-                    Ty::Char => v as i8 as i64,
+                    Ty::Char if !is("bytes-are-positive") => v as i8 as i64,
                     Ty::Short => v as i16 as i64,
                     Ty::Int => v as i32 as i64,
                     _ => v as i64,
