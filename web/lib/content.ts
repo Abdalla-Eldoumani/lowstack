@@ -3,11 +3,14 @@
 
 import data from '@/generated/course.json'
 import ideaList from '@/generated/ideas.json'
-import type { Course, Lesson, Outline } from './course'
+import type { Course, Lesson, Outline, Taught } from './course'
 import type { Idea } from './engine'
 
 export const course = data as unknown as Course
-export const ideas = ideaList as Idea[]
+export const ideas: Taught[] = (ideaList as Idea[]).map((idea) => {
+  const lesson = course.lessons.find((l) => l.ideas.includes(idea.id))
+  return lesson ? { ...idea, lesson: { id: lesson.id, title: lesson.title } } : idea
+})
 
 /** Every lesson in the order in which the units teach them. */
 export const inOrder: Lesson[] = course.units.flatMap((u) =>
