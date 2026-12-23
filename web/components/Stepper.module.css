@@ -82,7 +82,9 @@
   min-height: 3.1em;
   max-width: 46rem;
   font-size: 1.02rem;
-  font-variation-settings: 'MONO' 0, 'CASL' 1;
+  font-variation-settings:
+    'MONO' 0,
+    'CASL' 1;
 }
 
 @media (max-width: 40rem) {
