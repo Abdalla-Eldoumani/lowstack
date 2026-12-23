@@ -24,6 +24,8 @@ export type Step =
       inputs: Inputs
       millis: number
       panel: Panel
+      /** Where to look while it runs: at the lines, or by the clock at the lights or the screen. */
+      eye: 'lines' | 'lights' | 'screen'
     }
   | {
       kind: 'write'
