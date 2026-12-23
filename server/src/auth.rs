@@ -210,8 +210,12 @@ pub async fn password(
     Ok(Json(json!({})))
 }
 
-/// Who is signed in, and their classes.
-pub async fn me(State(app): State<App>, user: User) -> Result<Json<Value>, Error> {
+/// Who is signed in, and their classes. Every page of a class begins by asking, so nobody is an answer too.
+pub async fn me(State(app): State<App>, user: Result<User, Error>) -> Result<Json<Value>, Error> {
+    let user = match user {
+        Err(Error::SignIn) => return Ok(Json(json!({ "user": null, "classes": [] }))),
+        user => user?,
+    };
     let id = user.id;
     let classes = app
         .db
