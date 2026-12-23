@@ -2,6 +2,7 @@ id = "noisy"
 title = "A sensor never says the same thing twice"
 minutes = 10
 can = "get a calm number out of a nervous sensor, and choose between an average and a median."
+terms = ["moving average", "median filter", "sensors", "smoothing"]
 after = ["bounce", "static"]
 
 [programs]
