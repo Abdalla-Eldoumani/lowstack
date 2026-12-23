@@ -3,6 +3,7 @@
 import css from '@/components/class/class.module.css'
 import { Checks } from '@/components/lesson/Write'
 import { Editor } from '@/components/Editor'
+import { noted } from '@/components/Findings'
 import { Rich } from '@/components/Rich'
 import { api, type AssignmentView, said, when } from '@/lib/api'
 import { grade, type Report } from '@/lib/engine'
@@ -84,6 +85,7 @@ export function ForStudent({ a, again }: { a: AssignmentView; again: () => void 
             <Rich text={a.text} lang={lang} />
           </div>
           <Checks checks={a.exercise.checks} report={report ?? (same && !mine.report.problem ? mine.report : null)} />
+          {report?.warnings && <p>{noted(report.warnings)}</p>}
           {hidden > 0 && (
             <p className={css.soft}>
               {hidden === 1 ? 'One more check is' : `${hidden} more checks are`} not shown.{' '}
@@ -92,7 +94,15 @@ export function ForStudent({ a, again }: { a: AssignmentView; again: () => void 
           )}
         </div>
         <div className={own.work}>
-          <Editor value={source} change={change} lang={lang} label="Your program" problem={report?.problem} send={try_} />
+          <Editor
+            value={source}
+            change={change}
+            lang={lang}
+            label="Your program"
+            problem={report?.problem}
+            notes={report?.warnings}
+            send={try_}
+          />
           <div className={css.row}>
             <button type="button" className="key second" onClick={try_} aria-disabled={!ready}>
               Try the checks
