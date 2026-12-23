@@ -14,6 +14,8 @@ const SHORTEST = 80
 const LONGEST = 100
 
 const KEYS: Record<string, number> = { ArrowLeft: 3, ArrowUp: 2, ArrowDown: 1, ArrowRight: 0 }
+/** Where the arrow keys already have something to do. */
+const TAKEN = 'textarea, select, input:not([type=checkbox]), [contenteditable=true]'
 
 interface Shown {
   at: number
@@ -24,8 +26,17 @@ interface Shown {
 }
 const OFF: Shown = { at: 0, pins: [], printed: '' }
 
+interface Props {
+  source: string
+  lang: Lang
+  inputs?: Inputs
+  /** Somebody has just asked for the program to run, so it does not wait for its own switch. */
+  begin?: boolean
+}
+
 /** The board with somebody's fingers on it. The program runs at the speed it has on the board. */
-export function LiveBoard({ source, lang, inputs = {} }: { source: string; lang: Lang; inputs?: Inputs }) {
+export function LiveBoard({ source, lang, inputs = {}, begin }: Props) {
+  const uses = /\bBUTTONS\b/.test(source)
   const [on, setOn] = useState(false)
   const [shown, setShown] = useState<Shown>(OFF)
   const [down, setDown] = useState(0)
@@ -90,15 +101,37 @@ export function LiveBoard({ source, lang, inputs = {} }: { source: string; lang:
     // Unless it has been pressed again by then.
     else setTimeout(() => since.current[button] === began && hold(button, false), left)
   }
-  const key = (e: React.KeyboardEvent, isDown: boolean) => {
-    const button = KEYS[e.key]
-    if (!on || button === undefined) return
-    e.preventDefault()
-    if (!e.repeat) press(button, isDown)
-  }
+  useEffect(() => {
+    if (begin) start()
+    // Once. Every run gets a board of its own.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const latest = useRef(press)
+  useEffect(() => {
+    latest.current = press
+  })
+  // The keys work wherever somebody is on the page, or they would scroll it away under the game.
+  useEffect(() => {
+    if (!on || !uses) return
+    const key = (e: KeyboardEvent) => {
+      const button = KEYS[e.key]
+      const isDown = e.type === 'keydown'
+      if (button === undefined) return
+      if (isDown && (e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof Element && e.target.closest(TAKEN)))) return
+      if (isDown) e.preventDefault()
+      if (!e.repeat) latest.current(button, isDown)
+    }
+    window.addEventListener('keydown', key)
+    window.addEventListener('keyup', key)
+    return () => {
+      window.removeEventListener('keydown', key)
+      window.removeEventListener('keyup', key)
+    }
+  }, [on, uses])
 
   return (
-    <div className={css.live} onKeyDown={(e) => key(e, true)} onKeyUp={(e) => key(e, false)}>
+    <div className={css.live}>
       <Board
         pins={shown.pins}
         events={[{ ms: 0, buttons: down }]}
@@ -110,7 +143,7 @@ export function LiveBoard({ source, lang, inputs = {} }: { source: string; lang:
         <button type="button" className="key small second" onClick={on ? off : start}>
           {on ? 'Switch it off' : 'Switch it on'}
         </button>
-        {on && /\bBUTTONS\b/.test(source) && (
+        {on && uses && (
           <>
             <span>
               Press the buttons<span className={css.keys}>, or use the arrow keys</span>.
