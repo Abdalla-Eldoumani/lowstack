@@ -1,0 +1,152 @@
+id = "picture"
+title = "A picture is a table of numbers"
+minutes = 9
+can = "draw on a screen by storing numbers in memory, and find any dot of it."
+after = ["grid", "bits"]
+
+[programs]
+house = '''
+#include "board.h"
+
+void box(int x, int y, int width, int height, int colour) {
+    for (int r = y; r < y + height; r++) {
+        for (int c = x; c < x + width; c++) {
+            SCREEN[r][c] = colour;
+        }
+    }
+}
+
+int main(void) {
+    box(6, 12, 20, 14, 6);
+    box(14, 18, 5, 8, 4);
+    box(8, 15, 4, 4, 14);
+    box(21, 15, 4, 4, 14);
+    box(0, 26, 32, 6, 2);
+    return 0;
+}
+'''
+where = '''
+#include "board.h"
+
+int main(void) {
+    unsigned char *first = &SCREEN[0][0];
+    int far = &SCREEN[2][5] - first;
+    return far;
+}
+'''
+
+[[step]]
+kind = "watch"
+title = "Paint by numbers"
+text = '''
+The board has a screen as well. It is called `SCREEN`, and it has 32 rows of 32 dots. Storing a number in `SCREEN[r][c]` gives the dot in row `r` and column `c` that colour. That is all there is to it.
+'''
+program = "house"
+until = { line = 0 }
+notice = "The processor did not draw a house. It stored about 600 bytes, one after the other, and a small circuit beside it keeps reading that piece of memory and lights the dots. The window was painted over the wall simply by storing something else in the same place."
+
+[[step]]
+kind = "read"
+title = "What the numbers mean"
+text = '''
+A colour on this screen has four bits, one for each kind of light and one to make it brighter.
+
+- 1 is blue, 2 is green, 4 is red
+- 8 makes the others bright
+
+Light adds up. `4 | 1` is red and blue together, so 5 is purple. `15` is everything switched on, which is white, and `0` is black.
+
+The first colour monitors of the IBM PC worked with exactly these four bits. Your own screen spends 8 bits on each of the three lights, and otherwise it does the same.
+'''
+
+[[step]]
+kind = "predict"
+title = "Third row, sixth dot"
+text = "The rows lie behind one another, and each has 32 dots. How far from the first dot is this one?"
+program = "where"
+ask = { kind = "value", line = 5 }
+
+[[step]]
+kind = "write"
+title = "A chess board"
+text = '''
+Draw a chess board that fills the screen. It has 8 by 8 squares, so each of them is 4 dots wide and 4 dots high. The one in the top left corner is light gray, which is 7. The dark ones stay black.
+'''
+start = '''
+#include "board.h"
+
+int main(void) {
+    for (int r = 0; r < 32; r++) {
+        for (int c = 0; c < 32; c++) {
+            SCREEN[r][c] = 7;
+        }
+    }
+    return 0;
+}
+'''
+solution = '''
+#include "board.h"
+
+int main(void) {
+    for (int r = 0; r < 32; r++) {
+        for (int c = 0; c < 32; c++) {
+            int square = r / 4 + c / 4;
+            if (square % 2 == 0) {
+                SCREEN[r][c] = 7;
+            }
+        }
+    }
+    return 0;
+}
+'''
+hints = [
+    "Which square does a dot belong to? For the columns it is `c / 4`, because the division throws the rest away.",
+    "One step to the right changes the colour, and so does one step down. So what counts is whether `r / 4 + c / 4` is even.",
+]
+note = "Without a chess board in memory, you can still say for any single dot what colour it has. The program that runs on a graphics card for every dot of a game works the same way. It is told where it is, and answers with a colour."
+
+[step.exercise]
+lang = "c"
+millis = 200
+checks = [
+    { name = "It looks like this", kind = "screen", ms = 190, rows = [
+        "7777....7777....7777....7777....",
+        "7777....7777....7777....7777....",
+        "7777....7777....7777....7777....",
+        "7777....7777....7777....7777....",
+        "....7777....7777....7777....7777",
+        "....7777....7777....7777....7777",
+        "....7777....7777....7777....7777",
+        "....7777....7777....7777....7777",
+        "7777....7777....7777....7777....",
+        "7777....7777....7777....7777....",
+        "7777....7777....7777....7777....",
+        "7777....7777....7777....7777....",
+        "....7777....7777....7777....7777",
+        "....7777....7777....7777....7777",
+        "....7777....7777....7777....7777",
+        "....7777....7777....7777....7777",
+        "7777....7777....7777....7777....",
+        "7777....7777....7777....7777....",
+        "7777....7777....7777....7777....",
+        "7777....7777....7777....7777....",
+        "....7777....7777....7777....7777",
+        "....7777....7777....7777....7777",
+        "....7777....7777....7777....7777",
+        "....7777....7777....7777....7777",
+        "7777....7777....7777....7777....",
+        "7777....7777....7777....7777....",
+        "7777....7777....7777....7777....",
+        "7777....7777....7777....7777....",
+        "....7777....7777....7777....7777",
+        "....7777....7777....7777....7777",
+        "....7777....7777....7777....7777",
+        "....7777....7777....7777....7777",
+    ] },
+    { name = "Nothing is drawn beside the screen", kind = "clean" },
+]
+
+[[source]]
+fact = "The Color Graphics Adapter of 1981 made 16 colours from one bit each for red, green, blue and intensity."
+from = "Wikipedia, Color Graphics Adapter"
+url = "https://en.wikipedia.org/wiki/Color_Graphics_Adapter"
