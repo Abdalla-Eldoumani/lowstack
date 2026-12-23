@@ -60,6 +60,9 @@ impl Machine {
     pub fn lanes(&mut self, from: usize, to: usize) -> String {
         json(&self.run.lanes(from, to))
     }
+    pub fn stack_bytes(&mut self, step: usize) -> String {
+        json(&self.run.stack_bytes(step))
+    }
     /// The source line of every step, for finding the next stop without asking for each state.
     pub fn lines(&self) -> Vec<u32> {
         (0..self.run.steps.len()).map(|k| self.run.span_at(k).line).collect()
