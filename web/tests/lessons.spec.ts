@@ -58,6 +58,51 @@ for (const lesson of course.lessons) {
   })
 }
 
+test('the marked line stays in view on a low screen', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 620 })
+  const seen = () =>
+    expect
+      .poll(() =>
+        page.evaluate(() => {
+          const line = document.querySelector('pre [aria-current]')
+          const box = line?.closest('pre')?.getBoundingClientRect()
+          const row = line?.getBoundingClientRect()
+          return Boolean(row && box && row.top >= box.top && row.bottom <= box.bottom && row.bottom <= innerHeight - 60)
+        }),
+      )
+      .toBe(true)
+  // Two programs of more than 30 lines: one that is watched and one that asks about its end.
+  await page.goto('/learn/tree/')
+  await seen()
+  await page.getByRole('button', { name: /^Run (it|to )/ }).click()
+  await page.getByRole('button', { name: 'Back to the start' }).click()
+  await seen()
+  for (let i = 0; i < 12; i++) {
+    await page.getByRole('button', { name: 'Step', exact: true }).click()
+    await seen()
+  }
+  await page.goto('/learn/tree/#2')
+  await expect(page.getByRole('heading', { level: 2, name: course.lessons.find((l) => l.id === 'tree')?.step[1]?.title })).toBeVisible()
+  await seen()
+})
+
+for (let part = 0; part < 4; part++) {
+  test(`every step can be opened by its address, before the machine has arrived (${part + 1} of 4)`, async ({ page }) => {
+    test.slow()
+    // The machine never comes. What there is to read and to answer has to be there without it.
+    await page.route('**/*.wasm', () => {})
+    for (const lesson of course.lessons.filter((_, i) => i % 4 === part)) {
+      for (const [i, step] of lesson.step.entries()) {
+        await page.goto(`/learn/${lesson.id}/?${i + 1}#${i + 1}`, { waitUntil: 'commit' })
+        await expect(page.getByRole('heading', { level: 2, name: step.title, exact: true })).toBeVisible()
+        if (step.kind === 'predict' && step.question.form === 'choice') {
+          await expect(page.getByRole('radio', { name: step.question.answer, exact: true })).toBeVisible()
+        }
+      }
+    }
+  })
+}
+
 test('nothing is lost that somebody does before the machine has arrived', async ({ page }) => {
   let arrive = () => {}
   await page.route('**/*.wasm', async (route) => {
