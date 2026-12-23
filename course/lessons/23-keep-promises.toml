@@ -2,6 +2,7 @@ id = "keep-promises"
 title = "Registers other people use"
 minutes = 11
 can = "choose registers that survive a call, and write a function that others can call safely."
+ideas = ["t-survives"]
 after = ["calls", "walk-array"]
 lang = "asm"
 
