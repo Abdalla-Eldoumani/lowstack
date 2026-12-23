@@ -5,7 +5,7 @@ use lowstack_engine::grade::{grade, Exercise};
 use lowstack_engine::ideas::idea;
 use lowstack_engine::machine::{Inputs, Limits, Run};
 use lowstack_engine::questions::{Ask, Form, Question};
-use lowstack_engine::{build, Lang};
+use lowstack_engine::{build_for, Lang};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -280,8 +280,8 @@ fn trimmed(code: &str) -> String {
 }
 
 pub fn run(source: &str, lang: Lang, inputs: &Inputs, millis: u32) -> Result<Run, String> {
-    let p =
-        build(source, lang).map_err(|e| format!("line {}: {} {}", e.line, e.message, e.hint.unwrap_or_default()))?;
+    let p = build_for(source, lang, inputs)
+        .map_err(|e| format!("line {}: {} {}", e.line, e.message, e.hint.unwrap_or_default()))?;
     let limits = Limits { millis: if millis > 0 { millis } else { Limits::default().millis }, ..Limits::default() };
     Ok(Run::new(p, inputs.clone(), limits, true))
 }
