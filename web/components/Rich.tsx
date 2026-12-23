@@ -24,7 +24,7 @@ export function Said({ text }: { text: string }) {
   return text.split('`').map((part, i) => (i % 2 ? <code key={i}>{part}</code> : <Fragment key={i}>{part}</Fragment>))
 }
 
-/** The text of a lesson: paragraphs, and pieces of code between fences. */
+/** The text of a lesson: paragraphs, lists, and pieces of code between fences. */
 export function Rich({ text, lang = 'c' }: { text: string; lang?: Lang }) {
   const blocks = text.trim().split(/\n*^```\n?/m)
   return blocks.map((block, i) =>
@@ -34,11 +34,24 @@ export function Rich({ text, lang = 'c' }: { text: string; lang?: Lang }) {
       block
         .split(/\n{2,}/)
         .filter((p) => p.trim())
-        .map((p, k) => (
-          <p key={`${i}.${k}`}>
-            <Inline text={p.trim()} />
-          </p>
-        ))
+        .map((p, k) =>
+          p.startsWith('- ') ? (
+            <ul key={`${i}.${k}`}>
+              {p
+                .slice(2)
+                .split(/\n- /)
+                .map((item) => (
+                  <li key={item}>
+                    <Inline text={item.trim()} />
+                  </li>
+                ))}
+            </ul>
+          ) : (
+            <p key={`${i}.${k}`}>
+              <Inline text={p.trim()} />
+            </p>
+          ),
+        )
     ),
   )
 }
