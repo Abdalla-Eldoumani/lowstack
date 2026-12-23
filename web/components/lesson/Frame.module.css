@@ -1,0 +1,93 @@
+.frame {
+  --top: 3.9rem;
+  display: grid;
+  grid-template-columns: minmax(0, 9fr) minmax(0, 11fr);
+  gap: var(--s5) var(--s7);
+  width: min(100% - 2 * var(--edge), 90rem);
+  margin-inline: auto;
+  padding-block: var(--s6) calc(var(--bar) + var(--s6));
+}
+.text {
+  font-size: 1.06rem;
+}
+.text h2:focus {
+  outline: none;
+}
+.act,
+.read {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--s4);
+}
+.notice {
+  margin-top: var(--s5) !important;
+  padding: var(--s4);
+  border: 2px solid var(--ink);
+  border-radius: var(--r-key);
+  font-variation-settings: 'MONO' 0, 'CASL' 0.8;
+}
+
+/* The program stays in view while the machine beside it is longer than the window. */
+.left {
+  position: sticky;
+  top: var(--top);
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  gap: var(--s5);
+  max-height: calc(100dvh - var(--top) - var(--bar));
+  margin-top: calc(-1 * var(--s6));
+  padding-block: var(--s6) var(--s4);
+}
+.left .text {
+  flex: none;
+}
+.left .read {
+  flex: 0 1 auto;
+  min-height: 13rem;
+  overflow: auto;
+}
+
+.alone {
+  grid-template-columns: minmax(0, 40rem);
+}
+.alone .left {
+  position: static;
+  max-height: none;
+}
+
+/* The editor and the list of what it has to pass. */
+.desk {
+  grid-template-rows: auto 1fr;
+}
+.desk .act {
+  grid-area: 1 / 2 / 3 / 3;
+}
+
+@media (max-width: 64rem) {
+  .frame,
+  .desk {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    padding-top: var(--s5);
+  }
+  .desk .act {
+    grid-area: auto;
+  }
+  .left {
+    position: static;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+  }
+  .left .read {
+    min-height: 0;
+    overflow: visible;
+  }
+}
+@media (max-width: 48rem) {
+  .frame {
+    padding-bottom: calc(var(--bar) * 1.7 + var(--s6));
+  }
+}
