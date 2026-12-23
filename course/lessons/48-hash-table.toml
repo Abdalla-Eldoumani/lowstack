@@ -179,5 +179,5 @@ count = 3
 
 [[source]]
 fact = "h * 33 + c with 5381 to start from was made known by Daniel J. Bernstein in the newsgroup comp.lang.c."
-from = "O. Yigit, Hash Functions, York University"
-url = "http://www.cse.yorku.ca/~oz/hash.html"
+from = "D. J. Bernstein in comp.lang.c, June 25, 1991"
+url = "https://www.tuhs.org/Usenet/comp.lang.c/1991-June/019116.html"
