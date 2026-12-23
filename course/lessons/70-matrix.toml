@@ -2,6 +2,7 @@ id = "matrix"
 title = "Nearly all of the work"
 minutes = 13
 can = "multiply two tables of numbers, and make it many times cheaper without doing a single multiplication less."
+terms = ["matrix multiplication", "loop order", "cache misses", "neural networks"]
 after = ["cache"]
 
 [programs]
