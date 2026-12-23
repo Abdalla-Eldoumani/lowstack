@@ -80,7 +80,7 @@ export function Workshop({ examples }: { examples: Example[] }) {
     go(0)
     setRan({ source, lang: as, input, words, asked: Date.now() })
   }
-  const run = useWhenReady(ready, () => start(lang))
+  const [run, waiting] = useWhenReady(ready, () => start(lang))
   const copy = async () => {
     const hash = await pack({ lang, source, input, words })
     const link = `${window.location.origin}${window.location.pathname}#${hash}`
@@ -169,8 +169,8 @@ export function Workshop({ examples }: { examples: Example[] }) {
           </div>
         )}
         <div className={css.keys}>
-          <button type="button" className="key" onClick={run} aria-disabled={!ready}>
-            {ready ? 'Run it' : 'Starting the machine'}
+          <button type="button" className="key" onClick={run} aria-disabled={waiting}>
+            {waiting ? 'Starting the machine' : 'Run it'}
           </button>
           {fresh && machine && (
             <button type="button" className="key second" onClick={() => setQuiz(((ran?.asked ?? 0) % 100_000) + 1)}>
