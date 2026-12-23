@@ -1,7 +1,7 @@
 // The course as the checker in course/ wrote it. Every question in it was answered by the machine
 // and every solution passed its own checks, or there would be no file to read.
 
-import type { Ask, Exercise, Inputs, Lang, Question } from './engine'
+import type { Ask, Exercise, Idea, Inputs, Lang, Question } from './engine'
 
 export interface Stop {
   line: number
@@ -43,11 +43,17 @@ export interface Lesson {
   title: string
   minutes: number
   can: string
+  ideas: string[]
   after: string[]
   lang: Lang
   programs: Record<string, string>
   step: Step[]
   source: { fact: string; from: string; url: string }[]
+}
+
+/** A wrong idea, and the lesson that takes it apart, if there is one. */
+export interface Taught extends Idea {
+  lesson?: { id: string; title: string }
 }
 
 export interface Unit {
