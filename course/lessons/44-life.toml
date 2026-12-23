@@ -2,6 +2,7 @@ id = "life"
 title = "Everybody at once"
 minutes = 13
 can = "change a whole table by a rule, without the new values getting in the way of the old ones."
+terms = ["Game of Life", "cellular automaton", "double buffering"]
 after = ["picture"]
 
 [programs]
