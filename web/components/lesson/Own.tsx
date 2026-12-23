@@ -1,5 +1,6 @@
 'use client'
 
+import { Given } from '@/components/Given'
 import type { Step } from '@/lib/course'
 import type { Exercise, Lang } from '@/lib/engine'
 import { useSaved } from '@/lib/progress'
@@ -47,6 +48,7 @@ export function Own({ step: s, task, lang, ready, focus, done }: Props) {
       key={now}
       title={s.title}
       text={now === 0 ? s.text : `Question ${now + 1} of ${questions.length}.`}
+      given={<Given call={run.machine?.overview.call} stdin={task.exercise.inputs?.stdin} />}
       source={source}
       lang={lang}
       run={run}
