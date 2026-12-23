@@ -144,6 +144,22 @@ fn printed_answers_forgive_spacing() {
     assert!(q.mark(" \"2  left\\n\" ").right);
 }
 
+#[test]
+fn a_wrong_idea_followed_to_the_end() {
+    let swap = "#include <stdio.h>\nvoid swap(int a, int b) {\n int t = a;\n a = b;\n b = t;\n}\nint main(void) {\n int x = 3, y = 9;\n swap(x, y);\n printf(\"%d %d\\n\", x, y);\n return 0;\n}";
+    has(&ask(swap, Kind::Prints, 10, ""), "3 9", &[("9 3", "by-reference")]);
+    let trade = "#include <stdio.h>\nint main(void) {\n int l = 3, r = 7;\n l = r;\n r = l;\n printf(\"%d %d\\n\", l, r);\n return 0;\n}";
+    has(&ask(trade, Kind::Prints, 6, ""), "7 7", &[("7 3", "all-at-once")]);
+    let copy = "#include <stdio.h>\nint main(void) {\n int a = 4;\n int b = a;\n a = a + 2;\n printf(\"%d %d\\n\", a, b);\n return 0;\n}";
+    has(&ask(copy, Kind::Prints, 6, ""), "6 4", &[("6 6", "stays-linked")]);
+    let arrows = "#include <stdio.h>\nint main(void) {\n int x = 1, y = 2;\n int *p = &x, *q = &y;\n p = q;\n *p = 9;\n printf(\"%d %d\\n\", x, y);\n return 0;\n}";
+    has(&ask(arrows, Kind::Prints, 7, ""), "1 9", &[("9 2", "arrow-copies-value")]);
+    let sum = "#include <stdio.h>\nint main(void) {\n int s = 0;\n for (int i = 1; i < 5; i++)\n  s += i;\n printf(\"%d\\n\", s);\n return 0;\n}";
+    has(&ask(sum, Kind::Prints, 6, ""), "10", &[("15", "one-too-many"), ("4", "adds-is-sets")]);
+    let bump = "#include <stdio.h>\nvoid bump(int *n) {\n *n = *n + 1;\n}\nint main(void) {\n int x = 5;\n bump(&x);\n printf(\"%d\\n\", x);\n return 0;\n}";
+    has(&ask(bump, Kind::Prints, 8, ""), "6", &[("5", "never-reaches")]);
+}
+
 /// Whatever the program, a quiz never contradicts itself.
 #[test]
 fn quizzes_hold_together() {
