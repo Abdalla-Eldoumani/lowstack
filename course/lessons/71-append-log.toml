@@ -1,0 +1,187 @@
+id = "append-log"
+title = "Write it down first"
+minutes = 14
+can = "change several numbers on a disk so that a power cut at any moment does no harm."
+after = ["structs", "pointers"]
+
+[programs]
+torn = '''
+#include <stdio.h>
+
+int power = 1;
+int anna = 100;
+int ben = 50;
+
+void store(int *where, int value) {
+    if (power == 0) return;
+    power--;
+    *where = value;
+}
+
+int main(void) {
+    store(&anna, anna - 30);
+    store(&ben, ben + 30);
+    printf("%d + %d = %d\n", anna, ben, anna + ben);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "The cable that somebody trips over"
+text = '''
+Anna gives Ben 30 dollars. For a bank's computer that is two changes: take 30 away here, add 30 there.
+
+Now somebody trips over the power cable, exactly in between. When the computer starts again, everything in its memory is gone. Only the disk is still there, and on the disk Anna has 30 dollars less and Ben has not a cent more.
+
+You cannot make two changes at once. But you can make sure that afterwards it looks as if you had.
+'''
+
+[[step]]
+kind = "watch"
+title = "Pull the plug after one store"
+text = "`store` stands for writing to a disk. Here the power is enough for a single one, and what comes later has no effect."
+program = "torn"
+until = { line = 0 }
+notice = "120 of 150 dollars are left. Turning the two lines around does not help. Then there would be too many."
+
+[[step]]
+kind = "read"
+title = "A note before the deed"
+text = '''
+Before you touch the accounts, write down next to them what you are about to do: how much Anna will have, and how much Ben will have. When the note is complete, mark it as `ready`. Only then change the accounts, and at the very end take the mark off again.
+
+If the power goes before the mark, the accounts were not touched yet. Throw the note away.
+
+If it goes after the mark, the note says everything. Just do what it says once more. It does no harm if part of it was done already.
+
+Databases call this a **write-ahead log**, and there is hardly one without it.
+'''
+
+[[step]]
+kind = "write"
+title = "Survive every power cut"
+text = '''
+Write `pay` and `recover`. `pay` goes through the steps from above and uses `store` for every change. `recover` runs after the computer has started again, when the power is back for good.
+
+The checks cut the power after 0, 1, 2 and more stores, let your `recover` run, and then count the money.
+'''
+start = '''
+struct disk {
+    int anna;
+    int ben;
+    int new_anna;
+    int new_ben;
+    int ready;
+};
+
+int power;
+
+void store(int *where, int value) {
+    if (power == 0) return;
+    power--;
+    *where = value;
+}
+
+void pay(struct disk *d, int dollars) {
+    store(&d->anna, d->anna - dollars);
+    store(&d->ben, d->ben + dollars);
+}
+
+void recover(struct disk *d) {
+
+}
+
+int money(int stores) {
+    struct disk d = { 100, 50, 0, 0, 0 };
+    power = stores;
+    pay(&d, 30);
+    power = 1000;
+    recover(&d);
+    return d.anna + d.ben;
+}
+
+int ben_has(int stores) {
+    struct disk d = { 100, 50, 0, 0, 0 };
+    power = stores;
+    pay(&d, 30);
+    power = 1000;
+    recover(&d);
+    return d.ben;
+}
+'''
+solution = '''
+struct disk {
+    int anna;
+    int ben;
+    int new_anna;
+    int new_ben;
+    int ready;
+};
+
+int power;
+
+void store(int *where, int value) {
+    if (power == 0) return;
+    power--;
+    *where = value;
+}
+
+void pay(struct disk *d, int dollars) {
+    store(&d->new_anna, d->anna - dollars);
+    store(&d->new_ben, d->ben + dollars);
+    store(&d->ready, 1);
+    store(&d->anna, d->new_anna);
+    store(&d->ben, d->new_ben);
+    store(&d->ready, 0);
+}
+
+void recover(struct disk *d) {
+    if (d->ready) {
+        store(&d->anna, d->new_anna);
+        store(&d->ben, d->new_ben);
+        store(&d->ready, 0);
+    }
+}
+
+int money(int stores) {
+    struct disk d = { 100, 50, 0, 0, 0 };
+    power = stores;
+    pay(&d, 30);
+    power = 1000;
+    recover(&d);
+    return d.anna + d.ben;
+}
+
+int ben_has(int stores) {
+    struct disk d = { 100, 50, 0, 0, 0 };
+    power = stores;
+    pay(&d, 30);
+    power = 1000;
+    recover(&d);
+    return d.ben;
+}
+'''
+hints = [
+    "`pay` needs six stores: two for the note, one for the mark, two for the accounts, and one to take the mark off.",
+    "The mark has to come after the note is complete. If it came first, the power could go when there is a mark and no note.",
+    "`recover` looks at `ready`. If it is 0, there is nothing to do. If it is 1, copy the two new numbers into the accounts and take the mark off.",
+]
+note = "Six stores instead of two. That is the price, and there are ways to pay it only once for many changes. A real disk makes it harder: it may write things in another order than you asked, so a program has to wait for it to say that the note has arrived before it sets the mark."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "Ben gets his money", kind = "returns", call = { name = "ben_has", args = [100] }, value = 80 },
+    { name = "No power at all", kind = "returns", call = { name = "money", args = [0] }, value = 150 },
+    { name = "Cut after 1 store", kind = "returns", call = { name = "money", args = [1] }, value = 150 },
+    { name = "Cut after 2 stores", kind = "returns", call = { name = "money", args = [2] }, value = 150 },
+    { name = "Cut after 3 stores", kind = "returns", call = { name = "money", args = [3] }, value = 150 },
+    { name = "Cut after 4 stores", kind = "returns", call = { name = "money", args = [4] }, value = 150 },
+    { name = "Cut after 5 stores", kind = "returns", call = { name = "money", args = [5] }, value = 150 },
+]
+
+[[source]]
+fact = "Changes are written to the log first, and the log is on the disk before the data is changed. After a crash, the log is played again."
+from = "PostgreSQL Documentation, Write-Ahead Logging (WAL)"
+url = "https://www.postgresql.org/docs/current/wal-intro.html"
