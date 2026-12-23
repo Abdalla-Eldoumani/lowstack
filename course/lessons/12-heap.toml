@@ -2,6 +2,7 @@ id = "heap"
 title = "Memory you have to ask for"
 minutes = 9
 can = "get memory that outlives the function that asked for it, and give it back."
+terms = ["malloc and free", "dynamic memory", "memory leak", "realloc"]
 ideas = ["grows-in-place"]
 after = ["recursion"]
 
