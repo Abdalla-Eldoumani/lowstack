@@ -1,0 +1,27 @@
+.result {
+  display: grid;
+  gap: var(--s6);
+  max-width: 44rem;
+  padding-block: var(--s7);
+}
+.result h2 {
+  font-size: clamp(2.1rem, 1.3rem + 3vw, 3.4rem);
+}
+.result h2:focus {
+  outline: none;
+}
+.result ul {
+  display: grid;
+  gap: var(--s4);
+  padding: 0;
+  list-style: none;
+}
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s4) var(--s5);
+}
+.note {
+  padding: var(--s7) var(--edge);
+}
