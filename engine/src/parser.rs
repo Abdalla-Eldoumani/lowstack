@@ -6,6 +6,7 @@ use crate::float::show_real;
 use crate::lexer::{lex, Tok, Token};
 use crate::libc;
 use crate::order;
+use crate::program::{SCREEN, SCREEN_SIDE};
 use crate::types::*;
 use crate::Problem;
 use std::collections::HashMap;
@@ -941,6 +942,8 @@ impl Parser<'_> {
                 to_const,
                 line: sp.line,
                 defined: false,
+                within: None,
+                device: None,
             });
             self.unit.globals.len() - 1
         });
@@ -1100,6 +1103,7 @@ impl Parser<'_> {
                 self.global(name, ty, sp, st)?;
             } else if st.is_static {
                 let (is_const, to_const) = self.constness(st);
+                let within = self.unit.fns.iter().position(|f| f.name == self.fname);
                 self.unit.globals.push(Global {
                     name: name.clone(),
                     ty: ty.clone(),
@@ -1109,6 +1113,8 @@ impl Parser<'_> {
                     to_const,
                     line: sp.line,
                     defined: false,
+                    within,
+                    device: None,
                 });
                 let i = self.unit.globals.len() - 1;
                 if self.scopes.last().unwrap().contains_key(&name) {
@@ -2099,7 +2105,9 @@ impl Parser<'_> {
             );
         }
         let (l, r, t) = self.usual(l, r);
-        Ok(simplify(Expr { k: EK::Bin(bop, b(l), b(r)), ty: if cmp { Ty::Int } else { t }, sp }))
+        // A comparison stays as it is written, because `x & 4 == 0` is worth a question.
+        let e = Expr { k: EK::Bin(bop, b(l), b(r)), ty: if cmp { Ty::Int } else { t }, sp };
+        Ok(if cmp { e } else { simplify(e) })
     }
 
     /// Remainders, bits and shifts are for whole numbers.
@@ -2719,20 +2727,28 @@ impl Parser<'_> {
         if let (Some(k), Some(Sym::Typedef(t))) = (libc::STREAMS.iter().position(|s| *s == n), self.find("FILE")) {
             return Ok(cast(num(k as i64 + 1, Ty::Int, sp), t.clone().ptr()));
         }
-        if n == "errno" && self.headers.iter().any(|h| h == "errno.h") {
+        // Both are variables that nobody declares, made when a program first mentions them.
+        let ready = match n {
+            "errno" => Some(("errno.h", Ty::Int, vec![0; 4], None)),
+            "SCREEN" => Some(("board.h", Ty::UChar.array(SCREEN_SIDE).array(SCREEN_SIDE), vec![], Some(SCREEN))),
+            _ => None,
+        };
+        if let Some((_, ty, data, device)) = ready.filter(|r| self.headers.iter().any(|h| h == r.0)) {
             self.unit.globals.push(Global {
                 name: n.into(),
-                ty: Ty::Int,
-                data: vec![0; 4],
+                ty: ty.clone(),
+                data,
                 relocs: vec![],
                 is_const: false,
                 to_const: false,
                 line: 0,
                 defined: true,
+                within: None,
+                device,
             });
             let i = self.unit.globals.len() - 1;
             self.scopes[0].insert(n.into(), Sym::Global(i));
-            return Ok(Expr { k: EK::Global(i), ty: Ty::Int, sp });
+            return Ok(Expr { k: EK::Global(i), ty, sp });
         }
         if n == "__func__" && !self.fname.is_empty() {
             return Ok(self.string(self.fname.clone().into_bytes(), sp));
