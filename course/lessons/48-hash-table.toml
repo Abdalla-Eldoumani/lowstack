@@ -1,0 +1,183 @@
+id = "hash-table"
+title = "Straight to the right drawer"
+minutes = 14
+can = "build a small hash table, and say what happens when two things want the same place."
+after = ["same-text", "count-work"]
+
+[programs]
+drawers = '''
+#include <stdio.h>
+
+unsigned int hash(const char *s) {
+    unsigned int h = 5381;
+    while (*s != 0) {
+        h = h * 33 + *s;
+        s++;
+    }
+    return h;
+}
+
+int main(void) {
+    const char *words[] = {"cat", "dog", "cow", "hen", "pig"};
+    for (int i = 0; i < 5; i++) {
+        printf("%s %u\n", words[i], hash(words[i]) % 8);
+    }
+    return 0;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "A cupboard with a rule"
+text = '''
+Imagine a cupboard with 8 drawers and thousands of keys to put away. If you put them anywhere, you have to open every drawer to find one. If you sort them, you still open a few.
+
+But if there is a rule that says for every key which drawer it belongs in, you open exactly one.
+
+A **hash function** is such a rule. It takes a text, stirs all the letters together, and ends up with a number. The same text always gives the same number, and texts that look alike give numbers that do not. The remainder of a division by 8 then says which drawer it is.
+'''
+
+[[step]]
+kind = "watch"
+title = "Who goes where?"
+text = "Five animals and 8 drawers. Run it, and look for two that end up in the same one."
+program = "drawers"
+until = { line = 0 }
+notice = "The rule is good if the drawers fill up evenly. But two of the five want the same drawer all the same. This is called a collision, and you cannot avoid it. With 23 people in a room, chances are even that two of them share a birthday, although a year has 365 days."
+
+[[step]]
+kind = "read"
+title = "Occupied? Next door"
+text = '''
+The simplest way out is to try the next drawer, and the one after that, until there is a free one. After the last drawer comes the first.
+
+Looking for a key works in the same way. Go to where it belongs, and compare. If something else is in there, go one further. If you come to an empty drawer, you can stop, because the key would have been put here at the latest.
+
+That is why such a table must never be completely full. Without a single empty drawer, a search for something that is not there would go round in circles.
+'''
+
+[[step]]
+kind = "write"
+title = "Count the words"
+text = '''
+`place` gives the number of the drawer that `word` is in, or else the first free one where it could go. `count` is finished and uses it.
+
+At the moment, `place` always gives the drawer where the word would like to be, even if somebody else is in it already.
+'''
+start = '''
+#include <stdio.h>
+#include <string.h>
+
+#define SIZE 8
+
+struct entry {
+    const char *word;
+    int count;
+};
+
+struct entry table[SIZE];
+
+unsigned int hash(const char *s) {
+    unsigned int h = 5381;
+    while (*s != 0) {
+        h = h * 33 + *s;
+        s++;
+    }
+    return h;
+}
+
+int place(const char *word) {
+    int i = hash(word) % SIZE;
+    return i;
+}
+
+void count(const char *word) {
+    int i = place(word);
+    table[i].word = word;
+    table[i].count++;
+}
+
+int main(void) {
+    const char *seen[] = {"cat", "dog", "cow", "cat", "hen", "pig", "cat", "pig"};
+    const char *ask[] = {"cat", "dog", "cow", "hen", "pig", "ox"};
+    for (int i = 0; i < 8; i++) {
+        count(seen[i]);
+    }
+    for (int i = 0; i < 6; i++) {
+        printf("%s %d\n", ask[i], table[place(ask[i])].count);
+    }
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+#include <string.h>
+
+#define SIZE 8
+
+struct entry {
+    const char *word;
+    int count;
+};
+
+struct entry table[SIZE];
+
+unsigned int hash(const char *s) {
+    unsigned int h = 5381;
+    while (*s != 0) {
+        h = h * 33 + *s;
+        s++;
+    }
+    return h;
+}
+
+int place(const char *word) {
+    int i = hash(word) % SIZE;
+    while (table[i].word != NULL && strcmp(table[i].word, word) != 0) {
+        i = (i + 1) % SIZE;
+    }
+    return i;
+}
+
+void count(const char *word) {
+    int i = place(word);
+    table[i].word = word;
+    table[i].count++;
+}
+
+int main(void) {
+    const char *seen[] = {"cat", "dog", "cow", "cat", "hen", "pig", "cat", "pig"};
+    const char *ask[] = {"cat", "dog", "cow", "hen", "pig", "ox"};
+    for (int i = 0; i < 8; i++) {
+        count(seen[i]);
+    }
+    for (int i = 0; i < 6; i++) {
+        printf("%s %d\n", ask[i], table[place(ask[i])].count);
+    }
+    return 0;
+}
+'''
+hints = [
+    "Keep going while the drawer is taken by another word. A drawer is free if its `word` is `NULL`.",
+    "Two texts are compared with `strcmp`, and it gives 0 when they are the same.",
+    "Going one further is `i = (i + 1) % SIZE`. The remainder takes you from drawer 7 back to drawer 0.",
+]
+note = "Python's dictionaries, the names in a JavaScript object and the tables inside of a compiler all work along these lines. When a table gets too full, they make a larger one and put everything away again."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "Three cats, two pigs, one of the others, and no ox", kind = "prints", text = "cat 3\ndog 1\ncow 1\nhen 1\npig 2\nox 0" },
+    { name = "Nothing goes wrong on the way", kind = "clean" },
+]
+
+[[step]]
+kind = "own"
+title = "About your own table"
+text = "Three questions about the program you have just finished."
+count = 3
+
+[[source]]
+fact = "h * 33 + c with 5381 to start from was made known by Daniel J. Bernstein in the newsgroup comp.lang.c."
+from = "O. Yigit, Hash Functions, York University"
+url = "http://www.cse.yorku.ca/~oz/hash.html"
