@@ -2057,8 +2057,16 @@ impl Parser {
             }
             let from = i;
             i += 1;
-            while i < fmt.len() && matches!(fmt[i], b'-' | b'+' | b' ' | b'#' | b'0'..=b'9' | b'.' | b'l' | b'h' | b'z')
+            while i < fmt.len()
+                && matches!(fmt[i], b'-' | b'+' | b' ' | b'#' | b'0'..=b'9' | b'.' | b'*' | b'l' | b'h' | b'z')
             {
+                // A star takes the number from the arguments.
+                if fmt[i] == b'*' && !is_scan {
+                    if args.get(k).is_none_or(|a| !a.ty.is_int()) {
+                        return self.err(fsp, "The * in this format needs an int of its own, in front of the value.");
+                    }
+                    k += 1;
+                }
                 i += 1;
             }
             let Some(&c) = fmt.get(i) else {
