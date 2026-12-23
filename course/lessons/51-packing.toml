@@ -2,6 +2,7 @@ id = "packing"
 title = "A struct is not a message"
 minutes = 11
 can = "turn a number into bytes for another computer, and back."
+terms = ["serialization", "network byte order", "binary protocol", "wire format"]
 ideas = ["bytes-are-positive"]
 after = ["byte-order", "fields"]
 
