@@ -2,6 +2,7 @@ id = "conditions"
 title = "Three questions C does not ask"
 minutes = 9
 can = "spot a condition that is always true, and say which branch of an `if` really runs."
+terms = ["if and else", "relational operators", "= and ==", "dangling else"]
 ideas = ["equals-asks", "between", "every-else-runs"]
 after = ["one-line-at-a-time"]
 
