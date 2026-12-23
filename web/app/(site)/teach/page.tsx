@@ -75,7 +75,7 @@ export default function Page() {
         <h2>What comes back to you</h2>
         <div className={css.sample}>
           <p className={css.soft}>An example with invented numbers: {STUDENTS} students, one lab.</p>
-          <Beliefs ideas={BELIEVED} of={STUDENTS} />
+          <Beliefs ideas={BELIEVED} of={STUDENTS} taught={ideas} />
           <p>
             How does it know? Every wrong option was worked out by running the program the way that idea says it runs. If a student gives
             exactly that answer, the idea is a good guess, and you see how many made it.
