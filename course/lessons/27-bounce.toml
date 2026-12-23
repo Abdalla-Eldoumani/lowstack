@@ -2,6 +2,7 @@ id = "bounce"
 title = "Real buttons lie"
 minutes = 9
 can = "explain contact bounce, and read a button in a way that is not fooled by it."
+terms = ["debouncing", "contact bounce", "switches"]
 after = ["button"]
 
 [programs]
