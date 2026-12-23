@@ -1,14 +1,14 @@
-import { course, ideas } from '@/lib/content'
+import { course, ideas, listed } from '@/lib/content'
 import { Practice } from './Practice'
 
 export const metadata = {
   title: 'Practice',
-  description: 'Short questions about small programs. What you got wrong comes back first, with other names and numbers.',
+  description:
+    'Questions about small programs, and small programs to write. What you got wrong comes back first, with other names and numbers.',
 }
 
 export default function Page() {
-  const count = Object.fromEntries(
-    [...new Set(course.drills.map((d) => d.topic))].map((t) => [t, course.drills.filter((d) => d.topic === t).length]),
-  )
-  return <Practice count={count} ideas={ideas} />
+  const kinds: Record<string, number> = {}
+  for (const d of course.drills) kinds[d.topic] = (kinds[d.topic] ?? 0) + 1
+  return <Practice kinds={kinds} problems={listed} ideas={ideas} />
 }
