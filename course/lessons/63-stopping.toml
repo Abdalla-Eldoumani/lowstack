@@ -2,6 +2,7 @@ id = "stopping"
 title = "Brake before you are there"
 minutes = 13
 can = "bring something with weight to a place and let it stop there."
+terms = ["PD and PID control", "damping", "motors", "robotics"]
 after = ["thermostat"]
 
 [programs]
