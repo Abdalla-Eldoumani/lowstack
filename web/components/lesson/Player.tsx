@@ -4,12 +4,13 @@ import { Code } from '@/components/Code'
 import { Inline } from '@/components/Rich'
 import { Says } from '@/components/Says'
 import { Moment } from '@/components/Views'
-import type { Lesson, Outline, Step } from '@/lib/course'
+import type { Lesson, Listed, Named, Outline, Step } from '@/lib/course'
 import type { Idea } from '@/lib/engine'
+import { LEVELS } from '@/lib/practice'
 import { save, useSaved } from '@/lib/progress'
 import { useEngine, useRun } from '@/lib/useMachine'
 import Link from 'next/link'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { Frame } from './Frame'
 import { JobBar } from './JobBar'
 import css from './Lesson.module.css'
@@ -21,10 +22,20 @@ import { Write } from './Write'
 
 const hashStep = () => Number(window.location.hash.slice(1)) - 1
 
+interface Props {
+  lesson: Lesson
+  next: Outline | null
+  /** What it takes for granted. */
+  before: Named[]
+  /** What somebody can write once they have done it. */
+  problems: Listed[]
+}
+
 /** A lesson, one screen at a time. */
-export function Player({ lesson, next }: { lesson: Lesson; next: Outline | null }) {
+export function Player({ lesson, next, before, problems }: Props) {
   const { ready, failed, retry } = useEngine()
-  const saved = useSaved().lessons[lesson.id]
+  const { lessons } = useSaved()
+  const saved = lessons[lesson.id]
   const [at, setAt] = useState(0)
   const [moved, setMoved] = useState(false)
   const [tripped, setTripped] = useState<Idea[]>([])
@@ -75,10 +86,11 @@ export function Player({ lesson, next }: { lesson: Lesson; next: Outline | null 
         }))}
       />
       <main id="main">
+        {at === 0 && <Before lessons={before.filter((l) => !lessons[l.id]?.done)} />}
         {failed ? (
           <Frame
             title="The machine did not start"
-            text="It is a file of about one megabyte, and it did not arrive. Check your connection. Nothing you have done is lost."
+            text="Its file did not arrive. Check your connection. Nothing you have done is lost."
             lang="c"
             focus={false}
             bar={<JobBar mood="bad" job="Without the machine the lesson cannot go on." action="Try again" act={retry} />}
@@ -86,10 +98,27 @@ export function Player({ lesson, next }: { lesson: Lesson; next: Outline | null 
         ) : step ? (
           <OneStep key={at} lesson={lesson} at={at} step={step} shared={shared} done={done} caught={caught} />
         ) : (
-          <End lesson={lesson} next={next} tripped={tripped} focus={moved} />
+          <End lesson={lesson} next={next} problems={problems} tripped={tripped} focus={moved} />
         )}
       </main>
     </>
+  )
+}
+
+/** For somebody who jumped into the middle of things. */
+function Before({ lessons }: { lessons: Named[] }) {
+  if (lessons.length === 0) return null
+  return (
+    <p className={css.before}>
+      This builds on{' '}
+      {lessons.map((l, i) => (
+        <Fragment key={l.id}>
+          {i > 0 && (i === lessons.length - 1 ? ' and ' : ', ')}
+          <Link href={`/learn/${l.id}/`}>{l.title}</Link>
+        </Fragment>
+      ))}
+      . Go there first if something here looks new.
+    </p>
   )
 }
 
@@ -189,7 +218,14 @@ function Read({
   )
 }
 
-function End({ lesson, next, tripped, focus }: { lesson: Lesson; next: Outline | null; tripped: Idea[]; focus: boolean }) {
+function End({
+  lesson,
+  next,
+  problems,
+  tripped,
+  focus,
+}: Pick<Props, 'lesson' | 'next' | 'problems'> & { tripped: Idea[]; focus: boolean }) {
+  const { solved } = useSaved()
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     if (!focus) return
@@ -199,8 +235,11 @@ function End({ lesson, next, tripped, focus }: { lesson: Lesson; next: Outline |
   return (
     <div className={`page ${css.end}`}>
       <h2 ref={heading} tabIndex={-1}>
-        You can now {lesson.can}
+        You can now <Inline text={lesson.can} />
       </h2>
+      <p className={css.terms}>
+        In textbooks: <Inline text={lesson.terms.join(', ')} />.
+      </p>
       {tripped.length > 0 && (
         <section className="flow">
           <h3>What tripped you up</h3>
@@ -230,6 +269,19 @@ function End({ lesson, next, tripped, focus }: { lesson: Lesson; next: Outline |
           </Link>
         )}
       </p>
+      {problems.length > 0 && (
+        <section className="flow">
+          <h3>What you can write now</h3>
+          <ul className={css.write}>
+            {problems.map((p) => (
+              <li key={p.id} data-done={solved[p.id] ? true : undefined}>
+                <Link href={`/practice/${p.id}/`}>{p.title}</Link>
+                <span>{solved[p.id] ? 'solved' : LEVELS[p.level]}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {lesson.source.length > 0 && (
         <section className="flow">
           <h3>Where the facts in this lesson come from</h3>
