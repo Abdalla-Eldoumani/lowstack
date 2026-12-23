@@ -4,6 +4,7 @@
 
 use crate::ast::Span;
 use crate::findings::Finding;
+use crate::flow::{touches, Flow};
 use crate::isa::{callee_saved, caller_saved, Fmt, Ins, Op, A0, RA, SP};
 use crate::program::*;
 use crate::types::Ty;
@@ -215,6 +216,7 @@ pub struct Run {
     /// Assembly only: registers whose value cannot be relied on, and the call that spoiled them.
     stale: u32,
     came_from: u32,
+    pub(crate) flow: Flow,
     called: bool,
     stale_from: Option<(String, u32)>,
     // Loop detection: a hash of the state, compared at every jump backwards.
@@ -271,6 +273,7 @@ impl Run {
             copied: 0,
             stale: 0,
             came_from: 0,
+            flow: Flow::new(keep_log),
             called: false,
             stale_from: None,
             hash: 0,
@@ -642,6 +645,11 @@ impl Run {
             self.check_stale(ins);
         }
         let (a, b) = (self.reg(rs1), self.reg(rs2));
+        let at = if touches(ins) { a.wrapping_add(imm as u32) } else { 0 };
+        // The few instructions around main are not the student's.
+        if self.p.lang == Lang::C || pc < self.p.stop_at {
+            self.flow.follow((self.steps.len() as u32).saturating_sub(1), ins, at, self.p.lang);
+        }
         let (oa, ob) = (self.cells[REG_OBJ + rs1 as usize], self.cells[REG_OBJ + rs2 as usize]);
         let mut next = pc + 4;
         let flag = |v: bool| v as u32;
