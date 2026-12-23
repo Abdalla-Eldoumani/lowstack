@@ -1,5 +1,6 @@
 [[problem]]
 id = "seen-before"
+after = "count-work"
 topic = "work"
 level = 2
 title = "Who comes twice?"
@@ -47,6 +48,7 @@ checks = [
 
 [[problem]]
 id = "two-that-add-up"
+after = "count-work"
 topic = "work"
 level = 3
 title = "Two that add up"
@@ -101,6 +103,7 @@ checks = [
 
 [[problem]]
 id = "the-longest-run"
+after = "count-work"
 topic = "work"
 level = 2
 title = "The longest streak"
@@ -145,6 +148,7 @@ checks = [
 
 [[problem]]
 id = "the-favourite-letter"
+after = "count-work"
 topic = "work"
 level = 3
 title = "The favourite letter"
