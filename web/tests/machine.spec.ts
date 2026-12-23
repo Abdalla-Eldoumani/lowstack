@@ -108,3 +108,26 @@ test('nobody ends up in front of an empty page', async ({ page }) => {
   await run.click()
   await expect(page.getByText('There is no program yet.')).toBeVisible()
 })
+
+test('a game starts when it is run, and the arrow keys steer it', async ({ page }) => {
+  await page.goto('/machine/')
+  await page.getByLabel('Load an example').selectOption({ label: 'Snake' })
+  await page.getByRole('button', { name: 'Run it', exact: true }).click()
+  await expect(page.getByRole('img', { name: /^A screen of/ })).toHaveAccessibleName(/[1-9]\d* of them/)
+  await expect(page.getByText('with nobody at the buttons')).toBeVisible()
+
+  const down = page.getByRole('button', { name: 'Button 1' })
+  await page.keyboard.down('ArrowDown')
+  await expect(down).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.up('ArrowDown')
+  await expect(down).toHaveAttribute('aria-pressed', 'false')
+  // In a text they move the cursor, as they do everywhere.
+  await page.getByRole('textbox', { name: 'Your program' }).click()
+  await page.keyboard.down('ArrowDown')
+  await expect(down).toHaveAttribute('aria-pressed', 'false')
+  await page.keyboard.up('ArrowDown')
+  await accessible(page)
+
+  await page.getByRole('button', { name: 'Switch it off' }).click()
+  await expect(page.getByRole('button', { name: 'Switch it on' })).toBeVisible()
+})
