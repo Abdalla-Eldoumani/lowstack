@@ -2,6 +2,7 @@ id = "lost"
 title = "The answer that never came"
 minutes = 12
 can = "get messages across a line that loses some of them, each exactly once."
+terms = ["acknowledgement", "retransmission", "sequence numbers", "TCP", "reliable delivery"]
 after = ["framing", "static"]
 
 [programs]
