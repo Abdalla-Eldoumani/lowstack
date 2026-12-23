@@ -33,6 +33,8 @@ const TIMES = [
 const go = (id: string) => window.location.assign(`${process.env.BASE_PATH}/class/?id=${id}`)
 
 function AllClasses({ me, again }: { me: Me; again: () => void }) {
+  // Whoever comes from the page for instructors sees the form they came for first.
+  const teaches = useSearchParams().has('teach')
   const [error, setError] = useState('')
   const id = useId()
   const send = (path: string) => async (e: React.FormEvent<HTMLFormElement>) => {
@@ -45,6 +47,47 @@ function AllClasses({ me, again }: { me: Me; again: () => void }) {
       setError(said(err))
     }
   }
+  const join = (
+    <form key="join" className={`${css.part} ${css.form}`} onSubmit={send('/classes/join')}>
+      <h2>Join a class</h2>
+      <div>
+        <label htmlFor={`${id}c`}>The code from your instructor</label>
+        <input
+          id={`${id}c`}
+          name="code"
+          className="field machine"
+          autoComplete="off"
+          autoCapitalize="characters"
+          spellCheck={false}
+          maxLength={12}
+          required
+        />
+      </div>
+      <div className={css.row}>
+        <button type="submit" className={`key ${teaches ? 'second' : ''}`}>
+          Join
+        </button>
+      </div>
+    </form>
+  )
+  const teach = (
+    <form key="teach" className={`${css.part} ${css.form}`} onSubmit={send('/classes')}>
+      <h2>Teach a class</h2>
+      <div>
+        <label htmlFor={`${id}n`}>Name of the course</label>
+        <input id={`${id}n`} name="name" className="field" placeholder="Computer Organization, section 2" maxLength={120} required />
+      </div>
+      <div>
+        <label htmlFor={`${id}t`}>Term</label>
+        <input id={`${id}t`} name="term" className="field" placeholder="Winter 2027" maxLength={40} required />
+      </div>
+      <div className={css.row}>
+        <button type="submit" className={`key ${teaches ? '' : 'second'}`}>
+          Make the class
+        </button>
+      </div>
+    </form>
+  )
   return (
     <main id="main" className={`page ${css.main}`}>
       <header className={css.head}>
@@ -75,57 +118,36 @@ function AllClasses({ me, again }: { me: Me; again: () => void }) {
       <p role="alert" className={css.error}>
         {error}
       </p>
-      <div className={css.parts}>
-        <form className={`${css.part} ${css.form}`} onSubmit={send('/classes/join')}>
-          <h2>Join a class</h2>
-          <div>
-            <label htmlFor={`${id}c`}>The code from your instructor</label>
-            <input
-              id={`${id}c`}
-              name="code"
-              className="field machine"
-              autoComplete="off"
-              autoCapitalize="characters"
-              spellCheck={false}
-              maxLength={12}
-              required
-            />
-          </div>
-          <div className={css.row}>
-            <button type="submit" className="key">
-              Join
-            </button>
-          </div>
-        </form>
-        <form className={`${css.part} ${css.form}`} onSubmit={send('/classes')}>
-          <h2>Teach a class</h2>
-          <div>
-            <label htmlFor={`${id}n`}>Name of the course</label>
-            <input id={`${id}n`} name="name" className="field" placeholder="Computing Machinery, section 2" maxLength={120} required />
-          </div>
-          <div>
-            <label htmlFor={`${id}t`}>Term</label>
-            <input id={`${id}t`} name="term" className="field" placeholder="Winter 2027" maxLength={40} required />
-          </div>
-          <div className={css.row}>
-            <button type="submit" className="key second">
-              Make the class
-            </button>
-          </div>
-        </form>
-      </div>
+      <div className={css.parts}>{teaches ? [teach, join] : [join, teach]}</div>
       <Account me={me} again={again} />
     </main>
   )
 }
 
-/** Taking one's data along, and leaving. */
+/** A new password, a copy of everything, and the way out. */
 function Account({ me, again }: { me: Me; again: () => void }) {
-  const [sure, setSure] = useState(false)
+  const [open, setOpen] = useState<'password' | 'leave' | null>(null)
   const [error, setError] = useState('')
+  const [done, setDone] = useState('')
+  const id = useId()
+  const show = (what: typeof open) => {
+    setOpen(what)
+    setError('')
+    setDone('')
+  }
+  const change = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    try {
+      await api('POST', '/password', Object.fromEntries(new FormData(e.currentTarget)))
+      show(null)
+      setDone('You have a new password. Every other device has to sign in again.')
+    } catch (err) {
+      setError(said(err))
+    }
+  }
   return (
     <section className={css.part}>
-      <h2>Your data</h2>
+      <h2>Your account</h2>
       <p className="prose">
         The server keeps your name, your email, the programs you handed in and your answers in lab checks. You can take a copy, and you can
         delete all of it.
@@ -134,21 +156,56 @@ function Account({ me, again }: { me: Me; again: () => void }) {
         <a href={`${process.env.API}/me/export`} download="lowstack.json">
           Download everything about me
         </a>
-        {sure ? (
+        <button type="button" className="quiet" onClick={() => show('password')}>
+          Change my password
+        </button>
+        {open === 'leave' ? (
           <>
             <button type="button" className="key small" onClick={() => api('DELETE', '/me').then(again, (e: unknown) => setError(said(e)))}>
               Yes, delete {me.user.email} and all of it
             </button>
-            <button type="button" className="quiet" onClick={() => setSure(false)}>
+            <button type="button" className="quiet" onClick={() => show(null)}>
               Keep it
             </button>
           </>
         ) : (
-          <button type="button" className="quiet" onClick={() => setSure(true)}>
+          <button type="button" className="quiet" onClick={() => show('leave')}>
             Delete my account
           </button>
         )}
       </div>
+      {open === 'password' && (
+        <form className={css.sign} onSubmit={change}>
+          <input type="hidden" autoComplete="username" value={me.user.email} readOnly />
+          <div>
+            <label htmlFor={`${id}o`}>The password you have now</label>
+            <input id={`${id}o`} name="old" type="password" className="field" autoComplete="current-password" autoFocus required />
+          </div>
+          <div>
+            <label htmlFor={`${id}w`}>A new one</label>
+            <input
+              id={`${id}w`}
+              name="new"
+              type="password"
+              className="field"
+              autoComplete="new-password"
+              aria-describedby={`${id}h`}
+              minLength={10}
+              required
+            />
+            <small id={`${id}h`}>At least 10 characters. A few words in a row are easy to remember.</small>
+          </div>
+          <div className={css.row}>
+            <button type="submit" className="key">
+              Change it
+            </button>
+            <button type="button" className="quiet" onClick={() => show(null)}>
+              Keep the old one
+            </button>
+          </div>
+        </form>
+      )}
+      <p role="status">{done}</p>
       <p role="alert" className={css.error}>
         {error}
       </p>
