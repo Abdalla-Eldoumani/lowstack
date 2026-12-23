@@ -281,7 +281,7 @@ pub fn header_for(name: &str) -> Option<&'static str> {
     if name == "NULL" {
         return Some("stddef.h");
     }
-    if device(name).is_some() {
+    if device(name).is_some() || name == "SCREEN" {
         return Some("board.h");
     }
     match name {
