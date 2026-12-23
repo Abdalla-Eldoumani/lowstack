@@ -58,7 +58,14 @@ export function Hero() {
     <div className={`page ${css.hero}`}>
       <h1>What does this program print?</h1>
       <div className={css.two}>
-        <Code source={PROGRAM} lang="c" scopes={machine?.overview.scopes} wire={wire} now={verdict ? machine?.state(step).line : PRINT} label="The program" />
+        <Code
+          source={PROGRAM}
+          lang="c"
+          scopes={machine?.overview.scopes}
+          wire={wire}
+          now={verdict ? machine?.state(step).line : PRINT}
+          label="The program"
+        />
         <div className={css.side}>
           {verdict && q ? (
             <div className={css.said} role="status">
@@ -78,8 +85,8 @@ export function Hero() {
                 </>
               ) : (
                 <p>
-                  Follow the wires. The values cross inside <code>swap</code>, in its own variables. <code>x</code> and <code>y</code> run straight on, and
-                  nobody has touched them.
+                  Follow the wires. The values cross inside <code>swap</code>, in its own variables. <code>x</code> and <code>y</code> run
+                  straight on, and nobody has touched them.
                 </p>
               )}
               <p className={css.keys}>
@@ -110,7 +117,11 @@ export function Hero() {
                   </button>
                 </div>
                 <p id="hero-note" role="status">
-                  {failed ? 'The machine did not load. Reload the page to try again.' : empty && !given.trim() ? 'Write something first. A guess is fine.' : ''}
+                  {failed
+                    ? 'The machine did not load. Reload the page to try again.'
+                    : empty && !given.trim()
+                      ? 'Write something first. A guess is fine.'
+                      : ''}
                 </p>
               </form>
               <p className={css.what}>
