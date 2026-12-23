@@ -92,6 +92,9 @@
   border-radius: var(--r-key);
   font-size: 1.1rem;
 }
+.problem button {
+  justify-self: start;
+}
 
 @media (max-width: 64rem) {
   .main {
