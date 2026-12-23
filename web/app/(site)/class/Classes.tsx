@@ -4,6 +4,7 @@ import css from '@/components/class/class.module.css'
 import { Gate } from '@/components/class/Gate'
 import { api, type ClassView, type Me, said, useFetched, when } from '@/lib/api'
 import { Wide } from '@/components/Wide'
+import { many } from '@/lib/words'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useId, useState } from 'react'
@@ -213,6 +214,34 @@ function Account({ me, again }: { me: Me; again: () => void }) {
   )
 }
 
+/** A new term starts with the assignments of the last one. */
+function TakeOver({ from, take }: { from: Me['classes']; take: (id: string) => void }) {
+  const id = useId()
+  const [picked, setPicked] = useState(from[0]?.id ?? '')
+  if (from.length === 0) return null
+  return (
+    <form
+      className={css.row}
+      onSubmit={(e) => {
+        e.preventDefault()
+        take(picked)
+      }}
+    >
+      <label htmlFor={id}>Or take over those of</label>
+      <select id={id} className="field" value={picked} onChange={(e) => setPicked(e.target.value)}>
+        {from.map((x) => (
+          <option key={x.id} value={x.id}>
+            {x.name}, {x.term}
+          </option>
+        ))}
+      </select>
+      <button type="submit" className="key second small">
+        Take them over
+      </button>
+    </form>
+  )
+}
+
 function OneClass({ id, me }: { id: string; me: Me }) {
   const { data: c, error, again } = useFetched<ClassView>(`/classes/${encodeURIComponent(id)}`)
   const [failed, setFailed] = useState('')
@@ -270,11 +299,17 @@ function OneClass({ id, me }: { id: string; me: Me }) {
           )}
         </div>
         {c.assignments.length === 0 ? (
-          <p>
-            {c.teaches
-              ? 'None yet. Make the first one: it can be a task from our lessons, or your own.'
-              : 'Your instructor has not set any yet.'}
-          </p>
+          c.teaches ? (
+            <>
+              <p>None yet. Make the first one: it can be a task from our lessons, or your own.</p>
+              <TakeOver
+                from={me.classes.filter((x) => x.teaches && x.id !== c.id)}
+                take={(from) => act(api('POST', `/classes/${c.id}/assignments/copy`, { from }))}
+              />
+            </>
+          ) : (
+            <p>Your instructor has not set any yet.</p>
+          )
         ) : (
           <ul className={css.list}>
             {c.assignments.map((a) => (
@@ -288,7 +323,7 @@ function OneClass({ id, me }: { id: string; me: Me }) {
                       : a.mine
                         ? `you pass ${a.mine.replace('/', ' of ')} checks`
                         : 'not handed in yet',
-                    c.teaches ? (a.checked ? `${a.checked} lab checks done` : null) : a.sat ? 'lab check done' : null,
+                    c.teaches ? (a.checked ? `${many(a.checked, 'lab check')} done` : null) : a.sat ? 'lab check done' : null,
                     a.open ? 'lab check open now' : null,
                   ]
                     .filter(Boolean)
