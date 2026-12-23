@@ -4,7 +4,8 @@ import css from '@/components/class/class.module.css'
 import { Gate } from '@/components/class/Gate'
 import { Editor } from '@/components/Editor'
 import { Checks } from '@/components/lesson/Write'
-import { api, said } from '@/lib/api'
+import { Options } from '@/components/Options'
+import { api, fromField, said } from '@/lib/api'
 import { changeable, readCall, readValue } from '@/lib/calls'
 import { type Call, type Check, type Exercise, grade, type Lang, type Report } from '@/lib/engine'
 import { useEngine } from '@/lib/useMachine'
@@ -135,7 +136,7 @@ function Form({ tasks }: { tasks: Task[] }) {
         start,
         exercise: exercise(),
         hidden: task ? [] : tests.flatMap((t, i) => (t.hidden ? [i] : [])),
-        due: due ? Math.floor(new Date(due).getTime() / 1000) : null,
+        due: fromField(due),
       })
       window.location.assign(`${process.env.BASE_PATH}/assignment/?id=${made.id}`)
     } catch (err) {
@@ -155,18 +156,7 @@ function Form({ tasks }: { tasks: Task[] }) {
           <label htmlFor={`${id}k`}>Begin with</label>
           <select id={`${id}k`} className="field" value={picked} onChange={(e) => pick(Number(e.target.value))}>
             <option value={-1}>my own task</option>
-            {[...new Set(tasks.map((t) => t.group))].map((group) => (
-              <optgroup key={group} label={group}>
-                {tasks.map(
-                  (t, i) =>
-                    t.group === group && (
-                      <option key={i} value={i}>
-                        {t.name}
-                      </option>
-                    ),
-                )}
-              </optgroup>
-            ))}
+            <Options of={tasks} />
           </select>
           <small>
             {tasks.length} tasks come with a description and checks, and you can change the text. Our solutions to them are on this site, so
