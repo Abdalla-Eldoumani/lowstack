@@ -126,6 +126,9 @@ pub struct RegView {
     pub value: u32,
     /// False for what was left in it before the program began.
     pub set: bool,
+    /// For ra: the line that `ret` goes back to.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
     pub changed: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub points: Option<Points>,
@@ -271,7 +274,8 @@ impl Run {
             .map(|r| RegView {
                 name: REGS[r as usize],
                 value: self.reg(r),
-                set: r == SP || self.reg(r) != 0 && r == RA || self.flow.wrote(r, k),
+                set: self.holds(r, k),
+                note: self.way_back(r),
                 changed: regs.contains(&r),
                 points: self
                     .points(self.reg(r), self.reg_obj(r), k)
@@ -304,6 +308,23 @@ impl Run {
                 .collect(),
             done: k + 1 == self.steps.len(),
         }
+    }
+
+    /// Whether a register holds something the program can rely on. sp and ra do from the start.
+    pub(crate) fn holds(&self, r: u8, k: usize) -> bool {
+        r == SP || r == RA && self.reg(r) != 0 || self.flow.wrote(r, k)
+    }
+
+    /// Where `ret` would go right now, if `r` is the register it uses.
+    pub(crate) fn way_back(&self, r: u8) -> Option<String> {
+        let v = self.reg(r);
+        if r != RA || v == 0 {
+            return None;
+        }
+        if v == self.p.exit_at {
+            return Some("the end".into());
+        }
+        self.line_of_pc(v).map(|line| format!("line {line}"))
     }
 
     /// Frames that exist before step `k`, outermost first.
