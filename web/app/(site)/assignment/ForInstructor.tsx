@@ -65,7 +65,7 @@ export function ForInstructor({ a, again, taught }: { a: AssignmentView; again: 
           <h1>{a.title}</h1>
           <p>
             {a.due ? `Due ${when(a.due)}. ` : ''}
-            {handed} of {students.length} handed in, {checked} did the lab check.
+            {students.length > 0 && `${handed} of ${students.length} handed in, ${checked} did the lab check.`}
           </p>
         </div>
       </header>
@@ -117,7 +117,9 @@ export function ForInstructor({ a, again, taught }: { a: AssignmentView; again: 
           </p>
         </div>
         {students.length === 0 ? (
-          <p>Nobody has joined this class yet.</p>
+          <p>
+            Nobody has joined yet. The code for that is on <Link href={`/class/?id=${a.class.id}`}>the page of the class</Link>.
+          </p>
         ) : (
           <Wide label="Students">
             <table className={css.table}>
