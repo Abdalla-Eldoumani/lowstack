@@ -1,5 +1,4 @@
-import { Inline } from '@/components/Rich'
-import classes from '@/components/class/class.module.css'
+import { Beliefs } from '@/components/class/Beliefs'
 import { ideas } from '@/lib/content'
 import Link from 'next/link'
 import { Example } from './Example'
@@ -12,11 +11,11 @@ export const metadata = {
 
 /** Made up, and said to be. It shows what the page looks like, not what any class has done. */
 const STUDENTS = 24
-const BELIEVED: [id: string, students: number][] = [
-  ['by-reference', 9],
-  ['only-what-it-names', 6],
-  ['mine-after-free', 4],
-]
+const BELIEVED = Object.entries({ 'by-reference': 9, 'only-what-it-names': 6, 'mine-after-free': 4 }).map(([id, students]) => {
+  const idea = ideas.find((i) => i.id === id)
+  if (!idea) throw new Error(`there is no idea ${id}`)
+  return { idea, students }
+})
 
 export default function Page() {
   return (
@@ -58,8 +57,8 @@ export default function Page() {
           <li>
             <h3>You open the check in the lab</h3>
             <p>
-              You write a code of five letters on the board. Each student gets three questions about their own program and has a few minutes.
-              Nobody else has the same ones.
+              You write a code of five letters on the board. Each student gets three questions about their own program and has a few
+              minutes. Nobody else has the same ones.
             </p>
           </li>
           <li>
@@ -76,27 +75,7 @@ export default function Page() {
         <h2>What comes back to you</h2>
         <div className={css.sample}>
           <p className={css.soft}>An example with invented numbers: {STUDENTS} students, one lab.</p>
-          <ul className={classes.ideas}>
-            {BELIEVED.map(([id, n]) => {
-              const idea = ideas.find((i) => i.id === id)
-              if (!idea) throw new Error(`there is no idea ${id}`)
-              return (
-                <li key={id}>
-                  <q>
-                    <Inline text={idea.says} />
-                  </q>
-                  <span className={classes.boxes} role="img" aria-label={`${n} of ${STUDENTS} students`}>
-                    {Array.from({ length: STUDENTS }, (_, i) => (
-                      <i key={i} className={i < n ? classes.on : undefined} />
-                    ))}
-                  </span>
-                  <span>
-                    {n} of {STUDENTS}. <Inline text={idea.truth} />
-                  </span>
-                </li>
-              )
-            })}
-          </ul>
+          <Beliefs ideas={BELIEVED} of={STUDENTS} />
           <p>
             How does it know? Every wrong option was worked out by running the program the way that idea says it runs. If a student gives
             exactly that answer, the idea is a good guess, and you see how many made it.
@@ -109,7 +88,9 @@ export default function Page() {
         <ul className={css.limits}>
           <li>It does not watch anybody. Somebody has to be in the room, as in any lab exam.</li>
           <li>It is not a plagiarism checker. It asks whether a student understands the program, wherever it came from.</li>
-          <li>It covers the C of a first systems course and RISC-V assembly. Floating point, 64-bit integers, threads and files are missing.</li>
+          <li>
+            It covers the C of a first systems course and RISC-V assembly. Floating point, 64-bit integers, threads and files are missing.
+          </li>
           <li>It has not been used in a course yet. That is what we are looking for.</li>
         </ul>
       </section>
@@ -118,8 +99,8 @@ export default function Page() {
         <h2>Try it in one lab</h2>
         <div className={css.words}>
           <p>
-            We are four students at the University of Calgary, and this is our project in an entrepreneurship course. We would like to see it
-            used in one lab section, and to hear what is wrong with it.
+            We are four students at the University of Calgary, and this is our project in an entrepreneurship course. We would like to see
+            it used in one lab section, and to hear what is wrong with it.
           </p>
           <p>
             Students need a browser and nothing else. The server keeps their name, their email, the programs they hand in and their answers,
