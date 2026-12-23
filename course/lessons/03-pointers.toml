@@ -1,0 +1,129 @@
+id = "pointers"
+title = "Following an address"
+minutes = 8
+can = "read and change a variable through a pointer, and say which variable a line really touches."
+after = ["addresses"]
+
+[programs]
+follow = '''
+#include <stdio.h>
+
+int main(void) {
+    int price = 40;
+    int *tag = &price;
+    printf("%d\n", *tag);
+    *tag = 25;
+    printf("%d\n", price);
+    return 0;
+}
+'''
+move = '''
+#include <stdio.h>
+
+int main(void) {
+    int tea = 3;
+    int coffee = 5;
+    int *p = &tea;
+    int *q = &coffee;
+    *p = 8;
+    p = q;
+    *p = 9;
+    printf("%d %d\n", tea, coffee);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "watch"
+title = "A variable that holds an address"
+text = '''
+`int *tag` is a variable like any other. What it holds is an address.
+
+Put a star in front, `*tag`, and you follow that address to whatever is there. Step through and watch the arrow.
+'''
+program = "follow"
+until = { line = 8 }
+notice = "Line 7 never mentions `price`, and `price` changed. This is the whole point of pointers, and the reason they cause trouble: a line can change something it does not name."
+
+[[step]]
+kind = "predict"
+title = "Which one changes?"
+text = '''
+Two variables, two pointers. Take your time with line 8: there is a star in front.
+'''
+program = "move"
+ask = { kind = "changes", line = 8 }
+note = "With the star, you write where the pointer points. Without it, you change the pointer."
+
+[[step]]
+kind = "predict"
+title = "Now without the star"
+text = '''
+Line 9 looks almost the same. It does something quite different.
+'''
+program = "move"
+ask = { kind = "target", line = 9 }
+note = "Copying a pointer copies an address. Afterwards both lead to the same variable, and neither knows about the other."
+
+[[step]]
+kind = "predict"
+title = "Put it together"
+text = "You have seen every line of this one. What comes out at the end?"
+program = "move"
+ask = { kind = "prints", line = 11 }
+
+[[step]]
+kind = "write"
+title = "Double it from a distance"
+text = '''
+`main` hands your function the address of a number. Double the number.
+
+Do not return anything. The change has to be made where the number lives.
+'''
+start = '''
+#include <stdio.h>
+
+void twice(int *n) {
+
+}
+
+int main(void) {
+    int apples = 6;
+    twice(&apples);
+    printf("%d\n", apples);
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+void twice(int *n) {
+    *n = *n * 2;
+}
+
+int main(void) {
+    int apples = 6;
+    twice(&apples);
+    printf("%d\n", apples);
+    return 0;
+}
+'''
+hints = [
+    "`n` is an address. The number itself is `*n`.",
+    "You need `*n` on both sides of the `=`: once to read it, once to write it back.",
+    "`*n = *n * 2;` The first star on the right follows the pointer, the second multiplies.",
+]
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "6 becomes 12", kind = "prints", text = "12" },
+    { name = "It works for other numbers too", kind = "leaves", call = { name = "twice", args = [[-21]] }, arg = 0, want = [-42] },
+    { name = "It leaves the neighbours alone", kind = "leaves", call = { name = "twice", args = [[5, 7]] }, arg = 0, want = [10, 7] },
+]
+
+[[step]]
+kind = "own"
+title = "About your own program"
+text = "Two questions about your function, answered by running it."
+count = 2
