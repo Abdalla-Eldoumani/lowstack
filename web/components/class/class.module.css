@@ -166,6 +166,9 @@
   display: grid;
   gap: var(--s1);
 }
+.test > .kind {
+  grid-column: 1 / -1;
+}
 .test textarea {
   min-height: 3.2rem;
   font-variation-settings:
