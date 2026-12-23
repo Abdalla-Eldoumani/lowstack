@@ -15,6 +15,7 @@ services:
       context: .
       args:
         SITE_URL: https://${DOMAIN:?set DOMAIN to the address of the site}
+        CONTACT: ${CONTACT:-}
     restart: unless-stopped
     volumes:
       - data:/data
