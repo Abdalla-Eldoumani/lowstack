@@ -1,0 +1,439 @@
+//! The course as data. Nothing in it is taken on trust: `check` runs every program, works out
+//! every answer on the machine, and refuses a lesson whose own solution does not pass.
+
+use lowstack_engine::grade::{grade, Exercise};
+use lowstack_engine::ideas::idea;
+use lowstack_engine::machine::{Inputs, Limits, Run};
+use lowstack_engine::questions::{Ask, Form, Question};
+use lowstack_engine::{build, Lang};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::Path;
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Course {
+    pub units: Vec<Unit>,
+    pub lessons: Vec<Lesson>,
+    pub drills: Vec<Drill>,
+    pub sectors: Vec<Sector>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Unit {
+    pub id: String,
+    pub title: String,
+    pub intro: String,
+    pub lessons: Vec<String>,
+}
+
+fn c() -> Lang {
+    Lang::C
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Lesson {
+    pub id: String,
+    pub title: String,
+    pub minutes: u32,
+    /// Ends the sentence "After this you can".
+    pub can: String,
+    #[serde(default)]
+    pub after: Vec<String>,
+    #[serde(default = "c")]
+    pub lang: Lang,
+    #[serde(default)]
+    pub programs: BTreeMap<String, String>,
+    #[serde(rename = "step")]
+    pub steps: Vec<Step>,
+    /// Where the facts in it come from.
+    #[serde(default, rename = "source")]
+    pub sources: Vec<Source>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Source {
+    pub fact: String,
+    pub from: String,
+    pub url: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
+pub enum Step {
+    Read {
+        title: String,
+        text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        program: Option<String>,
+        /// Show the machine about to run this line.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<Stop>,
+        /// A memory address, a table, a wire: a named drawing.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        figure: Option<String>,
+    },
+    Predict {
+        title: String,
+        text: String,
+        program: String,
+        ask: Ask,
+        /// Said after answering, on top of what the machine says.
+        #[serde(default)]
+        note: String,
+        #[serde(default, skip_deserializing, skip_serializing_if = "Option::is_none")]
+        question: Option<Box<Question>>,
+    },
+    Watch {
+        title: String,
+        text: String,
+        program: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        from: Option<Stop>,
+        until: Stop,
+        notice: String,
+        #[serde(default)]
+        inputs: Inputs,
+        #[serde(default)]
+        millis: u32,
+    },
+    Write {
+        title: String,
+        text: String,
+        start: String,
+        solution: String,
+        exercise: Exercise,
+        hints: Vec<String>,
+        #[serde(default)]
+        note: String,
+        /// The starting code already passes: the task is to try things.
+        #[serde(default)]
+        open: bool,
+    },
+    Own {
+        title: String,
+        text: String,
+        count: usize,
+    },
+}
+
+/// The moment a line is about to run for the `time`th time. Line 0 is the end of the program.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Stop {
+    pub line: u32,
+    #[serde(default = "one")]
+    pub time: u32,
+}
+fn one() -> u32 {
+    1
+}
+
+/// A small program with blanks. Every filling is checked before it is published.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Drill {
+    pub id: String,
+    pub topic: String,
+    /// The idea it is after.
+    pub idea: String,
+    #[serde(default = "c")]
+    pub lang: Lang,
+    pub ask: Ask,
+    pub code: String,
+    pub fill: BTreeMap<String, Vec<String>>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Sector {
+    pub id: String,
+    pub title: String,
+    pub short: String,
+    pub what: String,
+    pub day: Vec<String>,
+    pub stages: Vec<Stage>,
+    pub asked: Asked,
+    pub honest: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Stage {
+    pub title: String,
+    pub why: String,
+    #[serde(default)]
+    pub lessons: Vec<String>,
+    /// Topics this site does not teach yet, and where to learn them.
+    #[serde(default)]
+    pub elsewhere: Vec<Link>,
+    pub build: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Link {
+    pub topic: String,
+    pub source: String,
+    #[serde(default)]
+    pub url: String,
+}
+
+/// What employers ask for, counted from postings.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Asked {
+    pub postings: u32,
+    pub counted: String,
+    pub from: String,
+    pub skills: Vec<(String, u32)>,
+}
+
+pub type Trouble = Vec<String>;
+
+fn read_all<T: serde::de::DeserializeOwned>(dir: &Path, trouble: &mut Trouble) -> Vec<T> {
+    let mut files: Vec<_> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "toml"))
+        .collect();
+    files.sort();
+    let mut out = vec![];
+    for f in files {
+        let text = std::fs::read_to_string(&f).unwrap_or_default();
+        match toml::from_str(&text) {
+            Ok(v) => out.push(v),
+            Err(e) => trouble.push(format!("{}: {e}", f.display())),
+        }
+    }
+    out
+}
+
+#[derive(Deserialize)]
+struct Units {
+    unit: Vec<Unit>,
+}
+#[derive(Deserialize)]
+struct Drills {
+    #[serde(default)]
+    drill: Vec<Drill>,
+}
+
+pub fn load(root: &Path) -> (Course, Trouble) {
+    let mut trouble = vec![];
+    let units = match std::fs::read_to_string(root.join("units.toml"))
+        .map_err(|e| e.to_string())
+        .and_then(|t| toml::from_str::<Units>(&t).map_err(|e| e.to_string()))
+    {
+        Ok(u) => u.unit,
+        Err(e) => {
+            trouble.push(format!("units.toml: {e}"));
+            vec![]
+        }
+    };
+    let lessons: Vec<Lesson> = read_all(&root.join("lessons"), &mut trouble);
+    let drills = read_all::<Drills>(&root.join("drills"), &mut trouble).into_iter().flat_map(|d| d.drill).collect();
+    let sectors = read_all(&root.join("sectors"), &mut trouble);
+    (Course { units, lessons, drills, sectors }, trouble)
+}
+
+fn trimmed(code: &str) -> String {
+    code.trim_start_matches('\n').trim_end().to_string() + "\n"
+}
+
+pub fn run(source: &str, lang: Lang, inputs: &Inputs, millis: u32) -> Result<Run, String> {
+    let p =
+        build(source, lang).map_err(|e| format!("line {}: {} {}", e.line, e.message, e.hint.unwrap_or_default()))?;
+    let limits = Limits { millis: if millis > 0 { millis } else { Limits::default().millis }, ..Limits::default() };
+    Ok(Run::new(p, inputs.clone(), limits, true))
+}
+
+/// The step at which a stop is reached.
+pub fn find(r: &Run, s: Stop) -> Option<usize> {
+    if s.line == 0 {
+        return Some(r.steps.len() - 1);
+    }
+    (0..r.steps.len() - 1).filter(|k| r.span_at(*k).line == s.line).nth(s.time as usize - 1)
+}
+
+impl Course {
+    /// Fills in the questions, and lists everything that is wrong.
+    pub fn check(&mut self) -> Trouble {
+        let mut t = vec![];
+        let ids: Vec<String> = self.lessons.iter().map(|l| l.id.clone()).collect();
+        for (i, id) in ids.iter().enumerate() {
+            if ids[..i].contains(id) {
+                t.push(format!("two lessons are called {id}"));
+            }
+            let n = self.units.iter().filter(|u| u.lessons.contains(id)).count();
+            if n != 1 {
+                t.push(format!("{id} is in {n} units"));
+            }
+        }
+        for u in &self.units {
+            t.extend(
+                u.lessons.iter().filter(|l| !ids.contains(l)).map(|l| format!("unit {}: there is no lesson {l}", u.id)),
+            );
+        }
+        for l in &mut self.lessons {
+            let id = l.id.clone();
+            t.extend(
+                l.after
+                    .iter()
+                    .filter(|a| !ids.contains(a))
+                    .map(|a| format!("{id}: there is no lesson {a} to come after")),
+            );
+            t.extend(l.check().into_iter().map(|e| format!("{id}: {e}")));
+        }
+        for d in &self.drills {
+            t.extend(d.check().into_iter().map(|e| format!("drill {}: {e}", d.id)));
+        }
+        for s in &self.sectors {
+            for l in s.stages.iter().flat_map(|g| &g.lessons).filter(|l| !ids.contains(l)) {
+                t.push(format!("sector {}: there is no lesson {l}", s.id));
+            }
+        }
+        t
+    }
+}
+
+impl Lesson {
+    fn check(&mut self) -> Trouble {
+        let mut t = vec![];
+        for code in self.programs.values_mut() {
+            *code = trimmed(code);
+        }
+        let mut last_solution: Option<(String, Lang)> = None;
+        let programs = self.programs.clone();
+        let lang = self.lang;
+        let get = |name: &str| programs.get(name).cloned().ok_or(format!("there is no program {name}"));
+        for (n, s) in self.steps.iter_mut().enumerate() {
+            let n = n + 1;
+            let mut say = |e: String| t.push(format!("step {n}: {e}"));
+            match s {
+                Step::Read { program, at, .. } => {
+                    let Some(name) = program else { continue };
+                    match get(name).and_then(|c| run(&c, lang, &Inputs::default(), 0)) {
+                        Err(e) => say(e),
+                        Ok(r) => {
+                            if at.is_some_and(|s| find(&r, s).is_none()) {
+                                say(format!("line {} is never reached", at.map_or(0, |a| a.line)));
+                            }
+                        }
+                    }
+                }
+                Step::Predict { program, ask, question, .. } => {
+                    match get(program).and_then(|c| run(&c, lang, &Inputs::default(), 0)) {
+                        Err(e) => say(e),
+                        Ok(mut r) => match r.ask(ask) {
+                            None => say(format!("the machine has no {:?} question about line {}", ask.kind, ask.line)),
+                            Some(q) => {
+                                // A typed answer needs one trap. A list to choose from needs more.
+                                let need = if matches!(q.form, Form::Text | Form::Number) { 1 } else { 2 };
+                                if q.wrong.len() < need {
+                                    say(format!("only {} wrong options for: {}", q.wrong.len(), q.prompt));
+                                }
+                                *question = Some(Box::new(q));
+                            }
+                        },
+                    }
+                }
+                Step::Watch { program, from, until, inputs, millis, .. } => {
+                    match get(program).and_then(|c| run(&c, lang, inputs, *millis)) {
+                        Err(e) => say(e),
+                        Ok(r) => {
+                            let (a, b) = (from.map_or(Some(0), |f| find(&r, f)), find(&r, *until));
+                            match (a, b) {
+                                (Some(a), Some(b)) if a < b => {}
+                                (a, b) => say(format!("cannot go from {a:?} to {b:?}")),
+                            }
+                        }
+                    }
+                }
+                Step::Write { start, solution, exercise, hints, open, .. } => {
+                    (*start, *solution) = (trimmed(start), trimmed(solution));
+                    let good = grade(solution, exercise);
+                    if let Some(p) = &good.problem {
+                        say(format!("the solution does not build: line {}: {}", p.line, p.message));
+                    }
+                    for r in good.results.iter().filter(|r| !r.passed) {
+                        say(format!("the solution fails {:?}: {}", r.name, r.detail));
+                    }
+                    if grade(start, exercise).passed != *open {
+                        say(if *open {
+                            "the open task's starting code should pass".into()
+                        } else {
+                            "the starting code already passes".to_string()
+                        });
+                    }
+                    if hints.is_empty() && !*open {
+                        say("it has no hints".into());
+                    }
+                    last_solution = Some((solution.clone(), exercise.lang));
+                }
+                Step::Own { count, .. } => match &last_solution {
+                    None => say("there is no program of the student's own before this".into()),
+                    Some((c, lang)) => match run(c, *lang, &Inputs::default(), 0) {
+                        Err(e) => say(e),
+                        Ok(mut r) => {
+                            let k = (0..4).map(|s| r.quiz(s, *count).len()).min().unwrap_or(0);
+                            if k < *count {
+                                say(format!("the solution gives only {k} questions"));
+                            }
+                        }
+                    },
+                },
+            }
+        }
+        t
+    }
+}
+
+impl Drill {
+    /// Every way to fill the blanks.
+    pub fn all(&self) -> Vec<String> {
+        let mut out = vec![trimmed(&self.code)];
+        for (name, values) in &self.fill {
+            let hole = format!("{{{{{name}}}}}");
+            out = out.iter().flat_map(|c| values.iter().map(|v| c.replace(&hole, v))).collect();
+        }
+        out
+    }
+
+    fn check(&self) -> Trouble {
+        let mut t = vec![];
+        if idea(&self.idea).is_none() {
+            t.push(format!("there is no idea {}", self.idea));
+        }
+        let all = self.all();
+        let mut hits = 0;
+        for code in &all {
+            if code.contains("{{") {
+                t.push("a blank is never filled".into());
+                break;
+            }
+            match run(code, self.lang, &Inputs::default(), 0).map(|mut r| (r.ask(&self.ask), r)) {
+                Err(e) => t.push(e),
+                Ok((None, _)) => t.push(format!("no question from:\n{code}")),
+                Ok((Some(q), _)) => {
+                    hits += q.wrong.iter().any(|w| w.idea.as_deref() == Some(&self.idea)) as usize;
+                    if q.wrong.len() < 2 {
+                        t.push(format!("too few wrong options from:\n{code}"));
+                    }
+                }
+            }
+            if t.len() > 3 {
+                break;
+            }
+        }
+        // Now and then the wrong idea happens to give the right answer. Not often.
+        if t.is_empty() && hits * 10 < all.len() * 8 {
+            t.push(format!("only {hits} of {} fillings can catch {}", all.len(), self.idea));
+        }
+        t
+    }
+}
