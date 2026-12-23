@@ -9,7 +9,6 @@ cd "$(dirname "$0")/.."
 cargo build --release --target wasm32-unknown-unknown -p lowstack-engine-wasm
 wasm-bindgen --target web --no-typescript --omit-default-module-path --out-name engine --out-dir web/generated \
   target/wasm32-unknown-unknown/release/lowstack_engine_wasm.wasm
-mkdir -p web/public/engine
-mv web/generated/engine_bg.wasm web/public/engine/engine.wasm
+mv web/generated/engine_bg.wasm web/generated/engine.wasm
 cargo run --release -q -p lowstack-course -- web/generated
-ls -l web/public/engine/engine.wasm web/generated
+ls -l web/generated
