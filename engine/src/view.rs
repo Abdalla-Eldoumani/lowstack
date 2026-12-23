@@ -1,7 +1,7 @@
 //! What a screen needs to draw one moment of a run, in the program's own names.
 
 use crate::findings::{count, Finding};
-use crate::isa::{Fmt, REGS, SP};
+use crate::isa::{Fmt, RA, REGS, SP};
 use crate::machine::{End, Obj, Run};
 use crate::program::*;
 use crate::types::Ty;
@@ -124,6 +124,8 @@ pub enum PointState {
 pub struct RegView {
     pub name: &'static str,
     pub value: u32,
+    /// False for what was left in it before the program began.
+    pub set: bool,
     pub changed: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub points: Option<Points>,
@@ -269,6 +271,7 @@ impl Run {
             .map(|r| RegView {
                 name: REGS[r as usize],
                 value: self.reg(r),
+                set: r == SP || self.reg(r) != 0 && r == RA || self.flow.wrote(r, k),
                 changed: regs.contains(&r),
                 points: self
                     .points(self.reg(r), self.reg_obj(r), k)

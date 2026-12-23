@@ -17,6 +17,8 @@ pub(crate) struct Flow {
     regs: [Places; 32],
     /// Step, where to, and where from.
     pub stores: Vec<(u32, u32, Places)>,
+    /// The step that first wrote each register, plus one. 0 means none did.
+    first: [u32; 32],
     off: bool,
 }
 
@@ -38,9 +40,17 @@ impl Flow {
     }
 
     fn put(&mut self, step: u32, to: u32, from: Places) {
+        if let Some(first) = self.first.get_mut(to as usize).filter(|f| **f == 0) {
+            *first = step + 1;
+        }
         if self.stores.len() < MOST_STORES {
             self.stores.push((step, to, from));
         }
+    }
+
+    /// Whether the program has written register `r` before step `k`.
+    pub fn wrote(&self, r: u8, k: usize) -> bool {
+        (1..=k).contains(&(self.first[r as usize] as usize))
     }
 
     /// Follows one instruction. `at` is the address a load or store uses.
