@@ -143,15 +143,16 @@ impl Run {
             let set = self.is_set(t.at, t.size);
             (self.show(&t.ty, t.at), set, (self.peek(t.at, 4), self.peek_obj(t.at)))
         };
-        let pointer = set && (t.at < 32 || matches!(t.ty, Ty::Ptr(_)));
+        let leads_to = if let Ty::Ptr(to) = &t.ty { Some(&**to) } else { None };
+        let pointer = set && (t.at < 32 || leads_to.is_some());
         let target = pointer
-            .then(|| self.points(held.0, held.1, k))
+            .then(|| self.points(held.0, held.1, k, leads_to))
             .flatten()
             .filter(|p| t.at >= 32 || p.state != PointState::Wild);
         let (text, to) = match target {
             Some(p) if p.to != "NULL" => {
                 let to = tracks.iter().find(|o| o.open && o.at >= 32 && o.at == held.0).map(|o| o.lane.id.clone());
-                (format!("→ {}", self.short_name(held.1, held.0, k)), to)
+                (format!("→ {}", self.short_name(held.1, held.0, k, leads_to)), to)
             }
             Some(p) if t.at >= 32 => (p.to, None),
             _ => (text, None),
