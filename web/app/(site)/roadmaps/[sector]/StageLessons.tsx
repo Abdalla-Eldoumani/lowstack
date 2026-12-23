@@ -2,6 +2,7 @@
 
 import type { Outline } from '@/lib/course'
 import { useSaved } from '@/lib/progress'
+import { many } from '@/lib/words'
 import Link from 'next/link'
 import css from './sector.module.css'
 
@@ -13,10 +14,10 @@ export function StageLessons({ lessons }: { lessons: Outline[] }) {
     <div className={css.lessons}>
       <h4>
         {left.length === lessons.length
-          ? `${lessons.length} lessons`
+          ? many(lessons.length, 'lesson')
           : left.length === 0
             ? 'You have done all of these lessons'
-            : `${left.length} of ${lessons.length} lessons left`}
+            : `${left.length} of ${many(lessons.length, 'lesson')} left`}
       </h4>
       <ul>
         {lessons.map((l) => (
