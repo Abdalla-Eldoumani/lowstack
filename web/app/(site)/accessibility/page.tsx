@@ -2,7 +2,8 @@ import css from '@/components/Prose.module.css'
 
 export const metadata = {
   title: 'Accessibility',
-  description: 'What we have done so that Lowstack works without a mouse, without colours and without seeing the pictures, and what is still missing.',
+  description:
+    'What we have done so that Lowstack works without a mouse, without colours and without seeing the pictures, and what is still missing.',
 }
 
 export default function Page() {
@@ -18,13 +19,15 @@ export default function Page() {
       <ul>
         <li>Everything can be done with the keyboard. In the editor, Tab makes space. Press Escape and then Tab to leave it.</li>
         <li>
-          Every step of a run is also a sentence, such as “b is now 3”, and a screen reader reads it when you move on. Memory is a table with
-          the name, the value and the address of every variable.
+          Every step of a run is also a sentence, such as “b is now 3”, and a screen reader reads it when you move on. Memory is a table
+          with the name, the value and the address of every variable.
         </li>
         <li>A colour is never the only sign. Every wire has its name next to it, and right and wrong have a mark and a word.</li>
         <li>Text and controls have a contrast of at least 4.5 to 1 in both the light and the dark version.</li>
         <li>If your device asks for less motion, runs jump to where they end instead of playing.</li>
-        <li>Text can be enlarged to 200 percent, and pages fit a phone without scrolling sideways. Code and tables scroll in their own box.</li>
+        <li>
+          Text can be enlarged to 200 percent, and pages fit a phone without scrolling sideways. Code and tables scroll in their own box.
+        </li>
       </ul>
 
       <h2>What does not work yet</h2>
@@ -32,8 +35,8 @@ export default function Page() {
         <li>The timeline has no table of its own. What it shows can be heard step by step, and not all at once.</li>
         <li>The board needs a button to be held down while something happens. That is hard with some switches and voice controls.</li>
         <li>
-          We have checked the pages with an automatic tool and with the keyboard. People who use a screen reader every day have not tried them
-          yet.
+          We have checked the pages with an automatic tool and with the keyboard. People who use a screen reader every day have not tried
+          them yet.
         </li>
       </ul>
       <p>We measure ourselves against level AA of the Web Content Accessibility Guidelines, version 2.2.</p>
