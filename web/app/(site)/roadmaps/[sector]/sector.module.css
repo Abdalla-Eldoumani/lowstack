@@ -17,6 +17,12 @@
   gap: var(--s6) var(--s7);
   align-items: end;
 }
+.name {
+  display: grid;
+  grid-template-columns: clamp(5rem, 11vw, 9rem) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s5);
+}
 .what {
   max-width: 40rem;
   margin-top: var(--s5);
@@ -178,6 +184,39 @@
   display: grid;
   gap: var(--s2);
   padding-left: 1.1rem;
+}
+
+.others {
+  display: grid;
+  gap: var(--s4);
+  padding-top: var(--s4);
+  border-top: 2px solid var(--ink);
+}
+.others h2 {
+  font-size: 1.3rem;
+}
+.others ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: var(--s3) var(--s5);
+  padding: 0;
+  list-style: none;
+}
+.others li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s3);
+}
+.others a {
+  color: var(--ink);
+  font-weight: 700;
+}
+.others a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
 }
 
 @media (max-width: 60rem) {
