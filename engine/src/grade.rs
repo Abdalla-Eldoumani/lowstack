@@ -2,9 +2,12 @@
 //! server is the one the student saw.
 
 use crate::findings::{Finding, Level};
+use crate::float::show_real;
+use crate::isa::FA0;
 use crate::lexer::{lex, Tok};
 use crate::machine::{Arg, Call, End, Inputs, Limits, Run};
-use crate::{build, Lang, Problem};
+use crate::types::Ty;
+use crate::{build_for, Lang, Problem};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -39,7 +42,7 @@ pub enum Test {
     /// A function gives this back.
     Returns {
         call: Call,
-        value: i32,
+        value: Arg,
     },
     /// A function leaves an argument like this.
     Leaves {
@@ -66,6 +69,9 @@ pub struct Report {
     pub passed: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub problem: Option<Problem>,
+    /// What the compiler finds odd. None of it costs a mark.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<Problem>,
     pub results: Vec<Outcome>,
 }
 
@@ -83,9 +89,10 @@ const TEST_LIMITS: Limits =
     Limits { steps: 200_000, instructions: 5_000_000, millis: 60_000, output: 20_000, believes: "" };
 
 pub fn grade(source: &str, ex: &Exercise) -> Report {
-    let program = match build(source, ex.lang) {
+    let given = ex.given();
+    let program = match build_for(source, ex.lang, &given) {
         Ok(p) => p,
-        Err(e) => return Report { passed: false, problem: Some(e), results: vec![] },
+        Err(e) => return Report { passed: false, problem: Some(e), warnings: vec![], results: vec![] },
     };
     let limits = Limits { millis: if ex.millis > 0 { ex.millis } else { TEST_LIMITS.millis }, ..TEST_LIMITS };
     let mut runs: Vec<(Inputs, Run)> = vec![];
@@ -100,7 +107,7 @@ pub fn grade(source: &str, ex: &Exercise) -> Report {
     for c in &ex.checks {
         let (passed, detail, open) = match &c.test {
             Test::Prints { stdin, text } => {
-                let i = go(&mut runs, Inputs { stdin: stdin.clone(), ..ex.inputs.clone() });
+                let i = go(&mut runs, Inputs { stdin: stdin.clone(), ..given.clone() });
                 let r = &runs[i].1;
                 let got = String::from_utf8_lossy(&r.out).into_owned();
                 let (ok, detail) = match stopped(r) {
@@ -110,18 +117,25 @@ pub fn grade(source: &str, ex: &Exercise) -> Report {
                 (ok, detail, Some(i))
             }
             Test::Returns { call, value } => {
-                let i = go(&mut runs, Inputs { call: Some(call.clone()), ..ex.inputs.clone() });
+                let i = go(&mut runs, Inputs { call: Some(call.clone()), ..given.clone() });
                 let r = &runs[i].1;
                 let shown = show_call(call);
                 let (ok, detail) = match (&r.end, stopped(r)) {
-                    (End::Exit { code }, None) if code == value => (true, format!("{shown} gives {value}.")),
-                    (End::Exit { code }, None) => (false, format!("{shown} should give {value}, and gives {code}.")),
+                    (End::Exit { code }, None) => {
+                        let got = r.gave_back(*code, value);
+                        let (w, g) = (show_arg(value), show_arg(&got));
+                        if alike(value, &got) {
+                            (true, format!("{shown} gives {w}."))
+                        } else {
+                            (false, format!("{shown} should give {w}, and gives {g}."))
+                        }
+                    }
                     (_, why) => (false, format!("{shown}: {}", why.unwrap_or_default())),
                 };
                 (ok, detail, Some(i))
             }
             Test::Leaves { call, arg, want } => {
-                let i = go(&mut runs, Inputs { call: Some(call.clone()), ..ex.inputs.clone() });
+                let i = go(&mut runs, Inputs { call: Some(call.clone()), ..given.clone() });
                 let r = &runs[i].1;
                 let shown = show_call(call);
                 let got = r.given(*arg, want);
@@ -129,10 +143,10 @@ pub fn grade(source: &str, ex: &Exercise) -> Report {
                     (Some(why), _) => (false, format!("{shown}: {why}")),
                     (None, Some(got)) => {
                         let (w, g) = (show_arg(want), show_arg(&got));
-                        let name = variables(call).get(*arg).copied().flatten().map(|v| v.0);
+                        let name = variables(call).get(*arg).cloned().flatten().map(|v| v.0);
                         let bare = |s: &str| s.trim_matches(['{', '}']).to_string();
                         match name {
-                            _ if w == g => (true, format!("{shown} leaves what it should.")),
+                            _ if alike(want, &got) => (true, format!("{shown} leaves what it should.")),
                             Some(n) => {
                                 let (w, g) = (bare(&w), bare(&g));
                                 (false, format!("{shown} should leave {n} at {w}, and leaves it at {g}."))
@@ -145,7 +159,7 @@ pub fn grade(source: &str, ex: &Exercise) -> Report {
                 (ok, detail, Some(i))
             }
             Test::Leds { at } => {
-                let i = go(&mut runs, ex.inputs.clone());
+                let i = go(&mut runs, given.clone());
                 let r = &runs[i].1;
                 let shown = |ms: u32| r.pins.iter().rev().find(|p| p.0 <= ms as u64 * 1000).map_or(0, |p| p.1);
                 let miss = at.iter().find(|(ms, v)| shown(*ms) != *v);
@@ -182,7 +196,7 @@ pub fn grade(source: &str, ex: &Exercise) -> Report {
     }
     if !clean.is_empty() {
         if runs.is_empty() {
-            go(&mut runs, ex.inputs.clone());
+            go(&mut runs, given.clone());
         }
         let worst = runs.iter().find_map(|(i, r)| r.findings.iter().find(|f| f.level != Level::Note).map(|f| (i, f)));
         for i in clean {
@@ -195,10 +209,17 @@ pub fn grade(source: &str, ex: &Exercise) -> Report {
             }
         }
     }
-    Report { passed: results.iter().all(|r| r.passed), problem: None, results }
+    let warnings = program.warnings.clone();
+    Report { passed: results.iter().all(|r| r.passed), problem: None, warnings, results }
 }
 
 impl Exercise {
+    /// What a run of the program is given outside of the checks, and what the questions are about.
+    /// A program that is only functions gets the first call from the checks.
+    pub fn given(&self) -> Inputs {
+        Inputs { trial: self.inputs.trial.clone().or_else(|| self.first_call()), ..self.inputs.clone() }
+    }
+
     /// The first call the checks make: what to run when the program has no main.
     pub fn first_call(&self) -> Option<Call> {
         self.checks.iter().find_map(|c| match &c.test {
@@ -211,7 +232,9 @@ impl Exercise {
 impl Run {
     /// An array or text argument as the call left it, read the way `like` is written.
     fn given(&self, arg: usize, like: &Arg) -> Option<Arg> {
-        let b = self.blocks.iter().find(|b| b.given.as_ref().is_some_and(|g| g.ends_with(&format!(" a{arg}"))))?;
+        let lists = |a: &&Arg| !matches!(a, Arg::Int(_) | Arg::Real(_));
+        let args = &self.inputs.call.as_ref()?.args;
+        let b = self.blocks.get(args.iter().take(arg).filter(lists).count()).filter(|_| args.get(arg).is_some())?;
         Some(match like {
             Arg::Text(_) => Arg::Text(
                 (0..b.size)
@@ -221,10 +244,26 @@ impl Run {
                     .collect(),
             ),
             _ => {
-                let n = self.element(arg);
-                Arg::Ints((0..b.size / n).map(|k| self.peek(b.start + n * k, n) as i32).collect())
+                let ty = self.element(arg, like);
+                let n = ty.size(&[]);
+                let at = (0..b.size / n).map(|k| b.start + n * k);
+                match ty {
+                    Ty::Double => Arg::Reals(at.map(|a| f64::from_bits(self.peek_wide(a))).collect()),
+                    Ty::Float => Arg::Reals(at.map(|a| f32::from_bits(self.peek(a, 4))).map(plain).collect()),
+                    _ => Arg::Ints(at.map(|a| self.peek(a, n) as i32).collect()),
+                }
             }
         })
+    }
+
+    /// What the function under test gave back. Numbers with a fraction come in a register of their own.
+    fn gave_back(&self, code: i32, like: &Arg) -> Arg {
+        let real = self.under_test().map_or(matches!(like, Arg::Real(_)), |t| t.ret.is_real());
+        match self.real(FA0) {
+            _ if !real => Arg::Int(code),
+            (v, true) => Arg::Real(plain(v as f32)),
+            (v, false) => Arg::Real(v),
+        }
     }
 }
 
@@ -234,6 +273,19 @@ fn say(f: &Finding) -> String {
     } else {
         f.message.clone()
     }
+}
+
+/// A `float` as the shortest number that stands for it, so 0.1f is 0.1.
+fn plain(v: f32) -> f64 {
+    v.to_string().parse().unwrap_or(v as f64)
+}
+
+/// Whether an answer is the wanted one. The order in which numbers with a fraction are added changes
+/// their last digits, so those need not agree.
+fn alike(want: &Arg, got: &Arg) -> bool {
+    let (Some(w), Some(g)) = (want.numbers(), got.numbers()) else { return show_arg(want) == show_arg(got) };
+    let near = |a: f64, b: f64| a == b || (a - b).abs() <= 1e-6 * a.abs().max(b.abs());
+    w.len() == g.len() && w.iter().zip(&g).all(|(a, b)| near(*a, *b))
 }
 
 /// Why a run did not reach its end, if it did not.
@@ -274,16 +326,20 @@ fn compare_text(want: &str, got: &str) -> (bool, String) {
 fn show_arg(a: &Arg) -> String {
     match a {
         Arg::Int(v) => v.to_string(),
+        Arg::Real(v) => show_real(*v, false),
         Arg::Ints(v) => format!("{{{}}}", v.iter().map(|v| v.to_string()).collect::<Vec<_>>().join(", ")),
+        Arg::Reals(v) => format!("{{{}}}", v.iter().map(|v| show_real(*v, false)).collect::<Vec<_>>().join(", ")),
         Arg::Text(s) => format!("{s:?}"),
     }
 }
 
-/// A block of one int is a variable that somebody points to, unless its length comes after it.
-fn variables(c: &Call) -> Vec<Option<(char, i32)>> {
+/// A block of one number is a variable that somebody points to, unless its length comes after it.
+fn variables(c: &Call) -> Vec<Option<(char, String)>> {
     let mut names = "xyzuvw".chars();
     let alone = |i: usize| match (&c.args[i], c.args.get(i + 1)) {
-        (Arg::Ints(v), next) if v.len() == 1 && !matches!(next, Some(Arg::Int(1))) => Some(v[0]),
+        (_, Some(Arg::Int(1))) => None,
+        (Arg::Ints(v), _) if v.len() == 1 => Some(v[0].to_string()),
+        (Arg::Reals(v), _) if v.len() == 1 => Some(show_real(v[0], false)),
         _ => None,
     };
     (0..c.args.len()).map(|i| alone(i).and_then(|v| Some((names.next()?, v)))).collect()
@@ -292,8 +348,12 @@ fn variables(c: &Call) -> Vec<Option<(char, i32)>> {
 /// The call as a program would write it.
 pub fn show_call(c: &Call) -> String {
     let vars = variables(c);
-    let args: Vec<String> =
-        c.args.iter().zip(&vars).map(|(a, v)| v.map_or_else(|| show_arg(a), |(n, _)| format!("&{n}"))).collect();
+    let args: Vec<String> = c
+        .args
+        .iter()
+        .zip(&vars)
+        .map(|(a, v)| v.as_ref().map_or_else(|| show_arg(a), |v| format!("&{}", v.0)))
+        .collect();
     let with: Vec<String> = vars.iter().flatten().map(|(n, v)| format!("{n} = {v}")).collect();
     let call = format!("{}({})", c.name, args.join(", "));
     match with.split_last() {
