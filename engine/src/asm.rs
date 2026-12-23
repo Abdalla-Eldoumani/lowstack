@@ -2,9 +2,9 @@
 //! wrong in terms of what the student was probably trying to write.
 
 use crate::ast::Span;
-use crate::isa::{find, hi_lo, reg, Fmt, Ins, Op, A7, RA, REGS, T6, ZERO};
+use crate::isa::{find, freg, hi_lo, reg, Fmt, Ins, Op, A7, DYN, RA, REGS, ROUND, T6, ZERO};
 use crate::program::*;
-use crate::types::Ty;
+use crate::types::{Field, StructDef, Ty};
 use crate::{libc, Lang, Problem};
 use std::collections::{HashMap, HashSet};
 
@@ -14,6 +14,7 @@ type R<T> = Result<T, Problem>;
 enum T {
     Word(String),
     Num(i64),
+    Real(f64),
     Str(Vec<u8>),
     Sym(char),
 }
@@ -43,6 +44,7 @@ enum Half {
 #[derive(Clone, Debug)]
 enum Arg {
     Reg(u8),
+    FReg(u8),
     Val(Val),
     Mem(Val, u8),
 }
@@ -63,7 +65,12 @@ struct Asm {
     lines: Vec<Line>,
     text: u32,
     data: Vec<u8>,
-    data_labels: Vec<(String, u32, u32, Ty)>,
+    /// Name, line and address.
+    data_labels: Vec<(String, u32, u32)>,
+    /// What each line of data puts where.
+    pieces: Vec<(u32, Ty)>,
+    /// Said to be functions with `.type`.
+    functions: HashSet<String>,
     words: Vec<(u32, Val)>,
     globl: HashSet<String>,
 }
@@ -97,10 +104,15 @@ fn tokens(text: &str, line: u32) -> R<Vec<Tk>> {
             }
             T::Word(text[from..i].to_string())
         } else if c.is_ascii_digit() {
-            while i < b.len() && (b[i].is_ascii_alphanumeric() || b[i] == b'_') {
+            let sign = |i: usize| matches!(b[i], b'+' | b'-') && matches!(b[i - 1], b'e' | b'E');
+            while i < b.len() && (b[i].is_ascii_alphanumeric() || matches!(b[i], b'_' | b'.') || i > from && sign(i)) {
                 i += 1;
             }
             let s = text[from..i].replace('_', "").to_ascii_lowercase();
+            if let (false, true, Ok(v)) = (s.starts_with("0x"), s.contains(['.', 'e']), s.parse()) {
+                out.push(Tk { t: T::Real(v), sp: sp(i) });
+                continue;
+            }
             let radix =
                 [("0x", 16), ("0b", 2)].iter().find_map(|(p, r)| s.strip_prefix(p).map(|d| (d.to_string(), *r)));
             let (digits, r) = radix.unwrap_or((s.clone(), 10));
@@ -122,7 +134,13 @@ fn tokens(text: &str, line: u32) -> R<Vec<Tk>> {
                         s.push(match b.get(i) {
                             Some(b'n') => b'\n',
                             Some(b't') => b'\t',
-                            Some(b'0') => 0,
+                            Some(b'r') => b'\r',
+                            // Up to three digits, as in \0 or \033.
+                            Some(b'0'..=b'7') => {
+                                let n = b[i..].iter().take(3).take_while(|c| matches!(c, b'0'..=b'7')).count();
+                                i += n - 1;
+                                b[i + 1 - n..=i].iter().fold(0u32, |v, c| v * 8 + (c - b'0') as u32) as u8
+                            }
                             Some(c) => *c,
                             None => b'\\',
                         });
@@ -198,6 +216,8 @@ pub fn assemble_program(src: &str) -> R<Program> {
         text: TEXT,
         data: vec![],
         data_labels: vec![],
+        pieces: vec![],
+        functions: HashSet::new(),
         words: vec![],
         globl: HashSet::new(),
     };
@@ -241,6 +261,10 @@ impl Asm {
                 return err(sp, "A line starts with an instruction, a directive or a label.");
             };
             let rest = &t[1..];
+            if matches!(rest.first(), Some(Tk { t: T::Sym('='), .. })) {
+                self.define(name, &rest[1..], sp, in_data, &mut waiting)?;
+                continue;
+            }
             if let Some(d) = name.strip_prefix('.') {
                 match d {
                     "text" => in_data = false,
@@ -254,23 +278,43 @@ impl Asm {
                             return errh(sp, format!(".{d} needs a name and a value."), format!("Write it like this: .{d} SIZE, 4"));
                         };
                         let more = if matches!(more.first(), Some(Tk { t: T::Sym(','), .. })) { &more[1..] } else { more };
-                        let v = self.number(more, sp)?;
-                        self.consts.insert(n.clone(), v);
+                        self.define(n.clone(), more, sp, in_data, &mut waiting)?;
+                    }
+                    // Memory for a variable without a value, wherever the line stands.
+                    "comm" => {
+                        let mut parts = rest.split(|t| t.t == T::Sym(','));
+                        let (Some([Tk { t: T::Word(n), .. }]), Some(size)) = (parts.next(), parts.next()) else {
+                            return errh(sp, ".comm needs a name and a size.", "Write it like this: .comm buffer, 16");
+                        };
+                        let to = parts.next().map_or(Ok(4), |p| self.number(p, sp))?.clamp(1, 16) as usize;
+                        self.data.resize(self.data.len().div_ceil(to) * to, 0);
+                        self.datum("zero", size, sp, &mut vec![(n.clone(), line)])?;
                     }
                     "align" | "p2align" | "balign" if in_data => {
                         let n = self.number(rest, sp)?.clamp(0, 12);
                         let to = if d == "balign" { n.max(1) as usize } else { 1 << n };
                         self.data.resize(self.data.len().div_ceil(to) * to, 0);
                     }
-                    "word" | "half" | "byte" | "ascii" | "asciz" | "string" | "space" | "zero" | "skip" => {
+                    "word" | "half" | "byte" | "ascii" | "asciz" | "string" | "space" | "zero" | "skip" | "float" | "double" => {
                         if !in_data {
                             return errh(sp, format!(".{d} puts data in memory, and this is the code section."), "Put .data on a line above it, and .text above the code.");
                         }
                         self.datum(d, rest, sp, &mut waiting)?;
                     }
-                    "align" | "p2align" | "balign" | "option" | "type" | "size" | "file" | "attribute" | "ident" => {}
+                    // What compilers write down for the linker and the debugger.
+                    "type" => {
+                        if let [Tk { t: T::Word(n), .. }, .., Tk { t: T::Word(what), .. }] = rest {
+                            if what.ends_with("function") {
+                                self.functions.insert(n.clone());
+                            }
+                        }
+                    }
+                    "align" | "p2align" | "balign" | "option" | "size" | "file" | "attribute" | "ident" => {}
+                    "local" | "weak" | "hidden" | "loc" | "addrsig" | "addrsig_sym" => {}
+                    _ if d.starts_with("cfi_") => {}
+                    "import" | "include" => return errh(sp, "A program here is one file, so nothing can be brought in.", "Paste the lines of the other file in here."),
                     "macro" => return errh(sp, "Macros are not available here.", "Write the instructions out, or make a function."),
-                    _ => return errh(sp, format!("There is no directive called .{d} here."), "The ones here are .data, .text, .globl, .word, .half, .byte, .asciz, .ascii, .space, .align and .equ."),
+                    _ => return errh(sp, format!("There is no directive called .{d} here."), "The ones here are .data, .text, .globl, .word, .half, .byte, .float, .double, .asciz, .ascii, .space, .align and .equ."),
                 }
                 continue;
             }
@@ -283,9 +327,22 @@ impl Asm {
             }
             let args = self.args(rest)?;
             let whole = Span { len: t.last().map_or(sp.len, |l| l.sp.col + l.sp.len - sp.col), ..sp };
-            let line = Line { name: name.to_ascii_lowercase(), args, sp: whole, addr: self.text };
+            let mut name = name.to_ascii_lowercase();
+            if name == "lla" {
+                name = "la".into();
+            }
+            let line = Line { name, args, sp: whole, addr: self.text };
             self.text += 4 * self.length(&line)?;
             self.lines.push(line);
+        }
+        // The streams of stdio.h, for code that asks for them by name.
+        for (i, name) in libc::STREAMS.iter().enumerate() {
+            let used =
+                |l: &Line| l.args.iter().any(|(a, _)| matches!(a, Arg::Val(Val { sym: Some(s), .. }) if s == name));
+            if !self.labels.contains_key(*name) && self.lines.iter().any(used) {
+                let value = [Tk { t: T::Num(i as i64 + 1), sp: Span { line: 1, col: 1, len: 1 } }];
+                self.datum("word", &value, value[0].sp, &mut vec![(name.to_string(), 0)])?;
+            }
         }
         if let Some((w, line)) = waiting.into_iter().next() {
             return errh(
@@ -297,6 +354,40 @@ impl Asm {
         if self.lines.is_empty() {
             return errh(Span { line: 1, col: 1, len: 1 }, "There are no instructions here yet.", "Try li a0, 5");
         }
+        Ok(())
+    }
+
+    /// `SIZE = 4`, `len = . - text`, and `here = .`, which is a label written differently.
+    fn define(
+        &mut self,
+        name: String,
+        value: &[Tk],
+        sp: Span,
+        in_data: bool,
+        waiting: &mut Vec<(String, u32)>,
+    ) -> R<()> {
+        let here = if in_data { DATA + self.data.len() as u32 } else { self.text };
+        let place = match value {
+            [Tk { t: T::Word(w), .. }]
+            | [Tk { t: T::Word(w), .. }, Tk { t: T::Sym('+'), .. }, Tk { t: T::Num(0), .. }] => w == ".",
+            _ => false,
+        };
+        if place {
+            self.label_line.insert(name.clone(), sp.line);
+            if in_data {
+                waiting.push((name, sp.line));
+            } else {
+                self.labels.insert(name, self.text);
+            }
+            return Ok(());
+        }
+        let known = |t: &Tk| match &t.t {
+            T::Word(w) if w == "." => Tk { t: T::Num(here as i64), sp: t.sp },
+            T::Word(w) => self.labels.get(w).map_or(t.clone(), |a| Tk { t: T::Num(*a as i64), sp: t.sp }),
+            _ => t.clone(),
+        };
+        let v = self.number(&value.iter().map(known).collect::<Vec<_>>(), sp)?;
+        self.consts.insert(name, v);
         Ok(())
     }
 
@@ -373,6 +464,7 @@ impl Asm {
             let sp = Span { len: last.sp.col + last.sp.len - first.sp.col, ..first.sp };
             let arg = match part {
                 [Tk { t: T::Word(w), .. }] if reg(w).is_some() => Arg::Reg(reg(w).expect("checked")),
+                [Tk { t: T::Word(w), .. }] if freg(w).is_some() => Arg::FReg(freg(w).expect("checked")),
                 [Tk { t: T::Word(w), sp }] if looks_like_reg(w) && !self.consts.contains_key(w) => {
                     return errh(
                         *sp,
@@ -414,7 +506,8 @@ impl Asm {
 
     fn datum(&mut self, d: &str, rest: &[Tk], sp: Span, waiting: &mut Vec<(String, u32)>) -> R<()> {
         let unit = match d {
-            "word" => 4,
+            "double" => 8,
+            "word" | "float" => 4,
             "half" => 2,
             _ => 1,
         };
@@ -450,6 +543,20 @@ impl Asm {
                 }
                 self.data.resize(start + n as usize, 0);
             }
+            "float" | "double" => {
+                for part in rest.split(|t| t.t == T::Sym(',')) {
+                    let v = match part {
+                        [Tk { t: T::Real(v), .. }] => *v,
+                        [Tk { t: T::Sym('-'), .. }, Tk { t: T::Real(v), .. }] => -v,
+                        _ => self.number(part, sp)? as f64,
+                    };
+                    if d == "float" {
+                        self.data.extend_from_slice(&(v as f32).to_le_bytes());
+                    } else {
+                        self.data.extend_from_slice(&v.to_le_bytes());
+                    }
+                }
+            }
             _ => {
                 for part in rest.split(|t| t.t == T::Sym(',')) {
                     let v = self.value(part, sp)?;
@@ -476,6 +583,8 @@ impl Asm {
         }
         let count = ((self.data.len() - start) / unit) as u32;
         let el = match unit {
+            8 => Ty::Double,
+            4 if d == "float" => Ty::Float,
             4 => Ty::Int,
             2 => Ty::Short,
             _ => Ty::Char,
@@ -483,9 +592,63 @@ impl Asm {
         let ty = if count == 1 { el } else { el.array(count) };
         for (w, line) in waiting.drain(..) {
             self.labels.insert(w.clone(), DATA + start as u32);
-            self.data_labels.push((w, line, DATA + start as u32, ty.clone()));
+            self.data_labels.push((w, line, DATA + start as u32));
         }
+        self.pieces.push((DATA + start as u32, ty));
         Ok(())
+    }
+
+    /// The labels in the data as variables. Each one names everything up to the next label.
+    fn variables(&self, starts: &[(u32, &str)]) -> (Vec<GlobalVar>, Vec<StructDef>) {
+        let mut structs: Vec<StructDef> = vec![];
+        // Words that are given as labels hold addresses.
+        let leads = |at: u32| {
+            let word = self.words.iter().find(|w| w.0 == at).and_then(|w| w.1.sym.as_deref());
+            word.is_some_and(|s| self.object(s, starts) != Make::Nothing)
+        };
+        let typed = |(at, ty): &(u32, Ty)| {
+            let size = ty.size(&[]);
+            let all = matches!(ty, Ty::Int) || matches!(ty, Ty::Array(el, _) if **el == Ty::Int);
+            match (ty, all && (*at..at + size).step_by(4).all(leads)) {
+                (Ty::Array(_, n), true) => (*at, Ty::Void.ptr().array(*n)),
+                (_, true) => (*at, Ty::Void.ptr()),
+                _ => (*at, ty.clone()),
+            }
+        };
+        let pieces: Vec<(u32, Ty)> = self.pieces.iter().map(typed).collect();
+        let globals = self.data_labels.iter().map(|(name, line, addr)| {
+            let end = self.data_labels.iter().map(|l| l.2).filter(|a| a > addr).min().unwrap_or(u32::MAX);
+            let mine: Vec<_> = pieces.iter().filter(|p| (*addr..end).contains(&p.0)).collect();
+            let parts = |ty: &Ty| match ty {
+                Ty::Array(el, n) => ((**el).clone(), *n),
+                ty => (ty.clone(), 1),
+            };
+            let (first, _) = parts(&mine[0].1);
+            let alike = mine.iter().all(|p| parts(&p.1).0 == first)
+                && mine.windows(2).all(|w| w[0].0 + w[0].1.size(&[]) == w[1].0);
+            let ty = match mine.as_slice() {
+                [(_, ty)] => ty.clone(),
+                all if alike => first.array(all.iter().map(|p| parts(&p.1).1).sum()),
+                all => {
+                    let field = |(at, ty): &&(u32, Ty)| Field {
+                        name: format!("+{}", at - addr),
+                        ty: ty.clone(),
+                        off: at - addr,
+                    };
+                    let (last, ty) = all.last().expect("more than one");
+                    structs.push(StructDef {
+                        fields: all.iter().map(field).collect(),
+                        size: last + ty.size(&[]) - addr,
+                        align: 1,
+                        complete: true,
+                        ..StructDef::default()
+                    });
+                    Ty::Struct(structs.len() - 1)
+                }
+            };
+            GlobalVar { name: name.clone(), size: ty.size(&structs), ty, addr: *addr, line: *line }
+        });
+        (globals.collect(), structs)
     }
 
     /// How many machine instructions a line becomes.
@@ -500,11 +663,11 @@ impl Asm {
                 }
             }
             ("la", _) => 2,
-            (n, [_, (Arg::Val(Val { sym: Some(_), .. }), _)])
-                if matches!(find(n), Some((_, Fmt::Load | Fmt::Store))) =>
-            {
-                2
-            }
+            (
+                n,
+                [_, (Arg::Val(Val { sym: Some(_), .. }), _)]
+                | [_, (Arg::Val(Val { sym: Some(_), .. }), _), (Arg::Reg(_), _)],
+            ) if matches!(find(n), Some((_, Fmt::Load | Fmt::Store | Fmt::FLoad | Fmt::FStore))) => 2,
             _ => 1,
         })
     }
@@ -528,6 +691,16 @@ impl Asm {
                     called.insert(s);
                 }
             }
+        }
+        called.extend(self.functions.iter().map(|s| s.as_str()));
+        // A function can also be called through its address. Names with a dot are places inside one.
+        if self.lines.iter().any(|l| l.name == "jalr") {
+            let taken = self.lines.iter().filter(|l| l.name == "la").filter_map(|l| match l.args.last() {
+                Some((Arg::Val(v), _)) => v.sym.as_deref(),
+                _ => None,
+            });
+            let stored = self.words.iter().filter_map(|(_, v)| v.sym.as_deref());
+            called.extend(taken.chain(stored).filter(|s| !s.starts_with('.')));
         }
         let user_end = self.text;
         let mut starts: Vec<(u32, &str)> = self
@@ -569,6 +742,8 @@ impl Asm {
         for (a, _) in &starts {
             meta[((a - TEXT) / 4) as usize].starts = true;
         }
+        // A program that never sets a7 cannot mean to ask with it.
+        let asks_in_a0 = !ins.iter().any(|i| i.writes() == A7);
         let stop_at = TEXT + 4 * ins.len() as u32;
         ins.push(Ins::new(Op::Ebreak, 0, 0, 0, 0));
         let entry = stop_at + 4;
@@ -629,6 +804,7 @@ impl Asm {
             data[i..i + 4].copy_from_slice(&a.to_le_bytes());
             data_ptrs.push((*at, self.object(v.sym.as_deref().unwrap_or(""), &starts)));
         }
+        let (globals, structs) = self.variables(&starts);
         Ok(Program {
             lang: Lang::Asm,
             source: src.to_string(),
@@ -649,21 +825,12 @@ impl Asm {
             entry: if main.or(top.map(|_| TEXT)).is_some() { entry } else { TEXT },
             exit_at: entry + 4,
             stop_at,
+            asks_in_a0,
             funcs,
-            globals: self
-                .data_labels
-                .iter()
-                .map(|(n, line, a, ty)| GlobalVar {
-                    name: n.clone(),
-                    ty: ty.clone(),
-                    addr: *a,
-                    size: ty.size(&[]),
-                    line: *line,
-                })
-                .collect(),
+            globals,
             data,
             strings: vec![],
-            structs: vec![],
+            structs,
             narrow: vec![],
             warnings: vec![],
         })
@@ -753,9 +920,28 @@ impl Asm {
         };
         let mut push = |op, rd, rs1, rs2, imm| out.push(Ins::new(op, rd, rs1, rs2, imm));
         let a: Vec<&Arg> = l.args.iter().map(|a| &a.0).collect();
-        use Arg::{Mem, Reg, Val as V};
+        use Arg::{FReg, Mem, Reg, Val as V};
+        // `rtz` at the end of an instruction says how to round.
+        let mode = match a.last() {
+            Some(V(Val { sym: Some(s), .. })) => ROUND.iter().position(|r| r == s && !r.is_empty()),
+            _ => None,
+        };
+        let a = if mode.is_some() { &a[..a.len() - 1] } else { &a[..] };
+        let rounds = mode.map_or(DYN, |m| m as i32);
         // Pseudo-instructions first: some share a name with a real one but take fewer operands.
-        match (n, a.as_slice()) {
+        match (n, a) {
+            ("fmv.s", [FReg(d), FReg(s)]) => push(Op::FsgnjS, *d, *s, *s, 0),
+            ("fmv.d", [FReg(d), FReg(s)]) => push(Op::FsgnjD, *d, *s, *s, 0),
+            ("fneg.s", [FReg(d), FReg(s)]) => push(Op::FsgnjnS, *d, *s, *s, 0),
+            ("fneg.d", [FReg(d), FReg(s)]) => push(Op::FsgnjnD, *d, *s, *s, 0),
+            ("fabs.s", [FReg(d), FReg(s)]) => push(Op::FsgnjxS, *d, *s, *s, 0),
+            ("fabs.d", [FReg(d), FReg(s)]) => push(Op::FsgnjxD, *d, *s, *s, 0),
+            ("fmv.s.x", [FReg(d), Reg(s)]) => push(Op::FmvWX, *d, *s, 0, 0),
+            ("fmv.x.s", [Reg(d), FReg(s)]) => push(Op::FmvXW, *d, *s, 0, 0),
+            ("fgt.s", [Reg(d), FReg(s), FReg(t)]) => push(Op::FltS, *d, *t, *s, 0),
+            ("fgt.d", [Reg(d), FReg(s), FReg(t)]) => push(Op::FltD, *d, *t, *s, 0),
+            ("fge.s", [Reg(d), FReg(s), FReg(t)]) => push(Op::FleS, *d, *t, *s, 0),
+            ("fge.d", [Reg(d), FReg(s), FReg(t)]) => push(Op::FleD, *d, *t, *s, 0),
             ("nop", []) => push(Op::Addi, 0, 0, 0, 0),
             ("ret", []) => push(Op::Jalr, 0, RA, 0, 0),
             ("li", [Reg(d), V(v)]) => {
@@ -798,32 +984,49 @@ impl Asm {
             ("ble", [Reg(s), Reg(t), V(v)]) => push(Op::Bge, 0, *t, *s, jump(v, true)?),
             ("bgtu", [Reg(s), Reg(t), V(v)]) => push(Op::Bltu, 0, *t, *s, jump(v, true)?),
             ("bleu", [Reg(s), Reg(t), V(v)]) => push(Op::Bgeu, 0, *t, *s, jump(v, true)?),
-            ("j" | "tail" | "b", [V(v)]) => push(Op::Jal, 0, 0, 0, jump(v, false)?),
             ("jr", [Reg(s)]) => push(Op::Jalr, 0, *s, 0, 0),
             ("jalr", [Reg(s)]) => push(Op::Jalr, RA, *s, 0, 0),
-            ("call" | "jal", [V(v)]) => {
+            ("call" | "jal" | "j" | "tail" | "b", [V(v)]) => {
+                let link = if matches!(n, "call" | "jal") { RA } else { ZERO };
                 let name = v.sym.as_deref().unwrap_or("");
-                if !self.labels.contains_key(name) {
-                    if let Some(i) = libc::index(name) {
+                let off = match libc::index(name).filter(|_| !self.labels.contains_key(name)) {
+                    Some(i) => {
                         let f = libc::LIB[i].name;
                         let k = library.iter().position(|x| *x == f).unwrap_or_else(|| {
                             library.push(f);
                             library.len() - 1
                         });
                         // Library functions sit after the start-up code, two instructions each.
-                        let at = user_end + 16 + 8 * k as u32;
-                        push(Op::Jal, RA, 0, 0, at as i32 - here as i32);
-                        return Ok(());
+                        (user_end + 16 + 8 * k as u32) as i32 - here as i32
                     }
-                }
-                push(Op::Jal, RA, 0, 0, jump(v, false)?);
+                    None => jump(v, false)?,
+                };
+                push(Op::Jal, link, 0, 0, off);
             }
             _ => {
                 if let Some((_, shape)) = PSEUDO.iter().find(|p| p.0 == n) {
                     return want(shape);
                 }
                 let Some((op, fmt)) = find(n) else { return unknown(n, l.sp) };
-                match (fmt, a.as_slice()) {
+                match (fmt, a) {
+                    (Fmt::FFF, [FReg(d), FReg(s), FReg(t)]) => push(op, *d, *s, *t, rounds),
+                    (Fmt::XFF, [Reg(d), FReg(s), FReg(t)]) => push(op, *d, *s, *t, 0),
+                    (Fmt::FF, [FReg(d), FReg(s)]) => push(op, *d, *s, 0, rounds),
+                    (Fmt::XF, [Reg(d), FReg(s)]) => push(op, *d, *s, 0, rounds),
+                    (Fmt::FX, [FReg(d), Reg(s)]) => push(op, *d, *s, 0, rounds),
+                    (Fmt::FLoad, [FReg(d), Mem(v, s)]) => push(op, *d, *s, 0, imm(v, -2048, 2047)?),
+                    (Fmt::FStore, [FReg(t), Mem(v, s)]) => push(op, 0, *s, *t, imm(v, -2048, 2047)?),
+                    // `fld ft0, label, t0` names the register to work the address out in.
+                    (Fmt::FLoad | Fmt::FStore, [FReg(r), V(v), rest @ ..]) if v.sym.is_some() && rest.len() < 2 => {
+                        let t = if let [Reg(t)] = rest { *t } else { T6 };
+                        let (hi, lo) = hi_lo(self.address(v, here)? as i32);
+                        push(Op::Lui, t, 0, 0, hi);
+                        if fmt == Fmt::FLoad {
+                            push(op, *r, t, 0, lo);
+                        } else {
+                            push(op, 0, t, *r, lo);
+                        }
+                    }
                     (Fmt::R, [Reg(d), Reg(s), Reg(t)]) => push(op, *d, *s, *t, 0),
                     (Fmt::I, [Reg(d), Reg(s), V(v)]) => push(op, *d, *s, 0, imm(v, -2048, 2047)?),
                     (Fmt::Shift, [Reg(d), Reg(s), V(v)]) => push(op, *d, *s, 0, imm(v, 0, 31)?),
@@ -845,6 +1048,13 @@ impl Asm {
                     (Fmt::Jalr, [Reg(d), Mem(v, s)]) => push(op, *d, *s, 0, imm(v, -2048, 2047)?),
                     (Fmt::Jalr, [Reg(d), Reg(s), V(v)]) => push(op, *d, *s, 0, imm(v, -2048, 2047)?),
                     (Fmt::Sys, _) => push(op, 0, 0, 0, 0),
+                    (Fmt::FFF, _) => return want("fd, fs1, fs2"),
+                    (Fmt::XFF, _) => return want("rd, fs1, fs2"),
+                    (Fmt::FF, _) => return want("fd, fs"),
+                    (Fmt::XF, _) => return want("rd, fs"),
+                    (Fmt::FX, _) => return want("fd, rs"),
+                    (Fmt::FLoad, _) => return want("fd, offset(rs1)"),
+                    (Fmt::FStore, _) => return want("fs, offset(rs1)"),
                     (Fmt::R, _) => return want("rd, rs1, rs2"),
                     (Fmt::I, _) => return want("rd, rs1, number"),
                     (Fmt::Shift, _) => return want("rd, rs1, amount"),
@@ -870,6 +1080,9 @@ const PSEUDO: &[(&str, &str)] = &[
     ("blez", "rs, label"), ("bgtz", "rs, label"), ("bgt", "rs1, rs2, label"), ("ble", "rs1, rs2, label"),
     ("bgtu", "rs1, rs2, label"), ("bleu", "rs1, rs2, label"), ("j", "label"), ("tail", "label"),
     ("jr", "rs"), ("call", "label"), ("ret", "with nothing after it"), ("nop", "with nothing after it"),
+    ("fmv.s", "fd, fs"), ("fmv.d", "fd, fs"), ("fneg.s", "fd, fs"), ("fneg.d", "fd, fs"), ("fabs.s", "fd, fs"),
+    ("fabs.d", "fd, fs"), ("fmv.s.x", "fd, rs"), ("fmv.x.s", "rd, fs"), ("fgt.s", "rd, fs1, fs2"),
+    ("fgt.d", "rd, fs1, fs2"), ("fge.s", "rd, fs1, fs2"), ("fge.d", "rd, fs1, fs2"),
 ];
 
 fn looks_like_reg(w: &str) -> bool {
