@@ -43,7 +43,7 @@ at = { line = 17 }
 kind = "predict"
 title = "Eight letters, and a claim of seventeen"
 text = '''
-The second question also contains eight letters. But whoever sent it says that there are seventeen. What is sent back?
+The second question also contains eight letters. But whoever sent it says that there are seventeen.
 '''
 program = "echo"
 ask = { kind = "prints", line = 10, time = 2 }
