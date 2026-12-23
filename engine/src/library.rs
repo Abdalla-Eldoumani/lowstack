@@ -2,16 +2,34 @@
 //! through the same checks as the program does.
 
 use crate::findings::{count, Finding};
-use crate::isa::{A0, A7, SP};
+use crate::float::show_real;
+use crate::isa::{A0, A7, F, FA0, RA, SP};
 use crate::libc::{self, LIB};
 use crate::machine::{End, Obj, Res, Run};
-use crate::program::Meta;
+use crate::program::{Meta, PointKind};
 
 const NO_BASE: u8 = 255;
 /// `EOF`, and what several functions return for "none".
 const MINUS_ONE: u32 = u32::MAX;
+/// What `time` says when a program begins: 15 January 2027. The same every time, so that a run can
+/// be repeated.
+const BEGAN: u32 = 1_800_000_000;
+
+/// A few bytes of memory on their way somewhere else, with what is known about them.
+struct Lifted {
+    at: u32,
+    size: u32,
+    value: u32,
+    obj: u32,
+    unset: u32,
+}
 
 impl Run {
+    /// Number `i` among the arguments with a fraction, for the functions that name them.
+    fn real_arg(&self, i: u8) -> f64 {
+        self.real(FA0 + i).0
+    }
+
     /// Argument `i`: in a register up to a7, then on the stack.
     fn arg(&self, i: u8) -> (u32, u32) {
         if i < 8 {
@@ -26,17 +44,33 @@ impl Run {
             let i = libc::index(&self.p.funcs[f].name).expect("only library functions are entered this way");
             return self.library(LIB[i].name);
         }
-        let n = self.reg(A7) as i32;
-        let (a, obj) = self.arg(0);
+        // The code that ends a program after main always uses a7.
+        let first = (self.p.asks_in_a0 && self.came_from < self.p.stop_at) as u8;
+        let n = self.reg(if first == 1 { A0 } else { A7 }) as i32;
+        let (a, obj) = self.arg(first);
         let text = match n {
             1 => (a as i32).to_string().into_bytes(),
+            2 | 3 => {
+                let v = self.freg(FA0);
+                let v = if n == 2 { f32::from_bits(v as u32) as f64 } else { f64::from_bits(v) };
+                show_real(v, n == 2).into_bytes()
+            }
+            6 | 7 => {
+                self.skip_spaces()?;
+                let (v, used) = parse_real(&self.inputs.stdin.as_bytes()[self.input_at..], n == 6).unwrap_or((0.0, 0));
+                self.input_at += used;
+                self.set_real(FA0, v, n == 6);
+                return Ok(());
+            }
             4 => self.text(a, obj, u32::MAX, "print string")?,
             11 => vec![a as u8],
             34 => format!("{a:#010x}").into_bytes(),
             35 => format!("{a:#034b}").into_bytes(),
             36 => a.to_string().into_bytes(),
             5 => {
-                let v = self.scan_int(10)?.unwrap_or(0);
+                self.skip_spaces()?;
+                let (v, n) = parse_int(&self.inputs.stdin.as_bytes()[self.input_at..], 10).unwrap_or((0, 0));
+                self.input_at += n;
                 self.set_reg(A0, v as u32, 0);
                 return Ok(());
             }
@@ -44,6 +78,21 @@ impl Run {
                 let c = self.next_input()?.map_or(MINUS_ONE, |c| c as u32);
                 self.set_reg(A0, c, 0);
                 return Ok(());
+            }
+            8 => {
+                let s = self.typed_line(self.arg(first + 1).0)?;
+                return self.put_text(a, obj, &s, "read string");
+            }
+            // The two that Linux has, for a file that is always the terminal.
+            63 | 64 => {
+                let ((at, obj), (most, _)) = (self.arg(first + 1), self.arg(first + 2));
+                let s = if n == 64 {
+                    (0..most.min(0x10000)).map(|i| self.byte(at + i, obj)).collect::<Res<Vec<u8>>>()?
+                } else {
+                    self.typed_line(most.min(0x10000) + 1)?
+                };
+                self.set_reg(A0, s.len() as u32, 0);
+                return if n == 64 { self.print(&s) } else { self.put(at, obj, &s, "read") };
             }
             9 => {
                 let line = self.line();
@@ -110,8 +159,67 @@ impl Run {
                 self.print(&[ch])?;
                 ch as u32
             }
+            "fprintf" => {
+                self.stream(a, false, name)?;
+                let s = self.format(b, bo, 2, name)?;
+                self.print(&s)?;
+                s.len() as u32
+            }
+            "fwrite" => {
+                self.stream(self.arg(3).0, false, name)?;
+                let s =
+                    (0..b.saturating_mul(c).min(0x10000)).map(|i| self.byte(a + i, ao)).collect::<Res<Vec<u8>>>()?;
+                self.print(&s)?;
+                c
+            }
+            "fputs" => {
+                self.stream(b, false, name)?;
+                let s = self.text(a, ao, u32::MAX, name)?;
+                self.print(&s)?;
+                s.len() as u32
+            }
+            "fputc" | "putc" => {
+                self.stream(b, false, name)?;
+                self.print(&[ch])?;
+                ch as u32
+            }
+            "fflush" => 0,
+            "perror" => {
+                let mut s = self.text(a, ao, u32::MAX, name)?;
+                s.extend_from_slice(format!(": {}\n", libc::error_words(self.errno())).as_bytes());
+                return self.print(&s);
+            }
             "getchar" => self.next_input()?.map_or(MINUS_ONE, |c| c as u32),
-            "scanf" => self.scan(a, ao)?,
+            "fgetc" | "getc" => {
+                self.stream(a, true, name)?;
+                self.next_input()?.map_or(MINUS_ONE, |c| c as u32)
+            }
+            "fgets" => {
+                self.stream(c, true, name)?;
+                let s = self.typed_line(b)?;
+                if !s.is_empty() {
+                    return self.put_text(a, ao, &s, name);
+                }
+                0
+            }
+            "feof" => {
+                self.stream(a, true, name)?;
+                letter(self.dry)
+            }
+            "scanf" => self.scan(a, ao, 1, name)?,
+            "fscanf" => {
+                self.stream(a, true, name)?;
+                self.scan(b, bo, 2, name)?
+            }
+            "sscanf" => {
+                // The text stands in for what somebody types.
+                let text = String::from_utf8_lossy(&self.text(a, ao, u32::MAX, name)?).into_owned();
+                let kept = (std::mem::replace(&mut self.inputs.stdin, text), self.input_at, self.inputs.wait, self.dry);
+                (self.input_at, self.inputs.wait) = (0, false);
+                let n = self.scan(b, bo, 2, name);
+                (self.inputs.stdin, self.input_at, self.inputs.wait, self.dry) = kept;
+                n?
+            }
             "malloc" | "calloc" => {
                 let size = if name == "calloc" { a.saturating_mul(b) } else { a };
                 let line = self.line();
@@ -130,6 +238,16 @@ impl Run {
                 self.free(a);
                 return Ok(());
             }
+            "strerror" => {
+                let words = libc::error_words(a).as_bytes();
+                let holds = |(at, n): &(u32, u32)| {
+                    *n as usize == words.len() + 1
+                        && words.iter().zip(*at..).all(|(c, at)| self.peek(at, 1) == *c as u32)
+                };
+                let i = self.p.strings.iter().position(holds).expect("the parser stores these texts");
+                self.set_reg(A0, self.p.strings[i].0, Obj::Str(i as u32).pack());
+                return Ok(());
+            }
             "strdup" => {
                 let s = self.text(a, ao, u32::MAX, name)?;
                 let line = self.line();
@@ -142,10 +260,57 @@ impl Run {
                 return Ok(());
             }
             "exit" => return Err(self.end_with(End::Exit { code: a as i32 })),
-            "abs" => (a as i32).wrapping_abs() as u32,
-            "atoi" => {
+            "abort" => return Err(self.end_with(End::Exit { code: 134 })),
+            "abs" | "labs" => (a as i32).wrapping_abs() as u32,
+            "atoi" | "atol" => {
                 let s = self.text(a, ao, u32::MAX, name)?;
                 parse_int(&s, 10).map_or(0, |(v, _)| v as u32)
+            }
+            "strtol" | "strtoul" => {
+                let s = self.text(a, ao, u32::MAX, name)?;
+                let (v, n) = parse_int(&s, c).unwrap_or((0, 0));
+                if b != 0 {
+                    self.check(b, 4, true, bo, NO_BASE, Meta::default())?;
+                    self.write(b, 4, a + n as u32, ao);
+                }
+                let most = if name == "strtol" { i32::MAX as i64 } else { u32::MAX as i64 };
+                let fits = v.clamp(i32::MIN as i64, most);
+                if fits != v {
+                    self.fail(libc::ERANGE);
+                }
+                fits as u32
+            }
+            "atof" | "strtod" => {
+                let s = self.text(a, ao, u32::MAX, name)?;
+                let (v, n) = parse_real(&s, false).unwrap_or((0.0, 0));
+                if name == "strtod" && b != 0 {
+                    self.check(b, 4, true, bo, NO_BASE, Meta::default())?;
+                    self.write(b, 4, a + n as u32, ao);
+                }
+                self.set_real(FA0, v, false);
+                self.flow.forget(F + FA0);
+                return Ok(());
+            }
+            "difftime" => {
+                self.set_real(FA0, a as i32 as f64 - b as i32 as f64, false);
+                return Ok(());
+            }
+            "isnan" => letter(self.real_arg(0).is_nan()),
+            "isinf" => letter(self.real_arg(0).is_infinite()),
+            "qsort" => return self.sort(),
+            "bsearch" => return self.find_in_order(),
+            "time" => {
+                let now = BEGAN + (self.micros / 1_000_000) as u32;
+                self.clock_read = true;
+                if a != 0 {
+                    self.check(a, 4, true, ao, NO_BASE, Meta::default())?;
+                    self.write(a, 4, now, 0);
+                }
+                now
+            }
+            "clock" => {
+                self.clock_read = true;
+                self.micros as u32
             }
             "rand" => {
                 // The generator printed in the C standard.
@@ -181,16 +346,53 @@ impl Run {
                 let i = (0..x.len().max(y.len())).find(|i| at(&x, *i) != at(&y, *i)).unwrap_or(x.len());
                 (at(&x, i) - at(&y, i)) as u32
             }
-            "strchr" => {
+            "strchr" | "strrchr" | "strstr" | "strpbrk" => {
                 let mut s = self.text(a, ao, u32::MAX, name)?;
-                s.push(0);
-                match s.iter().position(|x| *x == b as u8) {
-                    Some(i) => {
-                        self.set_reg(A0, a + i as u32, ao);
-                        return Ok(());
+                let hit = match name {
+                    "strstr" => {
+                        let w = self.text(b, bo, u32::MAX, name)?;
+                        (0..=s.len()).find(|i| s[*i..].starts_with(&w))
                     }
-                    None => 0,
+                    "strpbrk" => {
+                        let any = self.text(b, bo, u32::MAX, name)?;
+                        s.iter().position(|x| any.contains(x))
+                    }
+                    _ => {
+                        s.push(0);
+                        let same = |x: &u8| *x == b as u8;
+                        if name == "strchr" {
+                            s.iter().position(same)
+                        } else {
+                            s.iter().rposition(same)
+                        }
+                    }
+                };
+                return self.give_place(hit.map(|i| (a + i as u32, ao)));
+            }
+            "strspn" | "strcspn" => {
+                let s = self.text(a, ao, u32::MAX, name)?;
+                let set = self.text(b, bo, u32::MAX, name)?;
+                s.iter().take_while(|x| set.contains(x) == (name == "strspn")).count() as u32
+            }
+            "strtok" => {
+                let (at, obj) = if a == 0 { self.rest } else { (a, ao) };
+                let any = self.text(b, bo, u32::MAX, name)?;
+                let s = if at == 0 { vec![] } else { self.text(at, obj, u32::MAX, name)? };
+                let Some(from) = s.iter().position(|c| !any.contains(c)) else {
+                    self.rest = (0, 0);
+                    return self.give_place(None);
+                };
+                let to = s[from..].iter().position(|c| any.contains(c)).map(|n| from + n);
+                if let Some(to) = to {
+                    self.put(at + to as u32, obj, &[0], name)?;
                 }
+                self.rest = to.map_or((0, 0), |to| (at + to as u32 + 1, obj));
+                return self.give_place(Some((at + from as u32, obj)));
+            }
+            "memchr" => {
+                self.range(a, ao, c, false, name)?;
+                let hit = (0..c).find(|k| self.peek(a + k, 1) == b & 255);
+                return self.give_place(hit.map(|k| (a + k, ao)));
             }
             "memcpy" | "memmove" => {
                 if name == "memcpy" && c > 0 && a != b && a.abs_diff(b) < c {
@@ -219,6 +421,12 @@ impl Run {
             "isspace" => letter(ch.is_ascii_whitespace() || ch == 11),
             "isupper" => letter(ch.is_ascii_uppercase()),
             "islower" => letter(ch.is_ascii_lowercase()),
+            "isxdigit" => letter(ch.is_ascii_hexdigit()),
+            "ispunct" => letter(ch.is_ascii_punctuation()),
+            "isprint" => letter(ch.is_ascii_graphic() || ch == b' '),
+            "isgraph" => letter(ch.is_ascii_graphic()),
+            "iscntrl" => letter(ch.is_ascii_control()),
+            "isblank" => letter(ch == b' ' || ch == b'\t'),
             "toupper" => ch.to_ascii_uppercase() as u32,
             "tolower" => ch.to_ascii_lowercase() as u32,
             "assert" => {
@@ -234,11 +442,65 @@ impl Run {
                 self.board = true;
                 return Ok(());
             }
-            _ => unreachable!("every library function is handled"),
+            _ => {
+                self.maths(name);
+                return Ok(());
+            }
         };
         self.set_reg(A0, result, 0);
         self.flow.forget(A0);
         Ok(())
+    }
+
+    fn maths(&mut self, name: &str) {
+        let single = name.ends_with('f');
+        let (x, y) = (self.real_arg(0), self.real_arg(1));
+        let base = if single { name.trim_end_matches('f') } else { name };
+        let v = match base {
+            "sqrt" => libm::sqrt(x),
+            "fabs" => x.abs(),
+            "floor" => libm::floor(x),
+            "ceil" => libm::ceil(x),
+            "round" => libm::round(x),
+            "trunc" => libm::trunc(x),
+            "sin" => libm::sin(x),
+            "cos" => libm::cos(x),
+            "tan" => libm::tan(x),
+            "asin" => libm::asin(x),
+            "acos" => libm::acos(x),
+            "atan" => libm::atan(x),
+            "sinh" => libm::sinh(x),
+            "cosh" => libm::cosh(x),
+            "tanh" => libm::tanh(x),
+            "exp" => libm::exp(x),
+            "log" => libm::log(x),
+            "log10" => libm::log10(x),
+            "log2" => libm::log2(x),
+            "cbrt" => libm::cbrt(x),
+            "pow" => libm::pow(x, y),
+            "fmod" => libm::fmod(x, y),
+            "atan2" => libm::atan2(x, y),
+            "hypot" => libm::hypot(x, y),
+            "fmin" => libm::fmin(x, y),
+            "fmax" => libm::fmax(x, y),
+            _ => unreachable!("every library function is handled"),
+        };
+        let two = libc::index(name).is_some_and(|i| LIB[i].sig.len() == 3);
+        if v.is_infinite() && x.is_finite() && !(two && y.is_infinite()) {
+            self.fail(libc::ERANGE);
+        }
+        if v.is_nan() && !x.is_nan() && !(two && y.is_nan()) {
+            self.fail(libc::EDOM);
+            let given =
+                if two { format!("{}, {}", show_real(x, single), show_real(y, single)) } else { show_real(x, single) };
+            self.push_finding(Finding::error(
+                "no-answer",
+                format!("{name}({given}) has no answer, so this gives nan."),
+                "nan means \"not a number\", and whatever is worked out with it is nan too. Check the value before the call.".into(),
+            ));
+        }
+        self.set_real(FA0, v, single);
+        self.flow.blend(F + FA0, if two { F + FA0 + 1 } else { 0 });
     }
 
     // ---- memory, through the checks
@@ -352,27 +614,114 @@ impl Run {
 
     /// Moves bytes along with what is known about them: which are set, and which are pointers.
     fn move_bytes(&mut self, to: u32, from: u32, n: u32) {
-        let whole = to.is_multiple_of(4) && from.is_multiple_of(4);
-        let step = if whole { 4 } else { 1 };
-        let mut at: Vec<(u32, u32)> = vec![];
-        let mut k = 0;
-        while k < n {
-            let size = if n - k >= step { step } else { 1 };
-            at.push((k, size));
-            k += size;
+        let lifted = self.lift(from, n, to.is_multiple_of(4) && from.is_multiple_of(4));
+        self.put_down(to, lifted);
+    }
+
+    fn lift(&self, from: u32, n: u32, whole: bool) -> Vec<Lifted> {
+        let mut out = vec![];
+        let mut at = 0;
+        while at < n {
+            let size = if whole && n - at >= 4 { 4 } else { 1 };
+            let unset = (0..size).filter(|b| !self.is_set(from + at + b, 1)).fold(0, |m, b| m | 1 << b);
+            let obj = if size == 4 { self.peek_obj(from + at).pack() } else { 0 };
+            out.push(Lifted { at, size, value: self.peek(from + at, size), obj, unset });
+            at += size;
         }
-        if to > from {
-            at.reverse();
-        }
-        for (k, size) in at {
-            let v = self.peek(from + k, size);
-            let obj = if size == 4 { self.peek_obj(from + k).pack() } else { 0 };
-            let unset: Vec<u32> = (0..size).filter(|b| !self.is_set(from + k + b, 1)).collect();
-            self.write(to + k, size, v, obj);
-            for b in unset {
-                self.set_bits(to + k + b, 1, false);
+        out
+    }
+
+    fn put_down(&mut self, to: u32, bytes: Vec<Lifted>) {
+        for Lifted { at, size, value, obj, unset } in bytes {
+            self.write(to + at, size, value, obj);
+            for b in (0..size).filter(|b| unset >> b & 1 == 1) {
+                self.set_bits(to + at + b, 1, false);
             }
         }
+    }
+
+    // ---- functions that call back
+
+    /// Calls a function of the program with two pointers, from inside a library function.
+    fn compare(&mut self, f: u32, a: (u32, u32), b: (u32, u32), again: Option<u32>) -> Res<i32> {
+        let (back, ra, me, depth) = (self.pc, self.reg(RA), self.in_library.take(), self.frames_live());
+        self.set_reg(A0, a.0, a.1);
+        self.set_reg(A0 + 1, b.0, b.1);
+        self.set_reg(RA, back, 0);
+        self.pc = f;
+        self.arrive(f, back);
+        while self.pc != back || self.frames_live() > depth {
+            self.instruction()?;
+        }
+        let answer = self.reg(A0) as i32;
+        self.set_reg(RA, ra, 0);
+        self.in_library = me;
+        // What happens next is the work of the line with the call.
+        if let Some(p) = again {
+            self.begin_step(p, back, self.top_frame());
+        }
+        Ok(answer)
+    }
+
+    /// The point to go back to after each call of the function that a line hands to the library.
+    fn again(&self) -> Option<u32> {
+        let here = self.steps.last()?.point as usize;
+        let parent = self.p.points.get(here)?.parent;
+        let mine = |q: &crate::program::Point| q.kind == PointKind::Resume && q.parent == parent;
+        self.p.points.iter().position(mine).map(|i| i as u32)
+    }
+
+    /// `qsort`: takes each item in turn and slides it back to its place among those before it, so
+    /// items that compare equal stay in order.
+    fn sort(&mut self) -> Res<()> {
+        let ((base, obj), (n, _), (size, _), (f, _)) = (self.arg(0), self.arg(1), self.arg(2), self.arg(3));
+        self.range(base, obj, n.saturating_mul(size), true, "qsort")?;
+        let again = self.again();
+        let whole = base.is_multiple_of(4) && size.is_multiple_of(4);
+        for i in 1..n {
+            let item = base + i * size;
+            let (mut lo, mut hi) = (0, i);
+            while lo < hi {
+                let mid = (lo + hi) / 2;
+                if self.compare(f, (base + mid * size, obj), (item, obj), again)? > 0 {
+                    hi = mid;
+                } else {
+                    lo = mid + 1;
+                }
+            }
+            if lo < i {
+                let to = base + lo * size;
+                let (held, row) = (self.lift(item, size, whole), self.lift(to, (i - lo) * size, whole));
+                self.put_down(to + size, row);
+                self.put_down(to, held);
+            }
+        }
+        Ok(())
+    }
+
+    fn find_in_order(&mut self) -> Res<()> {
+        let (key, (base, obj), (n, _), (size, _)) = (self.arg(0), self.arg(1), self.arg(2), self.arg(3));
+        let (f, _) = self.arg(4);
+        self.range(base, obj, n.saturating_mul(size), false, "bsearch")?;
+        let again = self.again();
+        let (mut lo, mut hi) = (0, n);
+        while lo < hi {
+            let mid = (lo + hi) / 2;
+            let at = base + mid * size;
+            match self.compare(f, key, (at, obj), again)? {
+                0 => return self.give_place(Some((at, obj))),
+                c if c < 0 => hi = mid,
+                _ => lo = mid + 1,
+            }
+        }
+        self.give_place(None)
+    }
+
+    /// Returns a pointer into something that exists, or NULL.
+    fn give_place(&mut self, at: Option<(u32, u32)>) -> Res<()> {
+        let (at, obj) = at.unwrap_or((0, 0));
+        self.set_reg(A0, at, obj);
+        Ok(())
     }
 
     // ---- the heap
@@ -381,6 +730,7 @@ impl Run {
         match p {
             Some(i) => self.set_reg(A0, self.blocks[i as usize].start, Obj::Block(i).pack()),
             None => {
+                self.fail(libc::ENOMEM);
                 self.push_finding(Finding::note(
                     "no-room",
                     "There is no memory left, so this gives back NULL.".into(),
@@ -443,6 +793,16 @@ impl Run {
 
     // ---- input
 
+    /// What is typed up to the end of the line, if it leaves room for one more.
+    fn typed_line(&mut self, room: u32) -> Res<Vec<u8>> {
+        let mut s = Vec::new();
+        while (s.len() as i32) < room as i32 - 1 && s.last() != Some(&b'\n') {
+            let Some(c) = self.next_input()? else { break };
+            s.push(c);
+        }
+        Ok(s)
+    }
+
     fn next_input(&mut self) -> Res<Option<u8>> {
         self.stir();
         match self.inputs.stdin.as_bytes().get(self.input_at).copied() {
@@ -451,8 +811,32 @@ impl Run {
                 Ok(Some(c))
             }
             None if self.inputs.wait => Err(self.end_with(End::Input)),
-            None => Ok(None),
+            None => {
+                self.dry = true;
+                Ok(None)
+            }
         }
+    }
+    /// The next character, which stays where it is.
+    fn see_input(&mut self) -> Res<Option<u8>> {
+        let c = self.next_input()?;
+        self.input_at -= c.is_some() as usize;
+        Ok(c)
+    }
+    /// Whether this is a stream that `who` can use.
+    fn stream(&mut self, at: u32, reads: bool, who: &str) -> Res<()> {
+        let named = libc::STREAMS.get((at as usize).wrapping_sub(1));
+        if named.is_some() && (at == 1) == reads {
+            return Ok(());
+        }
+        let message = match named {
+            Some(s) if reads => format!("{who} reads, and {s} is for printing."),
+            Some(s) => format!("{who} prints, and {s} is for reading."),
+            None => format!("{who} is not given a stream here."),
+        };
+        let detail = "There are three: stdin is what somebody types, stdout is the screen, and stderr is the screen again, for messages about problems.";
+        self.push_finding(Finding::stop("stream", message, detail.into()));
+        Err(self.end_with(End::Fault))
     }
     fn skip_spaces(&mut self) -> Res<bool> {
         loop {
@@ -466,20 +850,11 @@ impl Run {
             }
         }
     }
-    fn scan_int(&mut self, radix: u32) -> Res<Option<i32>> {
-        if !self.skip_spaces()? {
-            return Ok(None);
-        }
-        let rest = &self.inputs.stdin.as_bytes()[self.input_at..];
-        Ok(parse_int(rest, radix).map(|(v, n)| {
-            self.input_at += n;
-            v
-        }))
-    }
 
-    fn scan(&mut self, at: u32, obj: u32) -> Res<u32> {
-        let f = self.text(at, obj, u32::MAX, "scanf")?;
-        let (mut i, mut arg, mut done) = (0, 1u8, 0u32);
+    /// Reads input as the format asks, and stores it where the arguments from `arg` on point to.
+    fn scan(&mut self, at: u32, obj: u32, mut arg: u8, who: &str) -> Res<u32> {
+        let f = self.text(at, obj, u32::MAX, who)?;
+        let (mut i, mut done) = (0, 0u32);
         while i < f.len() {
             let c = f[i];
             i += 1;
@@ -490,58 +865,96 @@ impl Run {
                 }
                 continue;
             }
-            if c != b'%' {
-                if !self.skip_spaces()? {
-                    break;
-                }
-                if self.next_input()? != Some(c) {
-                    self.input_at -= 1;
-                    break;
-                }
-                continue;
-            }
-            let mut width = 0;
-            while i < f.len() && (f[i].is_ascii_digit() || matches!(f[i], b'l' | b'h')) {
-                if f[i].is_ascii_digit() {
-                    width = width * 10 + (f[i] - b'0') as u32;
+            let skips = c == b'%' && f.get(i) == Some(&b'*');
+            i += skips as usize;
+            let (mut width, mut size, mut wide) = (0usize, 4, false);
+            while let (b'%', Some(m)) = (c, f.get(i)) {
+                match m {
+                    b'0'..=b'9' => width = width * 10 + (m - b'0') as usize,
+                    b'h' => size /= 2,
+                    b'l' => wide = true,
+                    b'z' => {}
+                    _ => break,
                 }
                 i += 1;
             }
-            let Some(&conv) = f.get(i) else { break };
-            i += 1;
-            let (to, to_obj) = self.arg(arg);
-            arg += 1;
-            match conv {
-                b'c' => {
-                    let Some(c) = self.next_input()? else { return Ok(if done == 0 { MINUS_ONE } else { done }) };
-                    self.put(to, to_obj, &[c], "scanf")?;
+            let conv = if c == b'%' { f.get(i).copied().unwrap_or(b'%') } else { 0 };
+            i += (c == b'%') as usize;
+            if !matches!(conv, 0 | b'c' | b'[') {
+                self.skip_spaces()?;
+            }
+            let Some(next) = self.see_input()? else { return Ok(if done == 0 { MINUS_ONE } else { done }) };
+            if matches!(conv, 0 | b'%') {
+                if next != c {
+                    break;
                 }
-                b's' => {
-                    if !self.skip_spaces()? {
-                        return Ok(if done == 0 { MINUS_ONE } else { done });
+                self.input_at += 1;
+                continue;
+            }
+            let most = if width == 0 { usize::MAX } else { width };
+            let rest = self.inputs.stdin.as_bytes()[self.input_at..].to_vec();
+            let (to, to_obj) = if skips { (0, 0) } else { self.arg(arg) };
+            arg += !skips as u8;
+            let used = match conv {
+                b'c' => {
+                    let n = width.max(1).min(rest.len());
+                    if !skips {
+                        self.put(to, to_obj, &rest[..n], who)?;
                     }
-                    let mut s = Vec::new();
-                    while width == 0 || (s.len() as u32) < width {
-                        match self.inputs.stdin.as_bytes().get(self.input_at) {
-                            Some(c) if !c.is_ascii_whitespace() => s.push(*c),
-                            _ => break,
+                    n
+                }
+                b's' | b'[' => {
+                    let not = conv == b'[' && f.get(i) == Some(&b'^');
+                    i += not as usize;
+                    let from = i;
+                    if conv == b'[' {
+                        // A ] right at the start stands for itself.
+                        i += 1 + f[(i + 1).min(f.len())..].iter().take_while(|c| **c != b']').count();
+                    }
+                    let set = &f[from.min(f.len())..i.min(f.len())];
+                    i += (conv == b'[') as usize;
+                    let fits = |c: &u8| match conv {
+                        b's' => !c.is_ascii_whitespace(),
+                        _ => in_set(set, *c) != not,
+                    };
+                    let n = rest.iter().take(most).take_while(|c| fits(c)).count();
+                    if n == 0 {
+                        break;
+                    }
+                    if !skips {
+                        self.put_text(to, to_obj, &rest[..n], who)?;
+                    }
+                    n
+                }
+                b'f' | b'e' | b'g' | b'F' | b'E' | b'G' => {
+                    let Some((v, n)) = parse_real(&rest[..rest.len().min(most)], !wide) else { break };
+                    if !skips {
+                        self.check(to, if wide { 8 } else { 4 }, true, to_obj, NO_BASE, Meta::default())?;
+                        if wide {
+                            self.write_wide(to, v.to_bits());
+                        } else {
+                            self.write(to, 4, (v as f32).to_bits(), 0);
                         }
-                        self.input_at += 1;
                     }
-                    self.put_text(to, to_obj, &s, "scanf")?;
+                    n
                 }
                 _ => {
-                    let before = self.input_at;
-                    let v = self.scan_int(if conv == b'x' { 16 } else { 10 })?;
-                    let Some(v) = v else {
-                        let empty = self.inputs.stdin.len() <= self.input_at.max(before);
-                        return Ok(if done == 0 && empty { MINUS_ONE } else { done });
+                    let radix = match conv {
+                        b'x' | b'X' | b'p' => 16,
+                        b'o' => 8,
+                        b'i' => 0,
+                        _ => 10,
                     };
-                    self.check(to, 4, true, to_obj, NO_BASE, Meta::default())?;
-                    self.write(to, 4, v as u32, 0);
+                    let Some((v, n)) = parse_int(&rest[..rest.len().min(most)], radix) else { break };
+                    if !skips {
+                        self.check(to, size, true, to_obj, NO_BASE, Meta::default())?;
+                        self.write(to, size, v as u32, 0);
+                    }
+                    n
                 }
-            }
-            done += 1;
+            };
+            self.input_at += used;
+            done += !skips as u32;
         }
         Ok(done)
     }
@@ -551,7 +964,7 @@ impl Run {
     fn format(&mut self, at: u32, obj: u32, first: u8, who: &str) -> Res<Vec<u8>> {
         let f = self.text(at, obj, u32::MAX, who)?;
         let mut out = Vec::new();
-        let (mut i, mut arg) = (0, first);
+        let (mut i, mut words) = (0, Words(first));
         while i < f.len() {
             if f[i] != b'%' {
                 out.push(f[i]);
@@ -571,14 +984,10 @@ impl Run {
                 }
                 i += 1;
             }
-            let mut next = |r: &Run| {
-                arg = arg.saturating_add(1);
-                r.arg(arg - 1)
-            };
             let mut number = |r: &Run, i: &mut usize| {
                 if f.get(*i) == Some(&b'*') {
                     *i += 1;
-                    return Some(next(r).0 as i32);
+                    return Some(words.next(r).0 as i32);
                 }
                 let from = *i;
                 while f.get(*i).is_some_and(|c| c.is_ascii_digit()) {
@@ -608,25 +1017,28 @@ impl Run {
                 out.push(b'%');
                 continue;
             }
-            let (v, vo) = next(self);
+            let real = matches!(conv, b'f' | b'F' | b'e' | b'E' | b'g' | b'G');
+            let wide = if real { words.next_real(self) } else { 0.0 };
+            let (v, vo) = if real { (1, 0) } else { words.next(self) };
             let narrow = |v: u32| match short {
                 1 => (v as i16 as u32, v as u16 as u32),
                 2 => (v as i8 as u32, v as u8 as u32),
                 _ => (v, v),
             };
+            let sign = |minus: bool| match (minus, plus, space) {
+                (true, ..) => "-",
+                (_, true, _) => "+",
+                (_, _, true) => " ",
+                _ => "",
+            };
             let (sign, mut digits) = match conv {
                 b'd' | b'i' => {
                     let v = narrow(v).0 as i32;
-                    let sign = if v < 0 {
-                        "-"
-                    } else if plus {
-                        "+"
-                    } else if space {
-                        " "
-                    } else {
-                        ""
-                    };
-                    (sign, v.unsigned_abs().to_string().into_bytes())
+                    (sign(v < 0), v.unsigned_abs().to_string().into_bytes())
+                }
+                _ if real => {
+                    let minus = wide.is_sign_negative() && !wide.is_nan();
+                    (sign(minus), real_text(wide.abs(), conv, precision.unwrap_or(6), alt).into_bytes())
                 }
                 b'u' => ("", narrow(v).1.to_string().into_bytes()),
                 b'x' => (if alt && v != 0 { "0x" } else { "" }, format!("{:x}", narrow(v).1).into_bytes()),
@@ -655,7 +1067,7 @@ impl Run {
                 out.resize(out.len() + pad, b' ');
                 continue;
             }
-            if zero && is_number && precision.is_none() {
+            if zero && (is_number && precision.is_none() || real && wide.is_finite()) {
                 digits.splice(0..0, std::iter::repeat_n(b'0', pad));
                 pad = 0;
             }
@@ -667,14 +1079,105 @@ impl Run {
     }
 }
 
-/// The number at the start of `s`, and how many characters it takes.
-fn parse_int(s: &[u8], radix: u32) -> Option<(i32, usize)> {
+/// The arguments that the format of printf goes through, counted in words.
+struct Words(u8);
+
+impl Words {
+    fn next(&mut self, r: &Run) -> (u32, u32) {
+        self.0 = self.0.saturating_add(1);
+        r.arg(self.0 - 1)
+    }
+    /// A double takes two words, and starts at an even one.
+    fn next_real(&mut self, r: &Run) -> f64 {
+        self.0 = self.0.saturating_add(self.0 % 2);
+        let (lo, hi) = (self.next(r).0, self.next(r).0);
+        f64::from_bits(lo as u64 | (hi as u64) << 32)
+    }
+}
+
+/// What `%f`, `%e` and `%g` make of a number that is not negative.
+fn real_text(v: f64, conv: u8, precision: usize, alt: bool) -> String {
+    let lower = conv.to_ascii_lowercase();
+    // 1.5e0 the way C writes it, 1.5e+00.
+    let with_power = |p: usize| {
+        let s = format!("{v:.p$e}");
+        let (digits, power) = s.split_once('e').expect("written with a power");
+        let power: i32 = power.parse().expect("a whole number");
+        (digits.to_string(), power)
+    };
+    let power_text = |n: i32| format!("e{}{:02}", if n < 0 { '-' } else { '+' }, n.abs());
+    let short = |s: String| {
+        if alt || !s.contains('.') {
+            s
+        } else {
+            s.trim_end_matches('0').trim_end_matches('.').to_string()
+        }
+    };
+    let text = match lower {
+        _ if v.is_nan() => "nan".into(),
+        _ if v.is_infinite() => "inf".into(),
+        b'f' => format!("{v:.precision$}"),
+        b'e' => {
+            let (digits, n) = with_power(precision);
+            digits + &power_text(n)
+        }
+        _ => {
+            let p = precision.max(1);
+            let (digits, n) = with_power(p - 1);
+            if n < -4 || n >= p as i32 {
+                short(digits) + &power_text(n)
+            } else {
+                short(format!("{v:.0$}", (p as i32 - 1 - n) as usize))
+            }
+        }
+    };
+    let text = if alt && precision == 0 && lower == b'f' && v.is_finite() { text + "." } else { text };
+    if conv == lower {
+        text
+    } else {
+        text.to_ascii_uppercase()
+    }
+}
+
+/// The number with a fraction at the start of `s`, and how many characters it takes.
+fn parse_real(s: &[u8], single: bool) -> Option<(f64, usize)> {
+    let from = s.iter().take_while(|c| c.is_ascii_whitespace()).count();
+    let digits = |i: usize| s[i.min(s.len())..].iter().take_while(|c| c.is_ascii_digit()).count();
+    let sign = |i: usize| matches!(s.get(i), Some(b'-' | b'+')) as usize;
+    let mut i = from + sign(from);
+    let whole = digits(i);
+    i += whole;
+    let part = if s.get(i) == Some(&b'.') { digits(i + 1) } else { 0 };
+    if whole + part == 0 {
+        return None;
+    }
+    i += (s.get(i) == Some(&b'.')) as usize + part;
+    if matches!(s.get(i), Some(b'e' | b'E')) {
+        let at = i + 1 + sign(i + 1);
+        if digits(at) > 0 {
+            i = at + digits(at);
+        }
+    }
+    let text = std::str::from_utf8(&s[from..i]).ok()?;
+    let v = if single { text.parse::<f32>().ok()? as f64 } else { text.parse().ok()? };
+    Some((v, i))
+}
+
+/// The number at the start of `s`, and how many characters it takes. Radix 0 goes by how it is written.
+fn parse_int(s: &[u8], radix: u32) -> Option<(i64, usize)> {
     let mut i = s.iter().take_while(|c| c.is_ascii_whitespace()).count();
     let neg = s.get(i) == Some(&b'-');
     if neg || s.get(i) == Some(&b'+') {
         i += 1;
     }
-    if radix == 16 && s[i.min(s.len())..].starts_with(b"0x") {
+    let hex = matches!(s[i..], [b'0', b'x' | b'X', d, ..] if d.is_ascii_hexdigit());
+    let radix = match radix {
+        0 if hex => 16,
+        0 if s.get(i) == Some(&b'0') => 8,
+        r @ 2..=36 => r,
+        _ => 10,
+    };
+    if radix == 16 && hex {
         i += 2;
     }
     let from = i;
@@ -683,5 +1186,11 @@ fn parse_int(s: &[u8], radix: u32) -> Option<(i32, usize)> {
         v = v.saturating_mul(radix as i64).saturating_add(d as i64);
         i += 1;
     }
-    (i > from).then_some((if neg { -v } else { v } as i32, i))
+    (i > from).then_some((if neg { -v } else { v }, i))
+}
+
+/// Whether the inside of a `%[a-z_]` has room for `c`.
+fn in_set(set: &[u8], c: u8) -> bool {
+    let range = |w: &[u8]| w[1] == b'-' && (w[0]..=w[2]).contains(&c);
+    set.contains(&c) || set.windows(3).any(range)
 }
