@@ -94,5 +94,7 @@ fieldset:disabled .choice.wrong {
   border-left: 4px solid var(--ink);
   font-size: 1.15rem;
   font-weight: 650;
-  font-variation-settings: 'MONO' 0, 'CASL' 1;
+  font-variation-settings:
+    'MONO' 0,
+    'CASL' 1;
 }
