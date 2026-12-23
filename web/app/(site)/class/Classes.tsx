@@ -2,19 +2,23 @@
 
 import css from '@/components/class/class.module.css'
 import { Gate } from '@/components/class/Gate'
-import { api, type ClassView, type Me, said, useFetched, useParam, when } from '@/lib/api'
+import { api, type ClassView, type Me, said, useFetched, when } from '@/lib/api'
 import { Wide } from '@/components/Wide'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { useId, useState } from 'react'
 
 export function Classes() {
-  const id = useParam('id')
-  if (id === undefined) return <main id="main" className={`page ${css.main}`} />
   return (
     <Gate why="Classes are where you hand in programs and take lab checks. Everything else on Lowstack works without an account.">
-      {(me, again) => (id ? <OneClass key={id} id={id} me={me} /> : <AllClasses me={me} again={again} />)}
+      {(me, again) => <OneOrAll me={me} again={again} />}
     </Gate>
   )
+}
+
+function OneOrAll({ me, again }: { me: Me; again: () => void }) {
+  const id = useSearchParams().get('id')
+  return id ? <OneClass key={id} id={id} me={me} /> : <AllClasses me={me} again={again} />
 }
 
 /** What letters from an accessibility office usually ask for. */
