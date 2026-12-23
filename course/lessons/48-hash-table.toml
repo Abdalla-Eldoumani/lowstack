@@ -44,7 +44,7 @@ title = "Who goes where?"
 text = "Five animals and 8 drawers. Run it, and look for two that end up in the same one."
 program = "drawers"
 until = { line = 0 }
-notice = "The rule is good if the drawers fill up evenly. But two of the five want the same drawer all the same. This is called a collision, and you cannot avoid it. With 23 people in a room, chances are even that two of them share a birthday, although a year has 365 days."
+notice = "The rule is good if the drawers fill up evenly, and even so two of the five want the same one. This is called a collision, and you cannot avoid it. With 23 people in a room, chances are even that two of them share a birthday, although a year has 365 days."
 
 [[step]]
 kind = "read"
@@ -52,7 +52,7 @@ title = "Occupied? Next door"
 text = '''
 The simplest way out is to try the next drawer, and the one after that, until there is a free one. After the last drawer comes the first.
 
-Looking for a key works in the same way. Go to where it belongs, and compare. If something else is in there, go one further. If you come to an empty drawer, you can stop, because the key would have been put here at the latest.
+Looking for a key works in the same way. Go to where it belongs, and compare. If something else is in there, go one further. If you come to an empty drawer, you can stop. The key would have been put in there.
 
 That is why such a table must never be completely full. Without a single empty drawer, a search for something that is not there would go round in circles.
 '''
