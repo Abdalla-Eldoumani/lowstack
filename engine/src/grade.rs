@@ -129,10 +129,15 @@ pub fn grade(source: &str, ex: &Exercise) -> Report {
                     (Some(why), _) => (false, format!("{shown}: {why}")),
                     (None, Some(got)) => {
                         let (w, g) = (show_arg(want), show_arg(&got));
-                        if w == g {
-                            (true, format!("{shown} leaves {w}."))
-                        } else {
-                            (false, format!("{shown} should leave {w}, and leaves {g}."))
+                        let name = variables(call).get(*arg).copied().flatten().map(|v| v.0);
+                        let bare = |s: &str| s.trim_matches(['{', '}']).to_string();
+                        match name {
+                            _ if w == g => (true, format!("{shown} leaves what it should.")),
+                            Some(n) => {
+                                let (w, g) = (bare(&w), bare(&g));
+                                (false, format!("{shown} should leave {n} at {w}, and leaves it at {g}."))
+                            }
+                            None => (false, format!("{shown} should leave {w}, and leaves {g}.")),
                         }
                     }
                     (None, None) => (false, "There is no such argument.".into()),
@@ -274,8 +279,28 @@ fn show_arg(a: &Arg) -> String {
     }
 }
 
+/// A block of one int is a variable that somebody points to, unless its length comes after it.
+fn variables(c: &Call) -> Vec<Option<(char, i32)>> {
+    let mut names = "xyzuvw".chars();
+    let alone = |i: usize| match (&c.args[i], c.args.get(i + 1)) {
+        (Arg::Ints(v), next) if v.len() == 1 && !matches!(next, Some(Arg::Int(1))) => Some(v[0]),
+        _ => None,
+    };
+    (0..c.args.len()).map(|i| alone(i).and_then(|v| Some((names.next()?, v)))).collect()
+}
+
+/// The call as a program would write it.
 pub fn show_call(c: &Call) -> String {
-    format!("{}({})", c.name, c.args.iter().map(show_arg).collect::<Vec<_>>().join(", "))
+    let vars = variables(c);
+    let args: Vec<String> =
+        c.args.iter().zip(&vars).map(|(a, v)| v.map_or_else(|| show_arg(a), |(n, _)| format!("&{n}"))).collect();
+    let with: Vec<String> = vars.iter().flatten().map(|(n, v)| format!("{n} = {v}")).collect();
+    let call = format!("{}({})", c.name, args.join(", "));
+    match with.split_last() {
+        None => call,
+        Some((one, [])) => format!("{call} with {one}"),
+        Some((last, rest)) => format!("{call} with {} and {last}", rest.join(", ")),
+    }
 }
 
 fn show_leds(v: u32) -> String {
