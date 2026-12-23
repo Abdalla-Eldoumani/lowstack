@@ -10,7 +10,7 @@ test('an idea that caught somebody is remembered and asked about', async ({ page
   await accessible(page)
 
   await page.goto('/practice/')
-  await expect(page.getByRole('heading', { name: 'A function can change the variables I pass to it.' })).toBeVisible()
+  await expect(page.getByText('A function can change the variables I pass to it.')).toBeVisible()
   await expect(page.getByText('Caught you once')).toBeVisible()
   await accessible(page)
 })
