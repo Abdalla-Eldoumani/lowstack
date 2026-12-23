@@ -35,7 +35,12 @@ export default function Page() {
             </h2>
             <p>{s.short}</p>
             <p className={css.soft}>
-              {s.stages.length} stages. Asked for most: {s.asked.skills.slice(0, 3).map(([name]) => inText(name)).join(', ')}.
+              {s.stages.length} stages. Asked for most:{' '}
+              {s.asked.skills
+                .slice(0, 3)
+                .map(([name]) => inText(name))
+                .join(', ')}
+              .
             </p>
           </li>
         ))}
