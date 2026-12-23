@@ -1,6 +1,7 @@
 import { Beliefs } from '@/components/class/Beliefs'
 import { CODE, Contact } from '@/components/Contact'
-import { ideas } from '@/lib/content'
+import { Inline } from '@/components/Rich'
+import { course, ideas } from '@/lib/content'
 import Link from 'next/link'
 import { Example } from './Example'
 import css from './teach.module.css'
@@ -17,6 +18,13 @@ const BELIEVED = Object.entries({ 'by-reference': 9, 'only-what-it-names': 6, 'm
   if (!idea) throw new Error(`there is no idea ${id}`)
   return { idea, students }
 })
+
+/** What a chapter teaches, in the words that course outlines use. */
+const chapters = course.units.map((u) => ({
+  ...u,
+  terms: [...new Set(u.lessons.flatMap((id) => course.lessons.find((l) => l.id === id)?.terms ?? []))],
+}))
+const tasks = course.problems.length + course.lessons.flatMap((l) => l.step).filter((s) => s.kind === 'write' && !s.open).length
 
 export default function Page() {
   return (
@@ -46,7 +54,10 @@ export default function Page() {
         <ol className={css.steps}>
           <li>
             <h3>You set a task</h3>
-            <p>One of ours, or your own with your own tests. Tests can be hidden. It takes about as long as writing the email about it.</p>
+            <p>
+              One of our {tasks}, or your own with your own tests. Tests can be hidden. It takes about as long as writing the email about
+              it.
+            </p>
           </li>
           <li>
             <h3>Students hand in</h3>
@@ -81,6 +92,28 @@ export default function Page() {
             How does it know? Every wrong option was worked out by running the program the way that idea says it runs. If a student gives
             exactly that answer, the idea is a good guess, and you see how many made it.
           </p>
+        </div>
+      </section>
+
+      <section className={css.part}>
+        <h2>Does it fit your course?</h2>
+        <div className={css.sample}>
+          <p>
+            Students can use the lessons and the practice whenever they like, without an account. These are the {chapters.length} chapters,
+            in the words of a course outline.
+          </p>
+          <dl className={css.covers}>
+            {chapters.map((u) => (
+              <div key={u.id}>
+                <dt>
+                  <Link href={`/learn/#${u.id}`}>{u.title}</Link>
+                </dt>
+                <dd>
+                  <Inline text={u.terms.join(', ')} />
+                </dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </section>
 
