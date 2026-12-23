@@ -1,0 +1,84 @@
+id = "games"
+title = "Games and graphics"
+short = "Sixty pictures a second, each of them worked out from nothing."
+picture = [
+    "................",
+    "................",
+    "................",
+    "...5555..5555...",
+    "..555555555555..",
+    ".55555555555555.",
+    ".55f55555555c55.",
+    "55fff555555a5b55",
+    "555f55eeee55e555",
+    "5555555555555555",
+    "55555......55555",
+    "5555........5555",
+    "555..........555",
+    ".5............5.",
+    "................",
+    "................",
+]
+what = '''
+A game has 16 thousandths of a second for everything: read the controller, move a thousand things, find out what touched what, and paint the picture. Then it starts all over again. You write the engine that does this, or the part of a game that players can feel.
+'''
+day = [
+    "Find the one picture in a hundred that takes too long, and what is in it.",
+    "Make a jump feel right, by changing three numbers for a whole afternoon.",
+    "Write a small program for the graphics card that turns flat water into something you want to dive into.",
+    "Get a game that runs on a fast PC to run on a console as well.",
+]
+honest = '''
+55 of the 61 postings want C++. C gets you used to memory, and C++ puts a great deal on top of it that we do not teach. Almost none of these openings are for beginners. What gets people in is something they have made and that others can play.
+'''
+
+[[stages]]
+title = "A picture is a table"
+why = "Everything on a screen is a number in memory. If you have once drawn a line without help, you will never again wonder where pictures come from."
+lessons = ["grid", "picture", "line", "moving", "life", "game"]
+build = "Snake or Tetris on the 32 by 32 dots of our board. Send the link to a friend, and watch where he gets stuck."
+
+[[stages]]
+title = "Movement and numbers"
+why = "Positions, speeds and angles are numbers with a fraction, and small mistakes add up until somebody falls through the floor. 21 of the 61 ask for linear algebra or geometry."
+lessons = ["fractions", "fixed-point", "stopping", "state-machine", "rooms"]
+elsewhere = [
+    { topic = "A window, sound and a controller, from plain C", source = "raylib", url = "https://www.raylib.com/" },
+    { topic = "How games are built so that they do not fall apart, free to read", source = "Robert Nystrom, Game Programming Patterns", url = "https://gameprogrammingpatterns.com/" },
+]
+build = "A game in which you run and jump, with raylib and your own physics. It has to feel the same on a slow computer and on a fast one."
+
+[[stages]]
+title = "Ready when it is needed"
+why = "25 of the 61 ask for profiling. In 16 thousandths of a second nobody waits for `malloc`, and a list with arrows is much slower than an array."
+lessons = ["structs", "heap", "pool", "function-pointers", "count-work", "cache"]
+build = "10,000 sparks that fly, bounce and fade, at sixty pictures a second. Write down what you changed to get there, and what each change brought."
+
+[[stages]]
+title = "The graphics card"
+why = "19 of the 61 name DirectX, Vulkan or Metal, and 18 name shaders, the small programs that run on the card itself."
+elsewhere = [
+    { topic = "From an empty window to light and shadow, free", source = "LearnOpenGL", url = "https://learnopengl.com/" },
+    { topic = "A picture made of light rays, in a few hundred lines, free", source = "Ray Tracing in One Weekend", url = "https://raytracing.github.io/" },
+]
+build = "One small scene that looks good, and a page that explains with pictures how it was made. For work in graphics this is your resume."
+
+[[stages]]
+title = "Work with an engine"
+why = "29 of the 61 name Unreal, and 39 name consoles. Studios want to know that you can find your way in a program that was written by hundreds of people."
+elsewhere = [
+    { topic = "The source of an engine that you may read and change, free", source = "Godot Engine", url = "https://github.com/godotengine/godot" },
+]
+build = "Repair one small mistake in Godot that other people have reported, and get it accepted."
+
+[asked]
+postings = 61
+companies = 12
+canada = 12
+counted = "2026-12-23"
+reading = "This is the field with the clearest answer: C++, and then an engine. One in five openings is in Canada, most of them in Vancouver and Montreal."
+skills = [["C++", 55], ["Consoles", 39], ["Unreal", 29], ["Profiling", 25], ["Graphics cards", 21], ["Linear algebra or geometry", 21], ["DirectX, Vulkan or Metal", 19], ["Shaders", 18], ["Threads and locks", 16], ["C#", 12]]
+common = [["C", 8], ["C++", 55], ["Python", 10], ["Rust", 1], ["Linux", 0], ["Assembly", 0]]
+seen = [
+    { title = "Software Engineer, Rendering, Early Career, 2027", company = "Roblox", place = "Vancouver", url = "https://careers.roblox.com/jobs/8435829?gh_jid=8435829" },
+]
