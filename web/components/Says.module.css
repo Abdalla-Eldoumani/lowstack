@@ -1,0 +1,32 @@
+/* Ideas belong to people, so they are spoken: a bubble, in the voice of a person. */
+.says {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.95rem 0.55rem;
+  border: 2px solid var(--ink);
+  border-radius: 0.95rem;
+  font-size: 1.14rem;
+  font-weight: 680;
+  font-variation-settings:
+    'MONO' 0,
+    'CASL' 1;
+  line-height: 1.35;
+}
+/* Somebody who speaks does not put a box around a name. */
+.says code {
+  padding: 0;
+  background: none;
+  font-weight: 750;
+}
+/* The tail lies over the border of the bubble, so that the two are one line. */
+.says svg {
+  position: absolute;
+  top: 100%;
+  left: 1.1rem;
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
