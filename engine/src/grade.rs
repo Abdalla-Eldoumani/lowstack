@@ -120,7 +120,7 @@ pub struct Outcome {
 }
 
 const TEST_LIMITS: Limits =
-    Limits { steps: 200_000, instructions: 5_000_000, millis: 60_000, output: 20_000, believes: "" };
+    Limits { steps: 200_000, instructions: 5_000_000, millis: 60_000, output: 20_000, believes: "", forget: true };
 
 pub fn grade(source: &str, ex: &Exercise) -> Report {
     let given = ex.given();
