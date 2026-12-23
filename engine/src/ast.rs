@@ -160,6 +160,10 @@ pub struct Global {
     pub to_const: bool,
     pub line: u32,
     pub defined: bool,
+    /// The function a `static` variable was declared in.
+    pub within: Option<usize>,
+    /// A device: it has its address already, and takes no room in the data.
+    pub device: Option<u32>,
 }
 
 #[derive(Clone, Debug)]
