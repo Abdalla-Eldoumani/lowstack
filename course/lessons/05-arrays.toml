@@ -1,0 +1,137 @@
+id = "arrays"
+title = "An array is one long box"
+minutes = 8
+can = "say where each element of an array is, and what happens when you pass an array to a function."
+after = ["swap"]
+
+[programs]
+row = '''
+#include <stdio.h>
+
+int main(void) {
+    int week[5] = {12, 15, 9, 20, 11};
+    int day = 2;
+    week[day] = week[day - 1] + 1;
+    day = day + 1;
+    printf("%d %d\n", week[2], week[day]);
+    return 0;
+}
+'''
+pass = '''
+#include <stdio.h>
+
+void clear(int a[], int n) {
+    for (int i = 0; i < n; i++) {
+        a[i] = 0;
+    }
+    n = 0;
+}
+
+int main(void) {
+    int week[3] = {12, 15, 9};
+    int size = 3;
+    clear(week, size);
+    printf("%d %d\n", week[1], size);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "Five ints in a row"
+text = '''
+`int week[5]` is one block of memory: five ints side by side, 20 bytes in all, with nothing in between.
+
+The number in brackets is how far to go from the start. `week[0]` is zero steps away, so it is the first. `week[4]` is the last. There is no `week[5]`.
+'''
+program = "row"
+at = { line = 5 }
+
+[[step]]
+kind = "predict"
+title = "Count from zero"
+text = "Work out line 6. Mind which element each index means."
+program = "row"
+ask = { kind = "value", line = 6 }
+
+[[step]]
+kind = "predict"
+title = "And the output?"
+text = "Line 7 moves `day` along. Follow it to the end."
+program = "row"
+ask = { kind = "prints", line = 8 }
+
+[[step]]
+kind = "predict"
+title = "Arrays are the exception"
+text = '''
+You know that a function gets copies. Here `clear` is given an array and a number, and changes both.
+'''
+program = "pass"
+ask = { kind = "prints", line = 14 }
+note = "An array is never copied into a function. What gets passed is the address of its first element, so `int a[]` in a parameter list is just another way to write `int *a`. The function works on the original."
+
+[[step]]
+kind = "write"
+title = "Find the largest"
+text = '''
+Write `largest`. It gets the address of the first element and the number of elements, and gives back the biggest value.
+
+Think about an array where every number is negative.
+'''
+start = '''
+#include <stdio.h>
+
+int largest(int a[], int n) {
+    int best = 0;
+
+    return best;
+}
+
+int main(void) {
+    int week[5] = {12, 15, 9, 20, 11};
+    printf("%d\n", largest(week, 5));
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+int largest(int a[], int n) {
+    int best = a[0];
+    for (int i = 1; i < n; i++) {
+        if (a[i] > best) {
+            best = a[i];
+        }
+    }
+    return best;
+}
+
+int main(void) {
+    int week[5] = {12, 15, 9, 20, 11};
+    printf("%d\n", largest(week, 5));
+    return 0;
+}
+'''
+hints = [
+    "Go through the elements with a loop, and keep the best one seen so far.",
+    "Starting `best` at 0 is a trap. If all the numbers are negative, 0 wins, and it is not even in the array.",
+    "Start with `best = a[0]`, then compare from `a[1]` up to `a[n - 1]`.",
+]
+note = "You had to pass 5 along with the array. Inside the function, `a` is only an address, and an address does not know how many things follow it. In C, whoever calls has to say."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "The largest of {12, 15, 9, 20, 11} is 20", kind = "returns", call = { name = "largest", args = [[12, 15, 9, 20, 11], 5] }, value = 20 },
+    { name = "All negative", kind = "returns", call = { name = "largest", args = [[-7, -3, -12], 3] }, value = -3 },
+    { name = "The largest comes last", kind = "returns", call = { name = "largest", args = [[1, 2, 3, 4], 4] }, value = 4 },
+    { name = "Just one element", kind = "returns", call = { name = "largest", args = [[-5], 1] }, value = -5 },
+    { name = "It never reads outside the array", kind = "clean" },
+]
+
+[[step]]
+kind = "own"
+title = "About your own program"
+text = "Three questions about your `largest`."
+count = 3
