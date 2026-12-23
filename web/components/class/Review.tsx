@@ -1,5 +1,5 @@
 import { Icon } from '@/components/Icon'
-import { Inline } from '@/components/Rich'
+import { Inline, Said } from '@/components/Rich'
 import type { Reviewed } from '@/lib/api'
 import css from './Review.module.css'
 
@@ -12,7 +12,7 @@ export function Review({ items }: { items: Reviewed[] }) {
           <Icon name={r.right ? 'check' : 'cross'} title={r.right ? 'right' : 'not right'} size={26} />
           <div>
             <h3>
-              <Inline text={r.question.prompt} />
+              <Said text={r.question.prompt} />
             </h3>
             <p>
               {r.given === null ? 'No answer. ' : r.right ? '' : `Answered ${r.given}. `}
@@ -27,7 +27,7 @@ export function Review({ items }: { items: Reviewed[] }) {
               </p>
             )}
             <p>
-              <Inline text={r.question.why} />
+              <Said text={r.question.why} />
             </p>
           </div>
         </li>
