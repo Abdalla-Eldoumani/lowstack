@@ -1,0 +1,151 @@
+id = "state-machine"
+title = "A machine that knows where it is"
+minutes = 12
+can = "write a program that goes through states, and reacts at any moment without waiting."
+after = ["two-things", "switch"]
+
+[programs]
+lights = '''
+#include "board.h"
+
+enum { GREEN, YELLOW, RED };
+
+int main(void) {
+    int state = GREEN;
+    unsigned int since = 0;
+    while (1) {
+        unsigned int waited = MILLIS - since;
+        int before = state;
+        switch (state) {
+        case GREEN:
+            LEDS = 1;
+            if (waited >= 1000) state = YELLOW;
+            break;
+        case YELLOW:
+            LEDS = 2;
+            if (waited >= 400) state = RED;
+            break;
+        case RED:
+            LEDS = 4;
+            if (waited >= 1000) state = GREEN;
+            break;
+        }
+        if (state != before) {
+            since = MILLIS;
+        }
+    }
+}
+'''
+
+[[step]]
+kind = "watch"
+title = "Green, yellow, red"
+text = '''
+A traffic light on our board. Light 0 is green, light 1 is yellow and light 2 is red. There is no `sleep_ms` anywhere.
+'''
+program = "lights"
+until = { line = 0 }
+millis = 5200
+notice = "It is always in exactly one of three states, and `state` says in which. The loop goes round thousands of times and nearly always finds that there is nothing to do yet. That is what keeps it free to notice other things."
+
+[[step]]
+kind = "read"
+title = "Draw it first"
+text = '''
+A **state machine** has a few states, and for each of them a rule about when to go to which other one. You can draw it with circles and arrows, and it is a good idea to do that before you write any code.
+
+Washing machines, elevators, game characters and network connections are all built like this. So are the digital chips themselves. Their designers draw the same circles, only the state is then kept in a handful of tiny memory cells.
+
+Two questions help you find the mistakes. Is there a state you can never leave? And what happens if something comes along that you did not expect there?
+'''
+
+[[step]]
+kind = "write"
+title = "Somebody wants to cross"
+text = '''
+This light stays green for the cars until somebody presses button 0. Then it becomes yellow for 400 milliseconds and red for 1000, and after that green again.
+
+If the button is pressed while it is yellow or red, nothing special happens. Whoever is still pressing it when the light turns green starts it all over again.
+'''
+start = '''
+#include "board.h"
+
+enum { GREEN, YELLOW, RED };
+
+int main(void) {
+    int state = GREEN;
+    unsigned int since = 0;
+    while (1) {
+        unsigned int waited = MILLIS - since;
+        int before = state;
+        switch (state) {
+        case GREEN:
+            LEDS = 1;
+            break;
+        case YELLOW:
+            LEDS = 2;
+            break;
+        case RED:
+            LEDS = 4;
+            break;
+        }
+        if (state != before) {
+            since = MILLIS;
+        }
+    }
+}
+'''
+solution = '''
+#include "board.h"
+
+enum { GREEN, YELLOW, RED };
+
+int main(void) {
+    int state = GREEN;
+    unsigned int since = 0;
+    while (1) {
+        unsigned int waited = MILLIS - since;
+        int before = state;
+        switch (state) {
+        case GREEN:
+            LEDS = 1;
+            if (BUTTONS & 1) {
+                state = YELLOW;
+            }
+            break;
+        case YELLOW:
+            LEDS = 2;
+            if (waited >= 400) {
+                state = RED;
+            }
+            break;
+        case RED:
+            LEDS = 4;
+            if (waited >= 1000) {
+                state = GREEN;
+            }
+            break;
+        }
+        if (state != before) {
+            since = MILLIS;
+        }
+    }
+}
+'''
+hints = [
+    "Every state needs one arrow that leads out of it. For green it is the button, for the other two it is the time.",
+    "`waited` is how long the light has been in this state. When it is time, all you do is set `state`. The lines after the switch take care of the clock.",
+]
+note = "Try to do the same with `sleep_ms`. While it sleeps in yellow it could never react to anything else, for example to an ambulance."
+
+[step.exercise]
+lang = "c"
+millis = 4500
+inputs = { events = [{ ms = 500, buttons = 1 }, { ms = 600, buttons = 0 }, { ms = 1100, buttons = 1 }, { ms = 1200, buttons = 0 }, { ms = 3000, buttons = 1 }, { ms = 3100, buttons = 0 }] }
+checks = [
+    { name = "Green until somebody presses", kind = "leds", at = [[10, 1], [490, 1]] },
+    { name = "Yellow for 400 milliseconds", kind = "leds", at = [[520, 2], [880, 2]] },
+    { name = "Red for 1000", kind = "leds", at = [[930, 4], [1880, 4]] },
+    { name = "Green again, although the button was pressed during red", kind = "leds", at = [[1940, 1], [2990, 1]] },
+    { name = "It works a second time", kind = "leds", at = [[3020, 2], [3500, 4], [4490, 1]] },
+]
