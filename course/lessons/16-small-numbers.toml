@@ -2,6 +2,7 @@ id = "small-numbers"
 title = "When a number does not fit"
 minutes = 11
 can = "say what happens when a value is too big for its variable, and spot the places where it will."
+ideas = ["never-wraps", "minus-is-small"]
 after = ["bits"]
 
 [programs]
