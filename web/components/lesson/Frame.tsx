@@ -8,6 +8,8 @@ import css from './Frame.module.css'
 interface Props {
   title: string
   text?: string
+  /** The input of the run in question. */
+  given?: React.ReactNode
   lang: Lang
   /** What there was to see, once it has been seen. */
   notice?: React.ReactNode
@@ -23,7 +25,7 @@ interface Props {
 }
 
 /** One screen of a lesson. What you read is on the left, what you do is on the right, and the job is at the bottom. */
-export function Frame({ title, text, lang, notice, read, act, bar, focus, actFirst }: Props) {
+export function Frame({ title, text, given, lang, notice, read, act, bar, focus, actFirst }: Props) {
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     if (!focus) return
@@ -37,6 +39,7 @@ export function Frame({ title, text, lang, notice, read, act, bar, focus, actFir
         {title}
       </h2>
       {text && <Rich text={text} lang={lang} />}
+      {given}
       {notice && (
         <div className={`${css.notice} prose`} role="status">
           {notice}
