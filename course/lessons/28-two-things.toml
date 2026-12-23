@@ -1,0 +1,108 @@
+id = "two-things"
+title = "Two things at once"
+minutes = 9
+can = "do several things at the same time with one processor and no waiting."
+after = ["button"]
+
+[programs]
+sleepy = '''
+#include "board.h"
+
+int main(void) {
+    while (1) {
+        LEDS = LEDS ^ 0b10000000;
+        sleep_ms(500);
+        if (BUTTONS & 1) {
+            LEDS = LEDS | 1;
+        } else {
+            LEDS = LEDS & ~1;
+        }
+    }
+}
+'''
+
+[[step]]
+kind = "watch"
+title = "A program that sleeps on the job"
+text = '''
+Light 7 should blink, and light 0 should be on while the button is down. The button is pressed after 100 ms, for 200 ms. When does light 0 come on?
+'''
+program = "sleepy"
+until = { line = 0 }
+millis = 1200
+inputs = { events = [{ ms = 100, buttons = 1 }, { ms = 300, buttons = 0 }] }
+notice = "Never. The program was asleep the whole time, and when it woke up the button had been let go. Whoever pressed it will press again, harder."
+
+[[step]]
+kind = "read"
+title = "Look at the clock instead"
+text = '''
+`MILLIS` holds the number of milliseconds since the board was switched on. With it you never have to wait. On every round of the loop, you ask: **is it time yet?**
+
+```
+if (MILLIS - last >= 500) {
+    last = MILLIS;
+    // it is time
+}
+```
+
+If it is not, go on to the next question straight away. The loop goes round thousands of times a second, and each job gets its turn on every round. Most small devices around you, from the washing machine to the thermostat, are one such loop.
+'''
+
+[[step]]
+kind = "write"
+title = "Blink and listen"
+text = '''
+Do it properly. Light 7 changes every 500 ms, starting with on at the very beginning. Light 0 is on exactly while button 0 is down, with no delay that anyone could notice.
+'''
+start = '''
+#include "board.h"
+
+int main(void) {
+    while (1) {
+        LEDS = LEDS ^ 0b10000000;
+        sleep_ms(500);
+        if (BUTTONS & 1) {
+            LEDS = LEDS | 1;
+        } else {
+            LEDS = LEDS & ~1;
+        }
+    }
+}
+'''
+solution = '''
+#include "board.h"
+
+int main(void) {
+    unsigned int last = MILLIS;
+    LEDS = 0b10000000;
+    while (1) {
+        if (MILLIS - last >= 500) {
+            last = last + 500;
+            LEDS = LEDS ^ 0b10000000;
+        }
+        if (BUTTONS & 1) {
+            LEDS = LEDS | 1;
+        } else {
+            LEDS = LEDS & ~1;
+        }
+    }
+}
+'''
+hints = [
+    "Switch light 7 on before the loop, and remember when: `unsigned int last = MILLIS;`.",
+    "In the loop, ask whether 500 ms have passed since `last`. If so, flip light 7 and move `last` on.",
+    "There should be no `sleep_ms(500)` left anywhere.",
+]
+note = "`MILLIS - last >= 500` is better than `MILLIS >= last + 500`. After about 50 days the counter goes around to 0. With the subtraction the program carries on as if nothing had happened, because unsigned numbers go around as well."
+
+[step.exercise]
+lang = "c"
+millis = 1700
+inputs = { events = [{ ms = 100, buttons = 1 }, { ms = 300, buttons = 0 }, { ms = 1200, buttons = 1 }] }
+checks = [
+    { name = "Light 7 is on at the start", kind = "leds", at = [[50, 128]] },
+    { name = "The button is noticed at once", kind = "leds", at = [[110, 129], [290, 129], [310, 128]] },
+    { name = "Light 7 goes off after 500 ms", kind = "leds", at = [[510, 0], [990, 0]] },
+    { name = "And comes back, whatever the button does", kind = "leds", at = [[1010, 128], [1210, 129], [1490, 129], [1510, 1]] },
+]
