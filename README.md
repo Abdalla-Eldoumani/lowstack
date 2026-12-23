@@ -16,7 +16,7 @@ We are four students at the University of Calgary, and this is our project in CP
 
 ## Try it
 
-With Docker:
+The lessons, the practice and the machine are at https://abdalla-eldoumani.github.io/lowstack/. Classes need the server. With Docker:
 
 ```bash
 docker build -t lowstack .
