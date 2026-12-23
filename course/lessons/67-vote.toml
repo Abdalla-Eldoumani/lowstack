@@ -2,6 +2,7 @@ id = "vote"
 title = "Three copies and a vote"
 minutes = 9
 can = "keep a number safe even if some of its bits change by themselves."
+terms = ["triple modular redundancy", "bit flips", "fault tolerance", "radiation"]
 after = ["adder"]
 
 [programs]
