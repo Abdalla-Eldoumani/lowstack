@@ -2,6 +2,7 @@ id = "adder"
 title = "Adding without a plus"
 minutes = 11
 can = "say how a processor adds two numbers when all it has is and, or and exclusive or."
+terms = ["logic gates", "full adder", "ripple carry", "XOR", "digital logic"]
 after = ["bits"]
 
 [programs]
