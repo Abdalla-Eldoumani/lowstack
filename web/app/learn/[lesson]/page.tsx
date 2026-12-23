@@ -1,5 +1,5 @@
 import { Player } from '@/components/lesson/Player'
-import { course, inOrder, outline } from '@/lib/content'
+import { course, inOrder, listed, named, outline } from '@/lib/content'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
@@ -19,5 +19,13 @@ export default async function Page({ params }: Props) {
   const at = inOrder.findIndex((l) => l.id === id)
   const lesson = inOrder[at]
   if (!lesson) notFound()
-  return <Player key={id} lesson={lesson} next={outline[at + 1] ?? null} />
+  return (
+    <Player
+      key={id}
+      lesson={lesson}
+      next={outline[at + 1] ?? null}
+      before={named(lesson.after)}
+      problems={listed.filter((p) => p.after === id)}
+    />
+  )
 }
