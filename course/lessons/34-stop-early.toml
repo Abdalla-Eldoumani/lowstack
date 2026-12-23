@@ -50,7 +50,7 @@ title = "C stops when it knows"
 text = '''
 `a && b` needs both sides to be true. When the left side turns out to be false, nothing on the right can change the answer any more, so C does not look at it. With `||` it is the other way round, and a true left side settles it.
 
-This is not a trick to save time. It is a promise, and programs are built on it:
+C promises this, and programs are built on it:
 
 ```
 if (p != NULL && *p == 7)
