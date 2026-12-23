@@ -2,6 +2,7 @@ id = "hash-table"
 title = "Straight to the right drawer"
 minutes = 14
 can = "build a small hash table, and say what happens when two things want the same place."
+terms = ["hash map", "collisions", "hash function", "linear probing", "dictionary"]
 after = ["same-text", "count-work"]
 
 [programs]
