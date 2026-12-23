@@ -11,6 +11,22 @@
   background: #0f5a3c;
   color: #ffffff;
 }
+/* With a screen, the lights and buttons go next to it when there is room. */
+.board:has(canvas) {
+  grid-template-columns: minmax(12rem, 21rem);
+}
+@media (min-width: 62rem) {
+  .board:has(canvas) {
+    grid-template-columns: 21rem auto;
+    align-items: end;
+  }
+  .board:has(canvas) > :first-child {
+    grid-row: span 2;
+  }
+  .board:has(canvas) .lights {
+    align-self: start;
+  }
+}
 .lights {
   display: flex;
   gap: 0.7rem;
@@ -77,6 +93,17 @@
     'CASL' 0;
   text-align: right;
   white-space: nowrap;
+}
+.names .tall {
+  display: grid;
+  grid-row: span 3;
+  align-self: stretch;
+  align-content: space-between;
+}
+.tall i {
+  color: var(--soft);
+  font-style: normal;
+  font-weight: 400;
 }
 .scope {
   position: relative;
