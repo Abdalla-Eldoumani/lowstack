@@ -2,6 +2,7 @@ id = "timing"
 title = "The clock gives it away"
 minutes = 11
 can = "compare a secret in a way that tells nobody how close they were."
+terms = ["timing attack", "side channel", "constant-time comparison", "cryptography"]
 after = ["same-text", "count-work"]
 
 [programs]
