@@ -90,7 +90,8 @@ export default function Page() {
           <li>It does not watch anybody. Somebody has to be in the room, as in any lab exam.</li>
           <li>It is not a plagiarism checker. It asks whether a student understands the program, wherever it came from.</li>
           <li>
-            It covers the C of a first systems course and RISC-V assembly. Floating point, 64-bit integers, threads and files are missing.
+            It covers the C of a first systems course and RISC-V assembly, also when that was written for RARS or Venus or comes out of GCC.
+            64-bit integers, threads and files are missing, and an array needs a constant size.
           </li>
           <li>It has not been used in a course yet. That is what we are looking for.</li>
         </ul>
