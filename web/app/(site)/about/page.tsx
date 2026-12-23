@@ -13,9 +13,9 @@ export default function Page() {
     <main id="main" className={`page ${css.text}`}>
       <h1>How it works</h1>
       <p>
-        There is a small computer inside this page. It has 64 kilobytes of memory and understands RISC-V, an instruction set that anybody may
-        use, and that several Canadian universities teach. A compiler turns your C into its instructions, and then it runs them and writes
-        down every change it makes. That is why you can go backwards, and why it can say where a value came from.
+        There is a small computer inside this page. It has 64 kilobytes of memory and understands RISC-V, an instruction set that anybody
+        may use, and that several Canadian universities teach. A compiler turns your C into its instructions, and then it runs them and
+        writes down every change it makes. That is why you can go backwards, and why it can say where a value came from.
       </p>
       <p>
         All of it is written in Rust and runs in your browser as WebAssembly. Nothing you type is sent anywhere, unless you hand it in to a
@@ -24,9 +24,9 @@ export default function Page() {
 
       <h2>How it knows which idea a wrong answer comes from</h2>
       <p>
-        For many wrong ideas we have written down what a program would do if they were true. A function that can change what is passed to it.
-        An array that ends where it says. When a question is asked, the program is run once the way C works and once for each idea that could
-        matter. Each of those runs gives an answer, and if yours is one of them, the idea behind it is shown to you.
+        For many wrong ideas we have written down what a program would do if they were true. A function that can change what is passed to
+        it. An array that ends where it says. When a question is asked, the program is run once the way C works and once for each idea that
+        could matter. Each of those runs gives an answer, and if yours is one of them, the idea behind it is shown to you.
       </p>
 
       <h2>Where it differs from your computer</h2>
