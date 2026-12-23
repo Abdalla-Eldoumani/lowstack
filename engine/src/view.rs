@@ -1,6 +1,7 @@
 //! What a screen needs to draw one moment of a run, in the program's own names.
 
 use crate::findings::{count, Finding};
+use crate::grade::show_call;
 use crate::isa::{Fmt, RA, REGS, SP};
 use crate::machine::{End, Obj, Run};
 use crate::program::*;
@@ -18,6 +19,8 @@ pub struct Overview<'a> {
     pub micros: u64,
     pub board: bool,
     pub scopes: Vec<Scope>,
+    /// How the run began, such as `largest({3, 9}, 2)`, when it did not begin at main.
+    pub call: Option<String>,
 }
 
 /// The lines in which a set of names means these variables. The first one is the globals.
@@ -147,6 +150,7 @@ impl Run {
             micros: self.micros,
             board: self.board,
             scopes: self.scopes(),
+            call: self.inputs.call.as_ref().map(show_call),
         }
     }
 
