@@ -18,24 +18,37 @@
   font-size: 1.12rem;
 }
 
-.jobs {
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s5);
+}
+
+.fields {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(auto-fill, minmax(min(11rem, 42%), 1fr));
+  gap: var(--s5);
+  margin-top: var(--s4);
   padding: 0;
   list-style: none;
 }
-.jobs li {
-  padding-block: 0.9rem;
-  border-bottom: 1px solid var(--rule);
+.fields li {
+  position: relative;
+  display: grid;
+  gap: var(--s2);
+  align-content: start;
 }
-.jobs li:first-child {
-  padding-top: 0.2rem;
-}
-.jobs a {
+.fields a {
   color: var(--ink);
-  font-size: 1.5rem;
-  font-weight: 780;
-  font-variation-settings:
-    'MONO' 0,
-    'CASL' 1;
+  font-weight: 750;
+  line-height: 1.25;
+}
+/* The picture belongs to the link. */
+.fields a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
 }
 
 @media (max-width: 56rem) {
