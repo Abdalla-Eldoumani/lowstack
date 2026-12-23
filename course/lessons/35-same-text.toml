@@ -2,6 +2,7 @@ id = "same-text"
 title = "Are these two words the same?"
 minutes = 9
 can = "compare two texts, and work out how much room a text needs."
+terms = ["strcmp", "string comparison", "strcpy"]
 ideas = ["text-compares", "same-is-one", "counts-the-zero"]
 after = ["strings", "pointers"]
 
