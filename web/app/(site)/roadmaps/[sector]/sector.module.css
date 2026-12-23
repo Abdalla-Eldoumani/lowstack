@@ -71,7 +71,9 @@
 }
 .asked dd span {
   font-weight: 700;
-  font-variation-settings: 'MONO' 1, 'CASL' 0;
+  font-variation-settings:
+    'MONO' 1,
+    'CASL' 0;
 }
 
 /* One wire from the first stage to the last. */
@@ -103,7 +105,9 @@
   background: var(--paper);
   font-size: 1.4rem;
   font-weight: 800;
-  font-variation-settings: 'MONO' 1, 'CASL' 0;
+  font-variation-settings:
+    'MONO' 1,
+    'CASL' 0;
 }
 .stage {
   display: grid;
