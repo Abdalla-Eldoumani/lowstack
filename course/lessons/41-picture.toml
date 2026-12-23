@@ -2,6 +2,7 @@ id = "picture"
 title = "A picture is a table of numbers"
 minutes = 9
 can = "draw on a screen by storing numbers in memory, and find any dot of it."
+terms = ["frame buffer", "pixels", "graphics", "2D arrays"]
 after = ["grid", "bits"]
 
 [programs]
