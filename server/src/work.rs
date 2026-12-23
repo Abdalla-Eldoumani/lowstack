@@ -95,16 +95,19 @@ pub fn assignment(c: &Connection, id: &str) -> Result<Assignment, Error> {
     })
 }
 
-/// What a student may know about a hidden check is whether it passed.
-fn cover(mut report: Report, hidden: &[usize]) -> Report {
-    for (i, r) in report.results.iter_mut().enumerate() {
-        if hidden.contains(&i) {
-            r.name = "A check your instructor has not shown".into();
-            r.detail = String::new();
-            r.open = None;
-        }
-    }
-    report
+/// What a student may know: the checks that are shown, in their order, and how many of the others passed.
+fn cover(mut report: Report, hidden: &[usize]) -> Value {
+    let mut unseen = 0;
+    let mut n = 0;
+    report.results.retain(|r| {
+        let covered = hidden.contains(&n);
+        unseen += usize::from(covered && r.passed);
+        n += 1;
+        !covered
+    });
+    let mut out = json!(report);
+    out["hiddenPassed"] = unseen.into();
+    out
 }
 
 pub async fn show(State(app): State<App>, user: User, Path(id): Path<String>) -> Result<Json<Value>, Error> {
@@ -134,7 +137,8 @@ pub async fn show(State(app): State<App>, user: User, Path(id): Path<String>) ->
             let mine = match mine {
                 Some((source, report, made)) => {
                     let report: Report = serde_json::from_str(&report)?;
-                    json!({ "source": source, "report": if teacher { report } else { cover(report, &a.hidden) }, "made": made })
+                    let report = if teacher { json!(report) } else { cover(report, &a.hidden) };
+                    json!({ "source": source, "report": report, "made": made })
                 }
                 None => Value::Null,
             };
