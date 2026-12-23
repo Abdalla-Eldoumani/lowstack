@@ -1,4 +1,5 @@
 import { Beliefs } from '@/components/class/Beliefs'
+import { CODE, Contact } from '@/components/Contact'
 import { ideas } from '@/lib/content'
 import Link from 'next/link'
 import { Example } from './Example'
@@ -106,11 +107,18 @@ export default function Page() {
             Students need a browser and nothing else. The server keeps their name, their email, the programs they hand in and their answers,
             and it can show or delete all of it at any time.
           </p>
-          <p>
-            <Link className="key" href="/class/">
-              Make a class
-            </Link>
-          </p>
+          {process.env.API ? (
+            <p>
+              <Link className="key" href="/class/">
+                Make a class
+              </Link>
+            </p>
+          ) : (
+            <p>
+              Classes need a server, and this copy of the site has none. If you would like to try one with your students, <Contact />.
+              Everything also runs on your own computer, and the <a href={`${CODE}#readme`}>README</a> says how.
+            </p>
+          )}
         </div>
       </section>
     </main>
