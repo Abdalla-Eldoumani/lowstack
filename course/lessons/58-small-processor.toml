@@ -1,0 +1,167 @@
+id = "small-processor"
+title = "A processor in forty lines"
+minutes = 14
+can = "write a program that runs programs, and explain what fetching and decoding means."
+after = ["switch", "arrays"]
+
+[programs]
+add = '''
+#include <stdio.h>
+
+enum { STOP, PUSH, ADD, PRINT };
+
+int main(void) {
+    int code[] = {PUSH, 7, PUSH, 5, ADD, PRINT, STOP};
+    int stack[8];
+    int top = 0;
+    int pc = 0;
+    while (code[pc] != STOP) {
+        switch (code[pc++]) {
+        case PUSH:
+            stack[top++] = code[pc++];
+            break;
+        case ADD:
+            top--;
+            stack[top - 1] += stack[top];
+            break;
+        case PRINT:
+            printf("%d\n", stack[--top]);
+            break;
+        }
+    }
+    return 0;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "Fetch, decode, do"
+text = '''
+A processor does the same thing over and over again. It fetches the next instruction from memory. It looks at which one it is. It does it. Then it goes on with the next.
+
+You can build one in software. The instructions are numbers in an array, `pc` says which one is next, and a `switch` decides what to do.
+
+Ours has no registers. It puts numbers on a pile and takes them from the top. To add 7 and 5, push the 7, push the 5, and say `ADD`, which takes both and leaves the 12. Java and Python run your programs on machines like that, and so does the browser with WebAssembly.
+'''
+
+[[step]]
+kind = "watch"
+title = "7 and 5"
+text = "The program for our machine is in line 6. Step through it and follow `pc` and `top`."
+program = "add"
+until = { line = 0 }
+notice = "Seven numbers in an array, and they did a calculation. To the C compiler, `code` is data. To the loop below it, `code` is a program. There is no difference in the numbers themselves."
+
+[[step]]
+kind = "predict"
+title = "The third instruction"
+text = "`ADD` is about to do its work. The pile holds 7 and 5, and `top` has just gone down to 1."
+program = "add"
+ask = { kind = "value", line = 17 }
+
+[[step]]
+kind = "write"
+title = "Teach it to jump"
+text = '''
+The program in `code` counts down from 3, but the machine does not know two of the instructions yet.
+
+- `COPY` pushes the number that is on top once more.
+- `JUMP_IF` takes a number from the top. If it is not 0, the machine goes on at the place given behind the instruction, and otherwise it steps over that place.
+'''
+start = '''
+#include <stdio.h>
+
+enum { STOP, PUSH, ADD, PRINT, COPY, JUMP_IF };
+
+int main(void) {
+    int code[] = {
+        PUSH, 3,
+        COPY, PRINT,
+        PUSH, -1, ADD,
+        COPY, JUMP_IF, 2,
+        STOP,
+    };
+    int stack[8];
+    int top = 0;
+    int pc = 0;
+    while (code[pc] != STOP) {
+        switch (code[pc++]) {
+        case PUSH:
+            stack[top++] = code[pc++];
+            break;
+        case ADD:
+            top--;
+            stack[top - 1] += stack[top];
+            break;
+        case PRINT:
+            printf("%d ", stack[--top]);
+            break;
+        }
+    }
+    printf("done\n");
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+enum { STOP, PUSH, ADD, PRINT, COPY, JUMP_IF };
+
+int main(void) {
+    int code[] = {
+        PUSH, 3,
+        COPY, PRINT,
+        PUSH, -1, ADD,
+        COPY, JUMP_IF, 2,
+        STOP,
+    };
+    int stack[8];
+    int top = 0;
+    int pc = 0;
+    while (code[pc] != STOP) {
+        switch (code[pc++]) {
+        case PUSH:
+            stack[top++] = code[pc++];
+            break;
+        case ADD:
+            top--;
+            stack[top - 1] += stack[top];
+            break;
+        case PRINT:
+            printf("%d ", stack[--top]);
+            break;
+        case COPY:
+            stack[top] = stack[top - 1];
+            top++;
+            break;
+        case JUMP_IF:
+            if (stack[--top] != 0) {
+                pc = code[pc];
+            } else {
+                pc++;
+            }
+            break;
+        }
+    }
+    printf("done\n");
+    return 0;
+}
+'''
+hints = [
+    "`top` is the first free place, so the number on top is in `stack[top - 1]`. `COPY` puts it into `stack[top]` as well, and the pile is one higher.",
+    "When `JUMP_IF` runs, `pc` already points at the place behind it. To jump, `pc = code[pc]`. Not to jump, `pc++`.",
+    "Do not forget the `break` after each case.",
+]
+note = "With one jump that depends on a number, your machine can do loops. With loops, it can in principle work out anything that any computer can. The rest is speed."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "It counts down and stops", kind = "prints", text = "3 2 1 done" },
+    { name = "The pile never runs over or under", kind = "clean" },
+]
+
+[[source]]
+fact = "WebAssembly is defined as a machine that works on a stack."
+from = "WebAssembly Specification, Introduction"
+url = "https://webassembly.github.io/spec/core/intro/overview.html"
