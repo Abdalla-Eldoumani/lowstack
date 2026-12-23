@@ -236,7 +236,7 @@ button:disabled {
 }
 
 /* For people who hear the page instead of seeing it. */
-.unseen:not(:focus):not(:active) {
+.unseen:not(:focus, :active, :focus-within) {
   position: absolute;
   width: 1px;
   height: 1px;
