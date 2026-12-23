@@ -6,12 +6,11 @@ import { noted } from '@/components/Findings'
 import { Icon } from '@/components/Icon'
 import { LiveBoard } from '@/components/LiveBoard'
 import { Rich } from '@/components/Rich'
-import { Screen } from '@/components/Screen'
+import { Wanted } from '@/components/Screen'
 import { Moment, Timeline } from '@/components/Views'
 import type { Step } from '@/lib/course'
 import { type Check, grade, type Inputs, type Lang, type Report } from '@/lib/engine'
 import { save, useSaved } from '@/lib/progress'
-import { drawn } from '@/lib/screen'
 import { useRun } from '@/lib/useMachine'
 import { useEffect, useState } from 'react'
 import { Frame } from './Frame'
@@ -168,8 +167,8 @@ export function Checks({ checks, report, watch }: { checks: Check[]; report: Rep
               <span className={css.empty} />
             )}
             <div>
-              {c.name}
-              {c.rows && <Screen small picture={drawn(c.rows)} />}
+              <span>{c.name}</span>
+              {c.rows && <Wanted rows={c.rows} />}
               {r && !r.passed && (
                 <>
                   <p>{r.detail}</p>
