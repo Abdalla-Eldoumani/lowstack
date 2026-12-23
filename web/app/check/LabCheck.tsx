@@ -11,33 +11,30 @@ import { JobBar } from '@/components/lesson/JobBar'
 import { Strip } from '@/components/lesson/Strip'
 import { Nav } from '@/components/Nav'
 import { Moment, Timeline } from '@/components/Views'
-import { api, type AssignmentView, said, type SittingView, useFetched, useParam } from '@/lib/api'
+import { api, type AssignmentView, said, type SittingView, useFetched } from '@/lib/api'
 import type { Look } from '@/lib/engine'
 import { wires } from '@/lib/wires'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import css from './LabCheck.module.css'
 
 export function LabCheck() {
-  const id = useParam('id')
   const [asking, setAsking] = useState(false)
   // Before and after the questions this is a page like any other. During them there is nothing else.
   return (
     <>
       {!asking && <Nav />}
-      {id === undefined ? (
-        <main id="main" />
-      ) : (
-        <Gate why="A lab check is about the program you handed in, so the server has to know who you are.">
-          {() => <Sitting id={id ?? ''} asks={setAsking} />}
-        </Gate>
-      )}
+      <Gate why="A lab check is about the program you handed in, so the server has to know who you are.">
+        {() => <Sitting asks={setAsking} />}
+      </Gate>
       {!asking && <Footer />}
     </>
   )
 }
 
-function Sitting({ id, asks }: { id: string; asks: (on: boolean) => void }) {
+function Sitting({ asks }: { asks: (on: boolean) => void }) {
+  const id = useSearchParams().get('id') ?? ''
   const { data: a, error } = useFetched<AssignmentView>(`/assignments/${encodeURIComponent(id)}`)
   const { data: old } = useFetched<SittingView>(a?.sitting ? `/sittings/${a.sitting.id}` : null)
   const [now, setNow] = useState<SittingView | null>(null)
