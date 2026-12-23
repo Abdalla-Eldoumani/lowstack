@@ -2215,6 +2215,13 @@ impl Parser {
                 format!("Add #include <{h}> at the top."),
             );
         }
+        if n == "FILE" {
+            return self.errh(
+                sp,
+                "This machine has no files.",
+                "A program can read what somebody types, with scanf, getchar or fgets.",
+            );
+        }
         let is_call = self.is("(");
         let mut names: Vec<String> = self.scopes.iter().flat_map(|s| s.keys().cloned()).collect();
         names.sort();
@@ -2293,25 +2300,28 @@ fn cap(s: &str) -> String {
     c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
 }
 
+/// One letter too many, too few or wrong, or two that have changed places.
 fn near(a: &str, c: &str) -> bool {
     if a.eq_ignore_ascii_case(c) {
         return true;
     }
-    let (a, c): (Vec<char>, Vec<char>) = (a.chars().collect(), c.chars().collect());
-    if a.len().abs_diff(c.len()) > 1 || a.len().min(c.len()) < 3 {
+    let (mut a, mut c) = (a.as_bytes(), c.as_bytes());
+    if a.len().min(c.len()) < 3 {
         return false;
     }
-    let mut row: Vec<usize> = (0..=c.len()).collect();
-    for i in 1..=a.len() {
-        let mut prev = row[0];
-        row[0] = i;
-        for j in 1..=c.len() {
-            let t = row[j];
-            row[j] = (row[j] + 1).min(row[j - 1] + 1).min(prev + (a[i - 1] != c[j - 1]) as usize);
-            prev = t;
+    while let ([x, rest_a @ ..], [y, rest_c @ ..]) = (a, c) {
+        if x != y {
+            break;
         }
+        (a, c) = (rest_a, rest_c);
     }
-    row[c.len()] == 1
+    while let ([rest_a @ .., x], [rest_c @ .., y]) = (a, c) {
+        if x != y {
+            break;
+        }
+        (a, c) = (rest_a, rest_c);
+    }
+    a.len() <= 1 && c.len() <= 1 || matches!((a, c), ([p, q], [r, s]) if p == s && q == r)
 }
 
 /// Converts a value to another scalar type, folding constants.
