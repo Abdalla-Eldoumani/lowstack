@@ -1,0 +1,31 @@
+# Lowstack on a machine of one's own, with HTTPS.
+#
+#   echo DOMAIN=lowstack.example.ca > .env
+#   docker compose up -d --build
+#
+# The certificate is fetched and renewed without anybody doing anything. Everything the server knows is
+# in one file. This makes a copy of it while it is running, and puts the copy next to this file:
+#
+#   docker compose exec lowstack lowstack-server backup /data/copy.db
+#   docker compose cp lowstack:/data/copy.db .
+
+services:
+  lowstack:
+    build: .
+    restart: unless-stopped
+    volumes:
+      - data:/data
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMAIN:?set DOMAIN to the address of the site} --to lowstack:8080
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - certificates:/data
+
+volumes:
+  data:
+  certificates:
