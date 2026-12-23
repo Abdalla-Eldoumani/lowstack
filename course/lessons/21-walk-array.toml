@@ -62,7 +62,7 @@ ask = { kind = "value", line = 9 }
 [[step]]
 kind = "predict"
 title = "And which one is it?"
-text = "The address has been worked out. What does the load bring back?"
+text = "The address has been worked out, and now the load goes there."
 program = "pick"
 ask = { kind = "value", line = 11 }
 note = "If the shift is left out, the program looks 2 bytes further on instead of 8. That is the middle of the first element, and the machine stops, because a word has to start at a multiple of 4."
