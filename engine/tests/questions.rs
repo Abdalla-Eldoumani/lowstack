@@ -244,3 +244,33 @@ fn a_function_that_calls_itself_is_not_a_loop() {
     let q = printed("void show(int n) {\n if (n == 0)\n  return;\n show(n - 1);\n printf(\"%d \", n);\n}\nint main(void) {\n show(4);\n return 0;\n}");
     has(&q, "1", &[("4", "starts-over")]);
 }
+
+#[test]
+fn a_question_says_which_statement_it_means() {
+    // The first line of a `for` holds three. "Line 3 for the first time" could be any of them.
+    let sum = "int main(void) {\n int s = 0;\n for (int i = 0; i < 4; i++)\n  s += i;\n return s;\n}";
+    let mut r = run(sum, Lang::C);
+    let all: Vec<Question> = (0..60).flat_map(|seed| r.quiz(seed, 4)).filter(|q| q.line == 3).collect();
+    let steps: Vec<&Question> = all.iter().filter(|q| q.kind == Kind::Value).collect();
+    assert!(steps.iter().any(|q| q.prompt.starts_with("`i++` on line 3 is about to run for the ")), "{steps:?}");
+    let tests: Vec<&Question> = all.iter().filter(|q| q.kind == Kind::Next).collect();
+    assert!(tests.iter().all(|q| q.prompt.starts_with("`i < 4` on line 3 is about to be tested ")), "{tests:?}");
+}
+
+#[test]
+fn a_pointer_to_a_struct_leads_to_all_of_it() {
+    let up = "struct spot { int x; int y; };\nvoid up(struct spot *p) {\n p->y = 5;\n}\nint main(void) {\n struct spot a = {1, 2};\n int *first = &a.x;\n up(&a);\n return *first;\n}";
+    let q = ask(up, Kind::Changes, 3, "");
+    has(&q, "a.y in main", &[]);
+    assert!(q.why.contains("`p` holds the address of `a` in `main`"), "{}", q.why);
+    has(&ask(up, Kind::Target, 7, ""), "a.x", &[]);
+}
+
+#[test]
+fn nobody_can_know_when_a_button_is_read() {
+    let press = "#include <board.h>\nint main(void) {\n int n = 0;\n for (int i = 0; i < 5; i++) {\n  if (BUTTONS & 1)\n   n++;\n  sleep_ms(10);\n }\n return n;\n}";
+    let mut r = run(press, Lang::C);
+    for q in (0..40).flat_map(|seed| r.quiz(seed, 5)) {
+        assert_ne!(q.line, 5, "{}", q.prompt);
+    }
+}
