@@ -32,6 +32,20 @@
   padding-block: 0.55rem;
   border-top: 1px solid var(--rule);
 }
+/* A wanted picture stands to the right of its text. */
+.checks li:has(canvas) > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: var(--s2) var(--s3);
+}
+.checks li:has(canvas) button {
+  justify-self: start;
+}
+.checks canvas {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+}
 .checks svg {
   margin-top: 0.1rem;
 }
