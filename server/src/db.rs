@@ -8,7 +8,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// Every change to the tables, oldest first. A released step is never edited, only followed.
-const STEPS: &[&str] = &["
+const STEPS: &[&str] = &[
+    "
 CREATE TABLE users (
     id INTEGER PRIMARY KEY,
     email TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -104,7 +105,12 @@ CREATE TABLE answers (
     made INTEGER NOT NULL,
     PRIMARY KEY (sitting, n)
 ) STRICT, WITHOUT ROWID;
-"];
+",
+    "
+-- How much more time somebody has in every check, in percent. Nobody is asked for the reason.
+ALTER TABLE members ADD COLUMN extra INTEGER NOT NULL DEFAULT 0 CHECK (extra BETWEEN 0 AND 300);
+",
+];
 
 #[derive(Clone)]
 pub struct Db(Arc<Mutex<Connection>>);
