@@ -50,7 +50,7 @@ note = "If you want the value, you need the second instruction as well. Forgetti
 kind = "predict"
 title = "Four further on"
 text = '''
-The number in front of the bracket is added to the address. Which value does line 13 fetch?
+The number in front of the bracket is added to the address.
 '''
 program = "bill"
 ask = { kind = "value", line = 13 }
@@ -59,7 +59,7 @@ note = "The offset counts bytes. C multiplies by the size of the element for you
 [[step]]
 kind = "predict"
 title = "Which way does it go?"
-text = "`sw t3, 8(t0)` looks just like a load. What is different after it has run?"
+text = "`sw t3, 8(t0)` looks just like a load."
 program = "bill"
 ask = { kind = "changes", line = 15 }
 note = "`sw` is the one instruction where the first register is not the target. It is the thing being put away."
