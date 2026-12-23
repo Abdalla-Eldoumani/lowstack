@@ -129,4 +129,4 @@ checks = [
 [[source]]
 fact = "The formats of the instructions, and which bits mean what."
 from = "The RISC-V Instruction Set Manual, Volume I, chapter RV32I Base Integer Instruction Set"
-url = "https://docs.riscv.org/reference/isa/unpriv/rv32.html"
+url = "https://docs.riscv.org/reference/isa/v20260120/unpriv/rv32.html"
