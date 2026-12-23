@@ -1,0 +1,35 @@
+.listing {
+  max-height: 26rem;
+  overflow: auto;
+}
+.listing table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  font-variation-settings: 'MONO' 1, 'CASL' 0;
+}
+.listing td {
+  padding: 0.08rem 0.6rem;
+  white-space: pre;
+}
+.listing td:first-child,
+.listing td:last-child {
+  color: var(--soft);
+}
+.listing td:last-child {
+  text-align: right;
+}
+.first td {
+  border-top: 1px solid var(--rule);
+}
+.label td {
+  padding-top: 0.5rem;
+  font-weight: 700;
+}
+.mine {
+  background: var(--mark);
+}
+.mine td:first-child,
+.mine td:last-child {
+  color: var(--ink);
+}
