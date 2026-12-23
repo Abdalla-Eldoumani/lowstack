@@ -193,6 +193,16 @@ pub fn grade(source: &str, ex: &Exercise) -> Report {
     Report { passed: results.iter().all(|r| r.passed), problem: None, results }
 }
 
+impl Exercise {
+    /// The first call the checks make: what to run when the program has no main.
+    pub fn first_call(&self) -> Option<Call> {
+        self.checks.iter().find_map(|c| match &c.test {
+            Test::Returns { call, .. } | Test::Leaves { call, .. } => Some(call.clone()),
+            _ => None,
+        })
+    }
+}
+
 impl Run {
     /// An array or text argument as the call left it, read the way `like` is written.
     fn given(&self, arg: usize, like: &Arg) -> Option<Arg> {
