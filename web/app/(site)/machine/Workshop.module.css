@@ -73,7 +73,9 @@
   border: 2px dashed var(--rule);
   color: var(--soft);
   font-size: 1.15rem;
-  font-variation-settings: 'MONO' 0, 'CASL' 1;
+  font-variation-settings:
+    'MONO' 0,
+    'CASL' 1;
   text-align: center;
 }
 .old {
