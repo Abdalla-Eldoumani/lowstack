@@ -316,3 +316,37 @@ int main(void) {
 }
 '''
 fill = { a = ["side", "r"], n = ["4", "5", "7", "12"], m = ["2", "3"] }
+
+[[drill]]
+id = "too-much-for-32-bits"
+topic = "numbers"
+idea = "never-wraps"
+ask = { kind = "value", line = 5 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    unsigned int n = {{n}};
+    unsigned int bytes = n * {{k}};
+    printf("%u\n", bytes);
+    return 0;
+}
+'''
+fill = { n = ["1073741825", "2147483649", "1073741830"], k = ["4", "8"] }
+
+[[drill]]
+id = "below-zero"
+topic = "numbers"
+idea = "never-wraps"
+ask = { kind = "value", line = 5 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    unsigned char seats = {{a}};
+    seats = seats - {{b}};
+    printf("%d\n", seats);
+    return 0;
+}
+'''
+fill = { a = ["0", "2", "3"], b = ["4", "5", "10"] }
