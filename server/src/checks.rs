@@ -9,7 +9,7 @@ use crate::error::Error;
 use crate::work::assignment;
 use axum::extract::{Path, State};
 use axum::Json;
-use lowstack_engine::build;
+use lowstack_engine::build_for;
 use lowstack_engine::grade::Exercise;
 use lowstack_engine::machine::{Limits, Run};
 use lowstack_engine::questions::{Form, Question};
@@ -91,10 +91,11 @@ struct Item {
 
 /// Runs a program and asks about it.
 fn prepare(source: &str, ex: &Exercise, seed: u64, count: usize) -> Result<Paper, Error> {
-    let program = build(source, ex.lang).map_err(|_| {
+    let inputs = ex.given();
+    let program = build_for(source, ex.lang, &inputs).map_err(|_| {
         Error::bad("Your last version does not build, so there is nothing to ask about. Hand in one that does.")
     })?;
-    let mut run = Run::new(program, ex.inputs.clone(), LIMITS, true);
+    let mut run = Run::new(program, inputs, LIMITS, true);
     let questions = run.quiz(seed, count);
     let given = Given { call: run.overview().call, stdin: ex.inputs.stdin.clone() };
     let items = questions
