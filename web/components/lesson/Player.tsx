@@ -2,6 +2,7 @@
 
 import { Code } from '@/components/Code'
 import { Inline } from '@/components/Rich'
+import { Says } from '@/components/Says'
 import { Moment } from '@/components/Views'
 import type { Lesson, Outline, Step } from '@/lib/course'
 import type { Idea, Verdict } from '@/lib/engine'
@@ -205,11 +206,10 @@ function End({ lesson, next, tripped, focus }: { lesson: Lesson; next: Outline |
           <ul className={css.tripped}>
             {tripped.map((i) => (
               <li key={i.id}>
-                <q>
-                  <Inline text={i.says} />
-                </q>
-                <br />
-                <Inline text={i.truth} />
+                <Says idea={i} />
+                <p>
+                  <Inline text={i.truth} />
+                </p>
               </li>
             ))}
           </ul>
