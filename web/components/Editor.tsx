@@ -124,6 +124,7 @@ export function Editor({ value, change, lang, label, scopes, wire, now = 0, prob
       ]),
       EditorView.contentAttributes.of({
         'aria-label': label,
+        tabindex: '0',
         'aria-description': 'Press Escape, then Tab, to leave the editor.',
         autocapitalize: 'off',
         autocorrect: 'off',
