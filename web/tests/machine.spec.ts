@@ -35,6 +35,49 @@ test('a mistake is explained where it is', async ({ page }) => {
   await accessible(page)
 })
 
+test('a program that runs can still have notes under its lines, and gets words from a command line', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('/machine/')
+  await write(
+    page,
+    'Your program',
+    '#include <stdio.h>\nint main(int argc, char *argv[]) {\n    double each = 7 / argc;\n    if (argc = 3)\n        printf("%s %d\\n", argv[2], each);\n    return 0;\n}\n',
+  )
+  await page.getByLabel('What stands after its name on the command line').fill('one "two words"')
+  await page.getByRole('button', { name: 'Run it' }).click()
+  await expect(page.getByText('The compiler has left notes under lines 4 and 5.')).toBeVisible()
+  const editor = page.getByRole('textbox', { name: 'Your program' })
+  await expect(editor).toContainText('This sets the variable instead of comparing it.')
+  await expect(editor).toContainText('%d prints a whole number, and this is double.')
+  await page.getByRole('button', { name: 'Step', exact: true }).click()
+  await expect(page.getByRole('row', { name: /each 2\.0/ })).toBeVisible()
+  await expect(page.getByRole('table', { name: 'Handed over' }).getByText('reads as "two words"')).toBeVisible()
+  await accessible(page)
+
+  await page.getByRole('button', { name: 'Copy a link to this program' }).click()
+  await expect(page.getByText('Copied.')).toBeVisible()
+  const link = await page.evaluate(() => navigator.clipboard.readText())
+  const other = await context.newPage()
+  await other.goto(link)
+  await expect(other.getByLabel('What stands after its name on the command line')).toHaveValue('one "two words"')
+  await expect(other.getByText('reads as "two words"')).toBeVisible()
+})
+
+test('registers for numbers with a fraction', async ({ page }) => {
+  await page.goto('/machine/')
+  await page.getByText('RISC-V assembly').click()
+  await write(
+    page,
+    'Your program',
+    '.data\nhalf: .double 0.5\n.text\nmain:\n  la x5, half\n  fld f10, 0(x5)\n  fadd.d fa0, fa0, fa0\n  li a7, 3\n  ecall\n  li a7, 10\n  ecall\n',
+  )
+  await page.getByRole('button', { name: 'Run it' }).click()
+  const step = page.getByRole('button', { name: 'Step', exact: true })
+  for (let i = 0; i < 3; i++) await step.click()
+  await expect(page.getByRole('row', { name: /^fa0 1\.0/ })).toBeVisible()
+  await expect(page.getByRole('row', { name: /^t0 0x6000/ })).toBeVisible()
+})
+
 test('questions about it hide the pictures until they are answered', async ({ page }) => {
   await page.goto('/machine/')
   await page.getByRole('button', { name: 'Run it' }).click()
