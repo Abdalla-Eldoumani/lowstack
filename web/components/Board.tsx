@@ -26,7 +26,8 @@ export function glow(pins: Overview['pins'], bit: number, at: number): number {
   return at === from ? (value >> bit) & 1 : lit / (at - from)
 }
 
-const held = (events: Events, at: number) => events.findLast((e) => e.buttons !== undefined && e.buttons !== null && e.ms * 1000 <= at)?.buttons ?? 0
+const held = (events: Events, at: number) =>
+  events.findLast((e) => e.buttons !== undefined && e.buttons !== null && e.ms * 1000 <= at)?.buttons ?? 0
 
 interface Props {
   overview: Overview
@@ -75,7 +76,12 @@ export function Board({ overview, events, at, press }: Props) {
               {b}
             </button>
           ) : (
-            <span key={b} className={`${css.cap} ${isDown ? css.down : ''}`} role="img" aria-label={`Button ${b} is ${isDown ? 'down' : 'up'}`}>
+            <span
+              key={b}
+              className={`${css.cap} ${isDown ? css.down : ''}`}
+              role="img"
+              aria-label={`Button ${b} is ${isDown ? 'down' : 'up'}`}
+            >
               {b}
             </span>
           )
@@ -104,12 +110,20 @@ const rises = (steps: [number, number][], bit: number): Line['turns'] => {
 }
 
 /** What a logic analyser would show: every button and light that does anything, over time. */
-export function Signals({ overview, events, at, total, checks = [] }: Omit<Props, 'press'> & {
+export function Signals({
+  overview,
+  events,
+  at,
+  total,
+  checks = [],
+}: Omit<Props, 'press'> & {
   total: number
   /** Moments a check looks at, in milliseconds. */
   checks?: number[]
 }) {
-  const pressed = events.filter((e) => e.buttons !== undefined && e.buttons !== null).map((e): [number, number] => [e.ms * 1000, e.buttons ?? 0])
+  const pressed = events
+    .filter((e) => e.buttons !== undefined && e.buttons !== null)
+    .map((e): [number, number] => [e.ms * 1000, e.buttons ?? 0])
   const lines: Line[] = [
     ...[0, 1, 2, 3].map((b) => ({ name: `button ${b}`, turns: rises(pressed, b), on: false })),
     ...[0, 1, 2, 3, 4, 5, 6, 7].map((b) => ({ name: `light ${b}`, turns: rises(overview.pins, b), on: true })),
@@ -127,7 +141,7 @@ export function Signals({ overview, events, at, total, checks = [] }: Omit<Props
     }
     return `${d}H${W}`
   }
-  const tick = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000].find((t) => (total / 1000 / t) < 9) ?? 5000
+  const tick = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000].find((t) => total / 1000 / t < 9) ?? 5000
   const marks = Array.from({ length: Math.floor(total / 1000 / tick) + 1 }, (_, i) => i * tick)
 
   return (
@@ -138,7 +152,12 @@ export function Signals({ overview, events, at, total, checks = [] }: Omit<Props
         ))}
       </div>
       <div className={css.scope}>
-        <svg viewBox={`0 0 ${W} ${lines.length * H + 4}`} preserveAspectRatio="none" style={{ height: lines.length * H + 4 }} aria-hidden="true">
+        <svg
+          viewBox={`0 0 ${W} ${lines.length * H + 4}`}
+          preserveAspectRatio="none"
+          style={{ height: lines.length * H + 4 }}
+          aria-hidden="true"
+        >
           {checks.map((ms) => (
             <path key={ms} className={css.check} d={`M${x(ms * 1000)} 0V${lines.length * H}`} />
           ))}
@@ -158,7 +177,13 @@ export function Signals({ overview, events, at, total, checks = [] }: Omit<Props
       </div>
       <p className="unseen">
         {lines
-          .map((l) => `${l.name} ${l.turns.map((t, i) => `${i % 2 ? 'goes off' : 'comes on'} at ${Math.round(t / 1000)}`).slice(0, 12).join(', ')} milliseconds`)
+          .map(
+            (l) =>
+              `${l.name} ${l.turns
+                .map((t, i) => `${i % 2 ? 'goes off' : 'comes on'} at ${Math.round(t / 1000)}`)
+                .slice(0, 12)
+                .join(', ')} milliseconds`,
+          )
           .join('. ')}
       </p>
     </div>
