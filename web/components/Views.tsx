@@ -1,7 +1,7 @@
 'use client'
 
 import type { Panel as PanelKind } from '@/lib/course'
-import type { Machine } from '@/lib/engine'
+import { type Look, Machine } from '@/lib/engine'
 import type { WireOf } from '@/lib/wires'
 import { Bytes } from './Bytes'
 import { Listing } from './Listing'
@@ -12,7 +12,7 @@ import css from './Views.module.css'
 import { Wires } from './Wires'
 
 interface Props {
-  machine: Machine
+  machine: Look
   step: number
   go: (step: number) => void
   wire: WireOf
@@ -60,12 +60,12 @@ export function Moment({ machine, step, wire, panel = 'none' }: Omit<Props, 'go'
       >
         <Memory machine={machine} step={step} wire={wire} bits={panel === 'bits'} />
       </Panel>
-      {panel === 'bytes' && (
+      {panel === 'bytes' && machine instanceof Machine && (
         <Panel name="The same memory, byte by byte">
           <Bytes machine={machine} step={step} />
         </Panel>
       )}
-      {panel === 'assembly' && (
+      {panel === 'assembly' && machine instanceof Machine && (
         <Panel name="What the processor runs">
           <Listing machine={machine} step={step} />
         </Panel>
