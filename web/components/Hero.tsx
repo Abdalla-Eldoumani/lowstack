@@ -45,7 +45,7 @@ export function Hero() {
   const { step: played, go, playTo } = usePlay(0)
   const step = verdict ? Math.max(played, start) : start
 
-  const check = useWhenReady(ready, () => {
+  const [check] = useWhenReady(ready, () => {
     if (!q || !machine) return
     if (!given.trim()) return setEmpty(true)
     const v = mark(q, given)
