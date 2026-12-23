@@ -2,6 +2,7 @@ id = "fields"
 title = "Three numbers in sixteen bits"
 minutes = 11
 can = "pack several small numbers into one, take them out again, and put the parentheses where they belong."
+terms = ["bit fields", "packing", "shifting and masking", "operator precedence"]
 ideas = ["bits-come-first"]
 after = ["bits"]
 
