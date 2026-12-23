@@ -1,0 +1,111 @@
+id = "blink"
+title = "A light is an address"
+minutes = 9
+can = "make lights do what you want on a small board, by storing numbers at a fixed address."
+after = ["bits", "pointers"]
+
+[programs]
+three = '''
+#include "board.h"
+
+int main(void) {
+    LEDS = 0b00000001;
+    LEDS = LEDS | 0b00000100;
+    LEDS = LEDS << 1;
+    return 0;
+}
+'''
+blink = '''
+#include "board.h"
+
+int main(void) {
+    while (1) {
+        LEDS = 1;
+        sleep_ms(500);
+        LEDS = 0;
+        sleep_ms(500);
+    }
+}
+'''
+
+[[step]]
+kind = "read"
+title = "Memory with wires attached"
+text = '''
+You have a small board now, with a row of eight lights and four buttons. There is no function for switching on a light, because there is no need for one.
+
+At address `0xf000` there is a word that is not ordinary memory. Each of its lowest eight bits has a wire that leads to a light. Store a number there, and the lights show its bits.
+
+`LEDS` is a short name for that word. In `board.h` it says:
+
+`#define LEDS (*(volatile unsigned int *)0xf000)`
+
+You can read this by now. Take the number 0xf000 as an address, and follow it. `volatile` tells the compiler that this place is not like others, so it must really do every store and every load, even one that looks useless.
+'''
+program = "three"
+at = { line = 4 }
+panel = "bits"
+
+[[step]]
+kind = "watch"
+title = "Three stores"
+text = "Step through the three lines, and look at the row of lights after each one."
+program = "three"
+until = { line = 7 }
+panel = "bits"
+notice = "Light 0 is on the right, where bit 0 is. Shifting the number moved both lights one place to the left. The shift knows nothing about lights, and it does not have to."
+
+[[step]]
+kind = "watch"
+title = "On, wait, off, wait"
+text = '''
+The first program anyone writes for a new board makes a light blink. It never ends, because there is nothing to return to. Here is the first second and a half of it.
+'''
+program = "blink"
+until = { line = 0 }
+millis = 1500
+notice = "This processor runs half a million instructions in the time between two of these changes. `sleep_ms` is there so that your eyes can follow."
+
+[[step]]
+kind = "write"
+title = "A light that runs"
+text = '''
+Make one light run along the row. Light 0 comes on first, then only light 1, then only light 2, and so on to light 7. Each stays on for 100 milliseconds. After light 7 it starts again at light 0.
+'''
+start = '''
+#include "board.h"
+
+int main(void) {
+    while (1) {
+        LEDS = 1;
+        sleep_ms(100);
+    }
+}
+'''
+solution = '''
+#include "board.h"
+
+int main(void) {
+    while (1) {
+        for (int i = 0; i < 8; i++) {
+            LEDS = 1 << i;
+            sleep_ms(100);
+        }
+    }
+}
+'''
+hints = [
+    "The number with only bit i on is `1 << i`.",
+    "Put a `for` loop that goes from 0 to 7 inside the endless one.",
+]
+note = "Can you make it run back again as well, instead of jumping? Try it. The checks may complain, but the lights will not."
+
+[step.exercise]
+lang = "c"
+millis = 1800
+checks = [
+    { name = "It starts at light 0", kind = "leds", at = [[50, 1]] },
+    { name = "It moves one place every 100 ms", kind = "leds", at = [[150, 2], [250, 4], [450, 16]] },
+    { name = "It gets as far as light 7", kind = "leds", at = [[750, 128]] },
+    { name = "It starts again at light 0", kind = "leds", at = [[850, 1], [950, 2]] },
+]
