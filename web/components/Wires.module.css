@@ -147,9 +147,8 @@
 
 .wait {
   position: absolute;
-  max-width: 20rem;
   color: var(--soft);
-  font-size: 1.1rem;
+  font-size: clamp(0.94rem, 0.8rem + 0.6vw, 1.1rem);
   font-variation-settings:
     'MONO' 0,
     'CASL' 1;
