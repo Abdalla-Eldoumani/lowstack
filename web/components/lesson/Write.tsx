@@ -8,10 +8,11 @@ import { LiveBoard } from '@/components/LiveBoard'
 import { Rich } from '@/components/Rich'
 import { Wanted } from '@/components/Screen'
 import { Moment, Timeline } from '@/components/Views'
-import type { Step } from '@/lib/course'
+import type { Named, Step } from '@/lib/course'
 import { type Check, grade, type Inputs, type Lang, type Report } from '@/lib/engine'
 import { save, useSaved } from '@/lib/progress'
 import { useRun } from '@/lib/useMachine'
+import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { Frame } from './Frame'
 import { JobBar } from './JobBar'
@@ -27,11 +28,13 @@ interface Props {
   lang: Lang
   ready: boolean
   focus: boolean
+  /** Where to read about it, for a task that has no lesson around it. */
+  lesson?: Named
   done: () => void
 }
 
 /** A program to change until it passes its checks. */
-export function Write({ slot, step: s, lang, ready, focus, done }: Props) {
+export function Write({ slot, step: s, lang, ready, focus, lesson, done }: Props) {
   const kept = useSaved().code[slot]
   const source = kept ?? s.start
   const [report, setReport] = useState<Report | null>(null)
@@ -91,6 +94,13 @@ export function Write({ slot, step: s, lang, ready, focus, done }: Props) {
     <Frame
       title={s.title}
       text={s.text}
+      given={
+        lesson && (
+          <p>
+            The lesson about this: <Link href={`/learn/${lesson.id}/`}>{lesson.title}</Link>
+          </p>
+        )
+      }
       lang={lang}
       focus={focus}
       bar={bar}
@@ -126,7 +136,7 @@ export function Write({ slot, step: s, lang, ready, focus, done }: Props) {
         <>
           <Checks checks={s.exercise.checks} report={report} watch={setWatching} />
           {report?.warnings && <p>{noted(report.warnings)}</p>}
-          {passed && (
+          {passed && s.note && (
             <div className={`${css.passed} prose`}>
               <Rich text={s.note} lang={lang} />
             </div>
