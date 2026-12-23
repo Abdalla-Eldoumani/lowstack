@@ -1,0 +1,122 @@
+id = "tokens"
+title = "Cutting text into words"
+minutes = 11
+can = "turn a line of text into numbers and signs, the first thing every compiler does."
+after = ["walk-text", "static"]
+
+[programs]
+number = '''
+#include <stdio.h>
+
+int main(void) {
+    const char *p = "407+";
+    int n = 0;
+    while (*p >= '0' && *p <= '9') {
+        n = n * 10 + (*p - '0');
+        p++;
+    }
+    printf("%d %c\n", n, *p);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "What a compiler sees first"
+text = '''
+To you, `12+3*40` is a sum with a product in it. To a program that reads it for the first time, it is a row of seven characters, and the 1 and the 2 have nothing to do with each other.
+
+So the first part of a compiler does something quite humble. It walks along the text and cuts it into pieces that belong together. A number, a name, a plus sign. These pieces are called **tokens**. Spaces are thrown away on the spot.
+'''
+
+[[step]]
+kind = "watch"
+title = "Four hundred and seven"
+text = "This is how digits become a number. Step through the loop and watch `n`."
+program = "number"
+until = { line = 10 }
+notice = "Each new digit pushes the others one place to the left, which is what `n * 10` does. The loop ends at the first character that is not a digit, and `p` is left standing on it. The next token begins right there."
+
+[[step]]
+kind = "predict"
+title = "The second digit"
+text = "The 4 has been read, and `n` is 4. `p` stands on the `0`."
+program = "number"
+ask = { kind = "value", line = 7, time = 2 }
+
+[[step]]
+kind = "write"
+title = "Next, please"
+text = '''
+Complete `next`. It skips spaces, reads one token and prints it. A number is printed as `[12]`, any other character as itself. At the end of the text it gives back 0, and otherwise 1.
+
+`p` is a global variable. It remembers how far the text has been read.
+'''
+start = '''
+#include <stdio.h>
+
+const char *p;
+
+int next(void) {
+    if (*p == 0) {
+        return 0;
+    }
+    printf("%c ", *p);
+    p++;
+    return 1;
+}
+
+int main(void) {
+    p = "12 + 3*(40-6)  ";
+    while (next()) {
+    }
+    printf("\n");
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+const char *p;
+
+int next(void) {
+    while (*p == ' ') {
+        p++;
+    }
+    if (*p == 0) {
+        return 0;
+    }
+    if (*p >= '0' && *p <= '9') {
+        int n = 0;
+        while (*p >= '0' && *p <= '9') {
+            n = n * 10 + (*p - '0');
+            p++;
+        }
+        printf("[%d] ", n);
+    } else {
+        printf("%c ", *p);
+        p++;
+    }
+    return 1;
+}
+
+int main(void) {
+    p = "12 + 3*(40-6)  ";
+    while (next()) {
+    }
+    printf("\n");
+    return 0;
+}
+'''
+hints = [
+    "First get rid of the spaces with a loop of their own. Do it before you look for the end, because the text ends with spaces.",
+    "If the character is a digit, collect the number as in the program before. The loop leaves `p` behind the last digit, so do not move it once more.",
+]
+note = "Names and keywords work the same way, only with letters. When people say that a language is easy to parse, they often mean that you can tell from the first character what kind of token it will be."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "Seven tokens, and no spaces", kind = "prints", text = "[12] + [3] * ( [40] - [6] )" },
+    { name = "Nothing is read past the end", kind = "clean" },
+]
