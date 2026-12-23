@@ -3,11 +3,13 @@
 import type { Panel as PanelKind } from '@/lib/course'
 import { type Look, Machine } from '@/lib/engine'
 import type { WireOf } from '@/lib/wires'
+import { useState } from 'react'
 import { Bytes } from './Bytes'
 import { Listing } from './Listing'
 import { Memory } from './Memory'
 import { Panel } from './Panel'
 import { Stepper } from './Stepper'
+import { Values } from './Values'
 import css from './Views.module.css'
 import { Wires } from './Wires'
 
@@ -34,11 +36,16 @@ export function Timeline({ machine, step, go, wire, first, last, still }: Props 
           name="Every value, over time"
           flush
           aside={
-            <Help>
-              Every row is a variable, and time runs to the right. The numbers on top are the lines that ran, one after the other. A curve
-              from one row to another means that the value on the second was made from the first. Dots are a variable that nobody has set
-              yet.
-            </Help>
+            <>
+              <Help>
+                Every row is a variable, and time runs to the right. The numbers on top are the lines that ran, one after the other. A curve
+                from one row to another means that the value on the second was made from the first. Dots are a variable that nobody has set
+                yet.
+              </Help>
+              <Fold name="As a table">
+                <Values machine={machine} step={step} still={still} />
+              </Fold>
+            </>
           }
         >
           <Wires machine={machine} step={step} go={still ? undefined : go} wire={wire} />
@@ -88,9 +95,19 @@ export function Moment({ machine, step, wire, panel = 'none' }: Omit<Props, 'go'
 
 function Help({ children }: { children: React.ReactNode }) {
   return (
-    <details className={css.help}>
-      <summary>How to read this</summary>
+    <Fold name="How to read this">
       <p>{children}</p>
+    </Fold>
+  )
+}
+
+/** Something that is made only when somebody asks for it. */
+function Fold({ name, children }: { name: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <details className={css.fold} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>{name}</summary>
+      {open && children}
     </details>
   )
 }
