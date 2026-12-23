@@ -2,6 +2,7 @@ id = "eight-bits"
 title = "A quarter of the memory"
 minutes = 11
 can = "store numbers with a fraction in single bytes, and say how much is lost."
+terms = ["quantization", "int8", "scale and zero point", "neural networks"]
 after = ["fractions", "small-numbers"]
 
 [programs]
