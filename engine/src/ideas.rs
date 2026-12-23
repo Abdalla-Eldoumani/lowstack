@@ -1,0 +1,165 @@
+//! The wrong ideas people bring to low-level code. Each question computes what a person with one
+//! of these ideas would answer, so a wrong answer says which idea is behind it.
+
+use serde::Serialize;
+
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct Idea {
+    pub id: &'static str,
+    /// The idea, in the words of someone who holds it.
+    pub says: &'static str,
+    /// What the machine does instead.
+    pub truth: &'static str,
+}
+
+pub const IDEAS: &[Idea] = &[
+    Idea {
+        id: "by-reference",
+        says: "A function can change the variables I pass to it.",
+        truth: "C copies the values into new variables. The function changes its copies, and yours stay as they were. To let it change yours, pass their addresses.",
+    },
+    Idea {
+        id: "never-reaches",
+        says: "A function can never change its caller's variables.",
+        truth: "It cannot when it is given values. When it is given an address, * reaches back to the original.",
+    },
+    Idea {
+        id: "moves-pointer",
+        says: "*p = ... changes p.",
+        truth: "The star follows the arrow first. The thing p points to changes, and p keeps pointing at the same place.",
+    },
+    Idea {
+        id: "address-for-value",
+        says: "A pointer and the value it points to are the same thing.",
+        truth: "The pointer holds an address. The value is what is stored at that address, and you need * to get it.",
+    },
+    Idea {
+        id: "value-for-address",
+        says: "&x and x are the same thing.",
+        truth: "&x is where x is kept. x is what is kept there.",
+    },
+    Idea {
+        id: "one-byte-step",
+        says: "p + 1 is the next address.",
+        truth: "p + 1 is the next element. For an int that is 4 bytes further on, because an int is 4 bytes wide.",
+    },
+    Idea {
+        id: "counts-from-one",
+        says: "a[1] is the first element.",
+        truth: "The index says how far to go from the start, so the first element is a[0] and a[1] is one step further.",
+    },
+    Idea {
+        id: "one-too-many",
+        says: "The loop runs once more, or once less, than it does.",
+        truth: "Check the first and the last value the counter takes. The condition is tested before every round, the last one included.",
+    },
+    Idea {
+        id: "new-value-first",
+        says: "x++ gives back the new value.",
+        truth: "x++ gives back the old value and adds 1 afterwards. ++x adds first.",
+    },
+    Idea {
+        id: "keeps-fraction",
+        says: "Dividing two ints rounds to the nearest whole number.",
+        truth: "Dividing two ints throws the fraction away. 7 / 2 is 3.",
+    },
+    Idea {
+        id: "left-to-right",
+        says: "Expressions are worked out from left to right.",
+        truth: "Multiplication and division come before addition and subtraction. Parentheses change that.",
+    },
+    Idea {
+        id: "never-wraps",
+        says: "A number that is too big still fits.",
+        truth: "A char has 8 bits and a short has 16. Whatever does not fit is cut off at the top, and the rest is what you get.",
+    },
+    Idea {
+        id: "minus-is-small",
+        says: "-1 is less than any unsigned number.",
+        truth: "Compared with an unsigned int, -1 is read as unsigned too, and then it is 4294967295, the largest there is.",
+    },
+    Idea {
+        id: "bits-are-logic",
+        says: "& and && do the same.",
+        truth: "&& asks whether both sides are true and gives 0 or 1. & works on every bit, so 6 & 3 is 2.",
+    },
+    Idea {
+        id: "and-gives-value",
+        says: "a && b gives back one of its sides.",
+        truth: "In C, a && b is 1 or 0 and nothing else.",
+    },
+    Idea {
+        id: "digit-is-number",
+        says: "'5' is 5.",
+        truth: "'5' is a character, stored as the number 53. Subtract '0' to get 5.",
+    },
+    Idea {
+        id: "remainder-is-quotient",
+        says: "17 % 5 is how many times 5 goes into 17.",
+        truth: "% gives what is left over. 17 % 5 is 2, and 17 / 5 is 3.",
+    },
+    Idea {
+        id: "adds-is-sets",
+        says: "x += 3 makes x 3.",
+        truth: "x += 3 adds 3 to what x already holds.",
+    },
+    Idea {
+        id: "big-end-first",
+        says: "The first byte of a number is the one written first.",
+        truth: "This machine stores the lowest byte at the lowest address. 0x12345678 is kept as 78 56 34 12. That is called little-endian, and Intel and ARM machines do the same.",
+    },
+    Idea {
+        id: "no-padding",
+        says: "A struct is as big as its members added up.",
+        truth: "Each member starts at a multiple of its own size, so there can be unused bytes between them and at the end.",
+    },
+    Idea {
+        id: "one-call-only",
+        says: "Only the call that is running exists.",
+        truth: "Every call that has not returned is still there, waiting, with its own variables.",
+    },
+    Idea {
+        id: "call-is-a-line",
+        says: "After a call, the next line down runs.",
+        truth: "The function's own lines run first. The line after the call has to wait for them.",
+    },
+    Idea {
+        id: "load-gives-address",
+        says: "lw puts the address in the register.",
+        truth: "lw goes to the address and brings back what is stored there. la is the one that gives you the address.",
+    },
+    Idea {
+        id: "la-gives-value",
+        says: "la puts the value in the register.",
+        truth: "la gives you the address of the label. To get what is stored there, follow it with lw.",
+    },
+    Idea {
+        id: "offset-is-index",
+        says: "4(a0) is element 4.",
+        truth: "The offset is in bytes. With words of 4 bytes, 4(a0) is element 1.",
+    },
+    Idea {
+        id: "store-is-load",
+        says: "sw t0, 0(a0) changes t0.",
+        truth: "sw copies from the register to memory, so memory changes. It is the one instruction whose first operand is not the destination.",
+    },
+    Idea {
+        id: "shift-multiplies",
+        says: "Shifting left by 3 multiplies by 3.",
+        truth: "Every place multiplies by 2, so shifting by 3 multiplies by 8.",
+    },
+    Idea {
+        id: "branch-inverted",
+        says: "The branch is taken when its test fails.",
+        truth: "beq jumps when the two are equal, and blt jumps when the first is smaller. When the test fails, the next line runs.",
+    },
+    Idea {
+        id: "count-is-last-index",
+        says: "An array of 4 ends at a[4].",
+        truth: "Four elements are numbered 0 to 3. a[4] is one past the end, and belongs to something else.",
+    },
+];
+
+pub fn idea(id: &str) -> Option<&'static Idea> {
+    IDEAS.iter().find(|i| i.id == id)
+}
