@@ -1,0 +1,261 @@
+id = "life"
+title = "Everybody at once"
+minutes = 13
+can = "change a whole table by a rule, without the new values getting in the way of the old ones."
+after = ["picture"]
+
+[programs]
+row = '''
+#include <stdio.h>
+
+int main(void) {
+    int row[5] = {0, 0, 1, 0, 0};
+    for (int i = 1; i < 4; i++) {
+        row[i] = row[i - 1] + row[i + 1];
+    }
+    printf("%d %d %d\n", row[1], row[2], row[3]);
+    return 0;
+}
+'''
+glider = '''
+#include "board.h"
+
+#define N 16
+
+unsigned char now[N][N];
+unsigned char next[N][N];
+
+int neighbours(int r, int c) {
+    int n = 0;
+    for (int y = r - 1; y <= r + 1; y++) {
+        for (int x = c - 1; x <= c + 1; x++) {
+            if (y >= 0 && y < N && x >= 0 && x < N && !(y == r && x == c)) {
+                n += now[y][x];
+            }
+        }
+    }
+    return n;
+}
+
+void step(void) {
+    for (int r = 0; r < N; r++) {
+        for (int c = 0; c < N; c++) {
+            int n = neighbours(r, c);
+            next[r][c] = n == 3 || (n == 2 && now[r][c]);
+        }
+    }
+    for (int r = 0; r < N; r++) {
+        for (int c = 0; c < N; c++) {
+            now[r][c] = next[r][c];
+        }
+    }
+}
+
+void show(void) {
+    for (int r = 0; r < 2 * N; r++) {
+        for (int c = 0; c < 2 * N; c++) {
+            SCREEN[r][c] = now[r / 2][c / 2] ? 10 : 0;
+        }
+    }
+}
+
+int main(void) {
+    now[1][2] = now[2][3] = now[3][1] = now[3][2] = now[3][3] = 1;
+    show();
+    for (int i = 0; i < 4; i++) {
+        step();
+        show();
+    }
+    return 0;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "Four rules"
+text = '''
+In 1970 the mathematician John Conway invented a game that nobody has to play. It has a board of squares, and each of them is alive or dead. Everything after that follows from the number of living neighbours, of which a square can have up to eight.
+
+- A living square with two or three living neighbours stays alive.
+- A dead square with exactly three comes to life.
+- All the others are dead in the next round.
+
+That is all. People have found shapes in it that fly, shapes that build others, and a whole computer.
+'''
+
+[[step]]
+kind = "watch"
+title = "Something that flies"
+text = "Five squares, and the rules do the rest. Watch where it is at the end."
+program = "glider"
+until = { line = 0 }
+notice = "After four rounds it has the same shape as before, one square further down and to the right. Nobody told it to move. It is known as a glider."
+
+[[step]]
+kind = "predict"
+title = "One neighbour after the other"
+text = '''
+A smaller world with only one row. Every number becomes the sum of its two neighbours, starting from `0 0 1 0 0`. The first one has had its turn, and now it is up to `row[2]`.
+'''
+program = "row"
+ask = { kind = "value", line = 6, time = 2 }
+note = "At the start, both neighbours of `row[2]` were 0, so by the rule it should have become 0. But `row[1]` had already changed. The program ends up with `1 1 1` in the middle where `1 0 1` was meant."
+
+[[step]]
+kind = "write"
+title = "Look at the old, write the new"
+text = '''
+This version of the game keeps only one board. Run the checks, and look at what becomes of the glider.
+
+There is a second board already, called `next`. Use it, so that every square is judged by how things were at the start of the round.
+'''
+start = '''
+#include "board.h"
+
+#define N 16
+
+unsigned char now[N][N];
+unsigned char next[N][N];
+
+int neighbours(int r, int c) {
+    int n = 0;
+    for (int y = r - 1; y <= r + 1; y++) {
+        for (int x = c - 1; x <= c + 1; x++) {
+            if (y >= 0 && y < N && x >= 0 && x < N && !(y == r && x == c)) {
+                n += now[y][x];
+            }
+        }
+    }
+    return n;
+}
+
+void step(void) {
+    for (int r = 0; r < N; r++) {
+        for (int c = 0; c < N; c++) {
+            int n = neighbours(r, c);
+            now[r][c] = n == 3 || (n == 2 && now[r][c]);
+        }
+    }
+}
+
+void show(void) {
+    for (int r = 0; r < 2 * N; r++) {
+        for (int c = 0; c < 2 * N; c++) {
+            SCREEN[r][c] = now[r / 2][c / 2] ? 10 : 0;
+        }
+    }
+}
+
+int main(void) {
+    now[1][2] = now[2][3] = now[3][1] = now[3][2] = now[3][3] = 1;
+    show();
+    for (int i = 0; i < 4; i++) {
+        step();
+        show();
+    }
+    return 0;
+}
+'''
+solution = '''
+#include "board.h"
+
+#define N 16
+
+unsigned char now[N][N];
+unsigned char next[N][N];
+
+int neighbours(int r, int c) {
+    int n = 0;
+    for (int y = r - 1; y <= r + 1; y++) {
+        for (int x = c - 1; x <= c + 1; x++) {
+            if (y >= 0 && y < N && x >= 0 && x < N && !(y == r && x == c)) {
+                n += now[y][x];
+            }
+        }
+    }
+    return n;
+}
+
+void step(void) {
+    for (int r = 0; r < N; r++) {
+        for (int c = 0; c < N; c++) {
+            int n = neighbours(r, c);
+            next[r][c] = n == 3 || (n == 2 && now[r][c]);
+        }
+    }
+    for (int r = 0; r < N; r++) {
+        for (int c = 0; c < N; c++) {
+            now[r][c] = next[r][c];
+        }
+    }
+}
+
+void show(void) {
+    for (int r = 0; r < 2 * N; r++) {
+        for (int c = 0; c < 2 * N; c++) {
+            SCREEN[r][c] = now[r / 2][c / 2] ? 10 : 0;
+        }
+    }
+}
+
+int main(void) {
+    now[1][2] = now[2][3] = now[3][1] = now[3][2] = now[3][3] = 1;
+    show();
+    for (int i = 0; i < 4; i++) {
+        step();
+        show();
+    }
+    return 0;
+}
+'''
+hints = [
+    "Read from `now` and write to `next`. While the loop is running, `now` must not change.",
+    "When all squares are done, the new board has to become the current one. Copy `next` into `now` in a second loop, after the first.",
+]
+note = "Every simulation has this problem, whether it is about weather, traffic or stars. Two boards and a swap is the usual way out. Large programs do not copy at the end. They keep two pointers and exchange them."
+
+[step.exercise]
+lang = "c"
+millis = 1500
+checks = [
+    { name = "After four rounds it has flown one square", kind = "screen", ms = 1490, rows = [
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "......aa........................",
+        "......aa........................",
+        "........aa......................",
+        "........aa......................",
+        "....aaaaaa......................",
+        "....aaaaaa......................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+    ] },
+    { name = "Never beside the board", kind = "clean" },
+]
+
+[[source]]
+fact = "The rules, first printed in October 1970."
+from = "M. Gardner, Mathematical Games, Scientific American 223 (4), 1970"
+url = "https://www.ibiblio.org/lifepatterns/october1970.html"
