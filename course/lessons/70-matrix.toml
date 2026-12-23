@@ -1,0 +1,161 @@
+id = "matrix"
+title = "Nearly all of the work"
+minutes = 13
+can = "multiply two tables of numbers, and make it many times cheaper without doing a single multiplication less."
+after = ["cache"]
+
+[programs]
+small = '''
+#include <stdio.h>
+
+int a[2][2] = { { 1, 2 }, { 3, 4 } };
+int b[2][2] = { { 5, 6 }, { 7, 8 } };
+int c[2][2];
+
+int main(void) {
+    for (int i = 0; i < 2; i++) {
+        for (int j = 0; j < 2; j++) {
+            for (int k = 0; k < 2; k++) {
+                c[i][j] += a[i][k] * b[k][j];
+            }
+        }
+    }
+    printf("%d %d\n%d %d\n", c[0][0], c[0][1], c[1][0], c[1][1]);
+    return 0;
+}
+'''
+large = '''
+#define N 16
+
+int a[N][N];
+int b[N][N];
+int c[N][N];
+
+int main(void) {
+    for (int i = 0; i < N; i++) {
+        for (int j = 0; j < N; j++) {
+            for (int k = 0; k < N; k++) {
+                c[i][j] += a[i][k] * b[k][j];
+            }
+        }
+    }
+    return c[0][0];
+}
+'''
+
+[[step]]
+kind = "read"
+title = "Three loops"
+text = '''
+If you look at what a program for neural networks does all day, it is one thing: it multiplies tables. The same goes for the pictures in a game, for weather forecasts and for much of science.
+
+Multiplying two tables is not done number by number. To get the number in row `i` and column `j`, you go along row `i` of the first table and down column `j` of the second. You multiply each pair and add it all up.
+
+For two tables of 1,000 by 1,000 that is a billion multiplications. So people care a great deal about how it is done.
+'''
+
+[[step]]
+kind = "watch"
+title = "Small enough to follow"
+text = "Two tables of 2 by 2. Go through it slowly and watch the four numbers of `c` grow."
+program = "small"
+until = { line = 0 }
+notice = "The first number is 1 times 5 plus 2 times 7, which is 19. In the innermost loop, `a[i][k]` walks along a row, and `b[k][j]` falls down a column."
+
+[[step]]
+kind = "watch"
+title = "Count the trips"
+text = "The same three loops for tables of 16 by 16. It is 4,096 multiplications. Look at how often it has to go to memory."
+program = "large"
+until = { line = 0 }
+panel = "work"
+notice = "`b` is read down its columns, and you know what that means. Each step lands in another line of 64 bytes. All 16 lines that the processor can keep are needed for a single column, and there is no room for the rest."
+
+[[step]]
+kind = "write"
+title = "The same numbers in another order"
+text = '''
+Change the order of the three loops so that it needs fewer than 700 trips to memory. The result has to stay the same.
+
+The sum in `c[i][j]` does not have to be finished in one go. It can grow a little each time you come by.
+'''
+start = '''
+#include <stdio.h>
+
+#define N 16
+
+int a[N][N];
+int b[N][N];
+int c[N][N];
+
+void multiply(void) {
+    for (int i = 0; i < N; i++) {
+        for (int j = 0; j < N; j++) {
+            for (int k = 0; k < N; k++) {
+                c[i][j] += a[i][k] * b[k][j];
+            }
+        }
+    }
+}
+
+int main(void) {
+    for (int i = 0; i < N; i++) {
+        for (int j = 0; j < N; j++) {
+            a[i][j] = i + j;
+            b[i][j] = i - j;
+        }
+    }
+    multiply();
+    printf("%d %d %d\n", c[0][0], c[3][7], c[15][15]);
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+#define N 16
+
+int a[N][N];
+int b[N][N];
+int c[N][N];
+
+void multiply(void) {
+    for (int i = 0; i < N; i++) {
+        for (int k = 0; k < N; k++) {
+            for (int j = 0; j < N; j++) {
+                c[i][j] += a[i][k] * b[k][j];
+            }
+        }
+    }
+}
+
+int main(void) {
+    for (int i = 0; i < N; i++) {
+        for (int j = 0; j < N; j++) {
+            a[i][j] = i + j;
+            b[i][j] = i - j;
+        }
+    }
+    multiply();
+    printf("%d %d %d\n", c[0][0], c[3][7], c[15][15]);
+    return 0;
+}
+'''
+hints = [
+    "The innermost loop decides. Which of the three variables should it be, so that both `b[k][j]` and `c[i][j]` go along a row?",
+    "It is `j`. So the loops for `k` and `j` change places, and the line in the middle stays as it is.",
+]
+note = "Not one multiplication less, and only a fraction of the trips. The libraries that everybody uses go further: they cut the tables into tiles that fit into the cache. A graphics card does the same with thousands of small processors at once, and spends most of its time waiting for memory as well."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "The result is the same", kind = "prints", text = "1240 424 -2360" },
+    { name = "Fewer than 700 trips to memory", kind = "work", misses = 699 },
+    { name = "Never outside the tables", kind = "clean" },
+]
+
+[[source]]
+fact = "Cutting the tables into blocks that fit into the cache is how fast libraries multiply matrices."
+from = "K. Goto and R. van de Geijn, Anatomy of High-Performance Matrix Multiplication, ACM Transactions on Mathematical Software 34(3), 2008"
+url = "https://www.cs.utexas.edu/~flame/pubs/GotoTOMS_revision.pdf"
