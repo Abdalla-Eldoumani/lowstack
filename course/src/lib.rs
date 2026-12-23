@@ -207,6 +207,8 @@ pub struct Asked {
     /// What the numbers say that a list of them does not.
     pub reading: String,
     pub skills: Vec<(String, u32)>,
+    /// The same few for every field, in the same order, so that fields can be compared.
+    pub common: Vec<(String, u32)>,
     /// Openings for people without years of experience, as seen on that day.
     pub seen: Vec<Posting>,
 }

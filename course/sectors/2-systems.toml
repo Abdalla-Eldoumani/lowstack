@@ -51,6 +51,7 @@ canada = 2
 counted = "2026-12-22"
 reading = "Linux comes up more often than any language. A third ask for profiling, and nearly as many for Rust, which has been moving into the kernel."
 skills = [["Linux", 37], ["Kernel or drivers", 34], ["C", 30], ["C++", 27], ["Python", 19], ["Profiling", 15], ["Rust", 13], ["Threads and locks", 7], ["Computer architecture", 7], ["RISC-V", 4]]
+common = [["C", 30], ["C++", 27], ["Python", 19], ["Rust", 13], ["Linux", 37], ["Assembly", 0]]
 seen = [
     { title = "Junior Linux Kernel Engineer, Ubuntu", company = "Canonical", place = "From home, worldwide", url = "https://job-boards.greenhouse.io/canonical/jobs/5370815" },
     { title = "Systems Intern: validation, software, design, architecture", company = "Tenstorrent", place = "Toronto and Vancouver", url = "https://job-boards.greenhouse.io/tenstorrentuniversity/jobs/5264407007" },

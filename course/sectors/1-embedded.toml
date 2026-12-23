@@ -61,6 +61,7 @@ canada = 3
 counted = "2026-12-22"
 reading = "C and C++ stand level, so expect to meet both. Python is there for tests and tools, not for the device. A fifth want you to hold an oscilloscope, which no website can teach you."
 skills = [["C", 78], ["C++", 78], ["Linux", 63], ["Python", 54], ["I2C, SPI, UART or CAN", 36], ["A real-time operating system", 33], ["Rust", 24], ["Reading schematics", 23], ["Oscilloscope or logic analyzer", 20], ["Assembly", 3]]
+common = [["C", 78], ["C++", 78], ["Python", 54], ["Rust", 24], ["Linux", 63], ["Assembly", 3]]
 seen = [
     { title = "Embedded Software Engineering Intern, May 2027", company = "Kepler Communications", place = "Toronto", url = "https://jobs.lever.co/kepler/a21a7ac3-806d-43c8-9429-e88b4bdeb4e7" },
     { title = "Embedded Software Engineer, University Graduate 2027", company = "Verkada", place = "San Mateo", url = "https://job-boards.greenhouse.io/verkada/jobs/5298961007" },

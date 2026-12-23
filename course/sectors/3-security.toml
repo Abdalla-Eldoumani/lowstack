@@ -53,6 +53,7 @@ canada = 3
 counted = "2026-12-22"
 reading = "The languages here are those of the people you help, so Python and Go come first. C is rare, and where it does appear, the work is about exactly the mistakes in our lessons."
 skills = [["Python", 44], ["Go", 30], ["Linux", 19], ["C++", 13], ["C", 10], ["Networks", 10], ["Rust", 9], ["Fuzzing", 8], ["Reverse engineering", 7], ["Memory mistakes by name", 4]]
+common = [["C", 10], ["C++", 13], ["Python", 44], ["Rust", 9], ["Linux", 19], ["Assembly", 1]]
 seen = [
     { title = "Security Software Engineering Intern 2027", company = "Verkada", place = "San Mateo", url = "https://job-boards.greenhouse.io/verkada/jobs/5213881007" },
 ]

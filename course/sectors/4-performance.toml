@@ -51,6 +51,7 @@ canada = 5
 counted = "2026-12-22"
 reading = "Python leads because most of these teams serve people who write Python. Underneath it is C++ and C, and nearly half want you to know graphics cards."
 skills = [["Python", 55], ["Graphics cards", 49], ["C++", 41], ["Linux", 36], ["Profiling", 29], ["C", 28], ["Threads and locks", 26], ["Rust", 20], ["Computer architecture", 14], ["LLVM or MLIR", 11]]
+common = [["C", 28], ["C++", 41], ["Python", 55], ["Rust", 20], ["Linux", 36], ["Assembly", 4]]
 seen = [
     { title = "Compiler Engineer, New Grad", company = "SambaNova Systems", place = "Austin and San Jose", url = "https://sambanova.ai/sambanova-available-positions/?gh_jid=6224835004" },
 ]
