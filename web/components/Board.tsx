@@ -43,6 +43,8 @@ interface Props {
 
 const LIGHTS = [7, 6, 5, 4, 3, 2, 1, 0]
 const BUTTONS = [3, 2, 1, 0]
+/** The arrow keys that stand for them. */
+const WAYS = ['right', 'down', 'up', 'left']
 
 /** What the screen of a run shows at any moment, if its program draws. */
 export function usePicture(machine: Machine | null, at: number): Picture | undefined {
@@ -74,7 +76,8 @@ export function Board({ pins, events, at, picture, press }: Props) {
             <button
               key={b}
               type="button"
-              className={isDown ? css.down : ''}
+              className={`${css.key} ${isDown ? css.down : ''}`}
+              data-way={WAYS[b]}
               aria-pressed={isDown}
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture(e.pointerId)
