@@ -1,3 +1,4 @@
+import { Contact } from '@/components/Contact'
 import css from '@/components/Prose.module.css'
 
 export const metadata = {
@@ -12,7 +13,7 @@ export default function Page() {
       <h1>Accessibility</h1>
       <p>
         Lowstack shows things that cannot be seen, so it depends on pictures more than most sites. We have tried to make sure that nobody
-        needs them. If something does not work for you, that is a mistake of ours, and we would like to know about it.
+        needs them. If something does not work for you, that is a mistake of ours, and we would like to know about it: <Contact />.
       </p>
 
       <h2>What works</h2>
@@ -22,6 +23,7 @@ export default function Page() {
           Every step of a run is also a sentence, such as “b is now 3”, and a screen reader reads it when you move on. Memory is a table
           with the name, the value and the address of every variable.
         </li>
+        <li>The timeline can be opened as a table, with a row for every line that ran and a column for every variable.</li>
         <li>A colour is never the only sign. Every wire has its name next to it, and right and wrong have a mark and a word.</li>
         <li>Text and controls have a contrast of at least 4.5 to 1 in both the light and the dark version.</li>
         <li>If your device asks for less motion, runs jump to where they end instead of playing.</li>
@@ -33,7 +35,6 @@ export default function Page() {
 
       <h2>What does not work yet</h2>
       <ul>
-        <li>The timeline has no table of its own. What it shows can be heard step by step, and not all at once.</li>
         <li>The board needs a button to be held down while something happens. That is hard with some switches and voice controls.</li>
         <li>
           We have checked the pages with an automatic tool and with the keyboard. People who use a screen reader every day have not tried
