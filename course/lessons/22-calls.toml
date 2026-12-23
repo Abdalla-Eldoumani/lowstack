@@ -1,0 +1,128 @@
+id = "calls"
+title = "How does it find the way back?"
+minutes = 10
+can = "say what call and ret do, and why a function that calls another has to use the stack."
+after = ["branches", "frames"]
+lang = "asm"
+
+[programs]
+once = '''
+main:
+    li   a0, 5
+    call double
+    ret
+
+double:
+    add  a0, a0, a0
+    ret
+'''
+saved = '''
+main:
+    addi sp, sp, -16
+    sw   ra, 12(sp)
+    li   a0, 5
+    call double
+    call double
+    lw   ra, 12(sp)
+    addi sp, sp, 16
+    ret
+
+double:
+    add  a0, a0, a0
+    ret
+'''
+
+[[step]]
+kind = "read"
+title = "One register remembers"
+text = '''
+`call double` does two things. It writes the address of the next instruction into the register `ra`, short for return address, and then jumps to `double`.
+
+`ret` does one thing. It jumps to the address in `ra`.
+
+That is the whole mechanism. No list of who called whom exists anywhere, only this one register.
+'''
+program = "once"
+at = { line = 3 }
+
+[[step]]
+kind = "predict"
+title = "The first way back"
+text = "`double` has done its work. Where does its `ret` go?"
+program = "once"
+ask = { kind = "next", line = 8 }
+
+[[step]]
+kind = "predict"
+title = "The second way back"
+text = '''
+Now `main` wants to return as well, to whoever started it. That address was in `ra` when `main` began.
+
+Think about what has happened to `ra` since.
+'''
+program = "once"
+ask = { kind = "next", line = 4 }
+note = "The program never ends. `call` overwrote the only note `main` had about its own way back, so now `ret` jumps to itself, for ever. Run it if you like."
+
+[[step]]
+kind = "watch"
+title = "Put it somewhere safe"
+text = '''
+The cure is to store `ra` in memory before calling anybody, and to fetch it back before returning. The stack is the place for it. `sp` always holds the address of its newest end.
+
+Watch the word at `12(sp)`.
+'''
+program = "saved"
+until = { line = 0 }
+notice = "Subtracting from `sp` takes a piece of the stack, adding gives it back. This is the piece of memory you saw every C function get. Compilers move `sp` in steps of 16, and so should you."
+
+[[step]]
+kind = "write"
+title = "Call it twice"
+text = '''
+Write `quad`, which returns four times its argument by calling `double` two times. `double` is finished already.
+'''
+start = '''
+quad:
+
+    ret
+
+double:
+    add  a0, a0, a0
+    ret
+'''
+solution = '''
+quad:
+    addi sp, sp, -16
+    sw   ra, 12(sp)
+    call double
+    call double
+    lw   ra, 12(sp)
+    addi sp, sp, 16
+    ret
+
+double:
+    add  a0, a0, a0
+    ret
+'''
+hints = [
+    "The number arrives in `a0`, and `double` takes it from there and leaves its answer there. So nothing has to be moved between the two calls.",
+    "Before the first call: `addi sp, sp, -16` and `sw ra, 12(sp)`.",
+    "Before `ret`, undo both, in the opposite order.",
+]
+note = "`double` does not save `ra`, and it does not need to. It calls nobody. Such a function is called a leaf, and leaves are cheap, which is one reason why compilers like to copy small functions into the place where they are called."
+
+[step.exercise]
+lang = "asm"
+checks = [
+    { name = "quad(5) is 20", kind = "returns", call = { name = "quad", args = [5] }, value = 20 },
+    { name = "quad(-3) is -12", kind = "returns", call = { name = "quad", args = [-3] }, value = -12 },
+    { name = "It really calls double", kind = "uses", word = "call" },
+    { name = "The stack is as it was before", kind = "clean" },
+]
+
+[[step]]
+kind = "own"
+title = "About your own program"
+text = "Two questions about your `quad`."
+count = 2
