@@ -73,12 +73,13 @@ fn main() {
     }
     let fillings: usize = course.drills.iter().map(|d| d.all().len()).sum();
     eprintln!(
-        "{} lessons, {} drills with {fillings} fillings, {} problems to write, {} roadmaps, {} mistakes",
+        "{} lessons, {} drills with {fillings} fillings, {} problems to write, {} roadmaps, {} mistake{}",
         course.lessons.len(),
         course.drills.len(),
         course.problems.len(),
         course.sectors.len(),
-        trouble.len()
+        trouble.len(),
+        if trouble.len() == 1 { "" } else { "s" }
     );
     if !trouble.is_empty() {
         std::process::exit(1);
