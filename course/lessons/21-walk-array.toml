@@ -2,6 +2,7 @@ id = "walk-array"
 title = "Walking along an array"
 minutes = 10
 can = "visit every element of an array in assembly, and say what goes wrong when you step by one instead of four."
+terms = ["arrays in assembly", "slli", "element size", "lb and lw"]
 ideas = ["shift-multiplies"]
 after = ["branches", "arrays"]
 lang = "asm"
