@@ -69,7 +69,7 @@ notice = "Each call wakes up on line 7, right where it stopped, with its own `n`
 kind = "predict"
 title = "Before or after?"
 text = '''
-Here the `printf` comes after the call to itself. Which number appears first?
+Here the `printf` comes after the call to itself, and not before it.
 '''
 program = "order"
 ask = { kind = "prints", line = 8, time = 1 }
