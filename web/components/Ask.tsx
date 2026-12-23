@@ -5,7 +5,7 @@ import { options } from '@/lib/engine'
 import { useId, useMemo } from 'react'
 import css from './Ask.module.css'
 import { Icon } from './Icon'
-import { Inline } from './Rich'
+import { Inline, Said } from './Rich'
 
 interface Props {
   q: Pick<Question, 'form' | 'prompt'> & Partial<Question>
@@ -36,7 +36,7 @@ export function Ask({ q, seed, choices: offered, given, give, send, verdict }: P
       {q.form === 'choice' ? (
         <fieldset disabled={over}>
           <legend>
-            <Inline text={q.prompt} />
+            <Said text={q.prompt} />
           </legend>
           {choices.map((c) => {
             const right = over && c === q.answer
@@ -54,7 +54,7 @@ export function Ask({ q, seed, choices: offered, given, give, send, verdict }: P
       ) : (
         <>
           <label htmlFor={id} className={css.prompt}>
-            <Inline text={q.prompt} />
+            <Said text={q.prompt} />
           </label>
           <span className={css.entry}>
             <input
@@ -104,7 +104,7 @@ export function Explain({ q, verdict, note }: { q: Question; verdict: Verdict; n
         </>
       )}
       <p>
-        <Inline text={q.why} />
+        <Said text={q.why} />
       </p>
       {note && (
         <p>
