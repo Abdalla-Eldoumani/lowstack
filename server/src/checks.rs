@@ -3,7 +3,7 @@
 
 use crate::app::App;
 use crate::auth::User;
-use crate::classes::{must_teach, teaches};
+use crate::classes::{minutes_for, must_teach, teaches};
 use crate::db::{name, now, random};
 use crate::error::Error;
 use crate::work::assignment;
@@ -137,7 +137,7 @@ pub async fn sit(
                     r.get(0)
                 })
                 .optional()?;
-            let (code, minutes, count, open): (String, i64, u32, bool) = c
+            let (code, minutes, count, open): (String, u32, u32, bool) = c
                 .query_row("SELECT code, minutes, questions, open FROM checks WHERE assignment = ?", [&find], |r| {
                     Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
                 })
@@ -156,6 +156,7 @@ pub async fn sit(
                     |r| Ok((r.get(0)?, r.get(1)?)),
                 )
                 .optional()?;
+            let minutes = minutes_for(c, &a.class, user.id, minutes)?;
             Ok((known, a, minutes, count, work))
         })
         .await?;
@@ -176,7 +177,17 @@ pub async fn sit(
                     c.execute(
                         "INSERT INTO sittings (id, assignment, user, submission, seed, questions, total, began, until)
                          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (assignment, user) DO NOTHING",
-                        params![new, id, user.id, submission, seed as i64, text, total, now(), now() + minutes * 60],
+                        params![
+                            new,
+                            id,
+                            user.id,
+                            submission,
+                            seed as i64,
+                            text,
+                            total,
+                            now(),
+                            now() + i64::from(minutes) * 60
+                        ],
                     )?;
                     Ok(c.query_row(
                         "SELECT id FROM sittings WHERE assignment = ? AND user = ?",
