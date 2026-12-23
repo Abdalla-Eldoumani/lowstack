@@ -66,6 +66,20 @@ pub async fn close(State(app): State<App>, user: User, Path(id): Path<String>) -
         .await
 }
 
+/// What a student gets when the check begins. It is written down once and never worked out again.
+#[derive(Serialize, Deserialize)]
+struct Paper {
+    given: Given,
+    items: Vec<Item>,
+}
+
+/// What the run was given. Nobody can say what a program does without knowing it.
+#[derive(Serialize, Deserialize)]
+struct Given {
+    call: Option<String>,
+    stdin: String,
+}
+
 /// A question and what may be looked at while it is open.
 #[derive(Serialize, Deserialize)]
 struct Item {
@@ -76,13 +90,14 @@ struct Item {
 }
 
 /// Runs a program and asks about it.
-fn prepare(source: &str, ex: &Exercise, seed: u64, count: usize) -> Result<Vec<Item>, Error> {
+fn prepare(source: &str, ex: &Exercise, seed: u64, count: usize) -> Result<Paper, Error> {
     let program = build(source, ex.lang).map_err(|_| {
         Error::bad("Your last version does not build, so there is nothing to ask about. Hand in one that does.")
     })?;
     let mut run = Run::new(program, ex.inputs.clone(), LIMITS, true);
     let questions = run.quiz(seed, count);
-    Ok(questions
+    let given = Given { call: run.overview().call, stdin: ex.inputs.stdin.clone() };
+    let items = questions
         .into_iter()
         .map(|q| {
             let picture = (!q.blind).then(|| {
@@ -93,7 +108,8 @@ fn prepare(source: &str, ex: &Exercise, seed: u64, count: usize) -> Result<Vec<I
             });
             Item { question: q, picture }
         })
-        .collect())
+        .collect();
+    Ok(Paper { given, items })
 }
 
 #[derive(Deserialize)]
@@ -149,11 +165,11 @@ pub async fn sit(
             let (submission, source) =
                 work.ok_or_else(|| Error::bad("Hand in a program first. The questions are about yours."))?;
             let seed = u64::from_le_bytes(random()?) >> 1;
-            let items = app.workers.run(move || prepare(&source, &a.exercise, seed, count as usize)).await??;
-            if items.is_empty() {
+            let paper = app.workers.run(move || prepare(&source, &a.exercise, seed, count as usize)).await??;
+            if paper.items.is_empty() {
                 return Err(Error::Conflict("Your program is too short to ask about. Tell your instructor.".into()));
             }
-            let (new, text, total) = (name(20)?, serde_json::to_string(&items)?, items.len() as i64);
+            let (new, text, total) = (name(20)?, serde_json::to_string(&paper)?, paper.items.len() as i64);
             app.db
                 .call(move |c| {
                     // Two tabs may get here together. The first one counts, and both see its questions.
@@ -178,7 +194,7 @@ struct Sitting {
     assignment: String,
     source: String,
     seed: i64,
-    items: Vec<Item>,
+    paper: Paper,
     until: i64,
     done: Option<i64>,
     answered: i64,
@@ -191,7 +207,7 @@ fn load(c: &Connection, id: &str, user: i64) -> Result<Sitting, Error> {
         params![id, user],
         |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get::<_, String>(3)?, r.get(4)?, r.get(5)?, r.get(6)?)),
     )?;
-    Ok(Sitting { assignment, source, seed, items: serde_json::from_str(&questions)?, until, done, answered })
+    Ok(Sitting { assignment, source, seed, paper: serde_json::from_str(&questions)?, until, done, answered })
 }
 
 /// The next question, or how it went once there is none.
@@ -201,12 +217,12 @@ fn view(c: &Connection, id: &str, user: i64) -> Result<Json<Value>, Error> {
         c.execute("UPDATE sittings SET done = until WHERE id = ? AND done IS NULL", [id])?;
         s.done = Some(s.until);
     }
-    let total = s.items.len();
-    let exercise = assignment(c, &s.assignment)?;
-    let head = json!({ "id": id, "assignment": s.assignment, "title": exercise.title, "total": total, "source": s.source, "lang": exercise.exercise.lang });
-    let mut out = head;
+    let items = &s.paper.items;
+    let a = assignment(c, &s.assignment)?;
+    let mut out = json!({ "id": id, "assignment": s.assignment, "title": a.title, "total": items.len(), "source": s.source,
+                          "lang": a.exercise.lang, "given": s.paper.given });
     if s.done.is_none() {
-        let item = s.items.get(s.answered as usize).ok_or(Error::NotFound)?;
+        let item = items.get(s.answered as usize).ok_or(Error::NotFound)?;
         let q = &item.question;
         out["n"] = s.answered.into();
         out["until"] = s.until.into();
@@ -228,7 +244,7 @@ fn view(c: &Connection, id: &str, user: i64) -> Result<Json<Value>, Error> {
         .into();
     // The answers could help somebody who is still at it, so they wait until the check is closed.
     if !open {
-        out["review"] = review(c, id, &s.items)?.into();
+        out["review"] = review(c, id, items)?.into();
     }
     Ok(Json(out))
 }
@@ -278,14 +294,14 @@ pub async fn answer(
             if j.n != s.answered {
                 return view(c, &id, user.id);
             }
-            let item = s.items.get(j.n as usize).ok_or(Error::NotFound)?;
+            let item = s.paper.items.get(j.n as usize).ok_or(Error::NotFound)?;
             let v = item.question.mark(&j.given);
             let t = c.transaction()?;
             t.execute(
                 "INSERT INTO answers VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
                 params![id, j.n, j.given, v.right, v.idea.map(|i| i.id), now()],
             )?;
-            if j.n as usize + 1 == s.items.len() {
+            if j.n as usize + 1 == s.paper.items.len() {
                 t.execute("UPDATE sittings SET done = ? WHERE id = ? AND done IS NULL", params![now(), id])?;
             }
             t.commit()?;
@@ -305,7 +321,7 @@ pub async fn inspect(
             must_teach(c, &assignment(c, &id)?.class, user.id)?;
             let sitting: String = c.query_row("SELECT id FROM sittings WHERE assignment = ? AND user = ?", params![id, who], |r| r.get(0))?;
             let s = load(c, &sitting, who)?;
-            Ok(Json(json!({ "source": s.source, "until": s.until, "done": s.done, "review": review(c, &sitting, &s.items)? })))
+            Ok(Json(json!({ "source": s.source, "given": s.paper.given, "until": s.until, "done": s.done, "review": review(c, &sitting, &s.paper.items)? })))
         })
         .await
 }
