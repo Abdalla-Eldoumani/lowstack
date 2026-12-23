@@ -55,7 +55,9 @@
   height: 2.7rem;
   border: 2px solid var(--ink);
   font-weight: 700;
-  font-variation-settings: 'MONO' 1, 'CASL' 0;
+  font-variation-settings:
+    'MONO' 1,
+    'CASL' 0;
 }
 [data-state='begun'] .number {
   background: var(--mark);
@@ -67,7 +69,9 @@
 .title {
   font-size: 1.2rem;
   font-weight: 750;
-  font-variation-settings: 'MONO' 0, 'CASL' 1;
+  font-variation-settings:
+    'MONO' 0,
+    'CASL' 1;
   text-decoration: underline;
   text-decoration-color: transparent;
   text-decoration-thickness: 0.12em;
