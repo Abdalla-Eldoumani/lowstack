@@ -118,7 +118,7 @@ fn following_the_flow() {
 #[test]
 fn finding_the_line_to_blame() {
     let q = ask("int main(void) {\n int count = 0;\n int a[2] = {1, 1};\n for (int i = 0; i <= 2; i++)\n  a[i] = 9;\n return count;\n}", Kind::Culprit, 5, "");
-    has(&q, "line 5", &[("line 2", "count-is-last-index")]);
+    has(&q, "line 5", &[("line 2", "only-what-it-names")]);
 }
 
 #[test]
