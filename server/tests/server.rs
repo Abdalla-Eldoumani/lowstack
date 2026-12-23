@@ -124,7 +124,8 @@ async fn accounts() {
     let ada = w.person("ada").await;
     let (_, me) = ada.get("/me").await;
     assert_eq!(me["user"]["email"], "ada@example.ca");
-    assert_eq!(w.stranger().get("/me").await.0, StatusCode::UNAUTHORIZED);
+    assert_eq!(w.stranger().get("/me").await, (StatusCode::OK, json!({ "user": null, "classes": [] })));
+    assert_eq!(w.stranger().get("/me/export").await.0, StatusCode::UNAUTHORIZED);
 
     // The same address with other capitals is the same person.
     let again = json!({ "email": "ADA@example.ca", "name": "x", "password": "correct horse battery" });
@@ -149,7 +150,7 @@ async fn accounts() {
     assert_eq!(headers[header::CACHE_CONTROL], "no-store");
 
     ada.does("/logout", json!({})).await;
-    assert_eq!(ada.get("/me").await.0, StatusCode::UNAUTHORIZED);
+    assert_eq!(ada.get("/me").await.1["user"], Value::Null);
 }
 
 #[tokio::test]
@@ -225,8 +226,13 @@ async fn programs_are_graded_here() {
     let r = student.does(&path, json!({ "source": TRIPLE, "passed": 3, "report": { "passed": true } })).await;
     assert_eq!(r["report"]["passed"], false);
     assert!(!r.to_string().contains("-12"), "a hidden check gives nothing away: {r}");
+    // One result for each check the student sees, in the same order, and a number for the rest.
+    let shown =
+        |r: &Value| r["report"]["results"].as_array().unwrap().iter().map(|o| o["passed"] == true).collect::<Vec<_>>();
+    assert_eq!((shown(&r), r["report"]["hiddenPassed"].as_i64()), (vec![false, true], Some(0)), "{r}");
     let r = student.does(&path, json!({ "source": DOUBLE })).await;
     assert_eq!(r["report"]["passed"], true, "{r}");
+    assert_eq!((shown(&r), r["report"]["hiddenPassed"].as_i64()), (vec![true, true], Some(1)), "{r}");
 
     let (_, t) = teacher.get(&format!("/assignments/{a}")).await;
     assert_eq!((t["students"][0]["passed"].as_i64(), t["students"][0]["total"].as_i64()), (Some(3), Some(3)), "{t}");
@@ -271,6 +277,11 @@ async fn a_check_asks_about_the_student_s_own_program() {
     let total = now["total"].as_i64().unwrap();
     assert!((1..=3).contains(&total), "{now}");
     assert_eq!(now["source"], DOUBLE);
+    assert_eq!(
+        now["given"],
+        json!({ "call": null, "stdin": "21" }),
+        "nobody can say what a run does without its input"
+    );
     for n in 0..total {
         assert_eq!(now["n"], n, "{now}");
         let q = now["question"].as_object().unwrap();
@@ -389,7 +400,7 @@ async fn people_can_take_their_data_and_go() {
         "a class would be left without an instructor"
     );
     assert_eq!(student.send(Method::DELETE, "/me", Value::Null).await.0, StatusCode::OK);
-    assert_eq!(student.get("/me").await.0, StatusCode::UNAUTHORIZED);
+    assert_eq!(student.get("/me").await.1["user"], Value::Null);
     let left: i64 = w.app.db.now(|c| Ok(c.query_row("SELECT count(*) FROM submissions", [], |r| r.get(0))?)).unwrap();
     assert_eq!(left, 0);
     assert_eq!(teacher.get(&format!("/classes/{class}")).await.1["people"].as_array().unwrap().len(), 1);
