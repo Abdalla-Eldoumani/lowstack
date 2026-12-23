@@ -13,8 +13,8 @@ lessons = ["frames", "recursion", "heap", "dangling", "lists"]
 [[unit]]
 id = "numbers"
 title = "Numbers are bits"
-intro = "What happens when a number does not fit, how to switch a single bit, and in which order bytes are kept."
-lessons = ["bits", "small-numbers", "byte-order"]
+intro = "How to switch a single bit, what happens when a number does not fit, why 0.1 is not quite a tenth, and in which order bytes are kept."
+lessons = ["bits", "small-numbers", "fractions", "byte-order"]
 
 [[unit]]
 id = "assembly"
