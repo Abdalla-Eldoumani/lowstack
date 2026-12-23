@@ -40,15 +40,17 @@ export default function Page() {
         <li>
           <code>char</code> is signed, as it is with GCC on a PC. GCC for RISC-V makes it unsigned.
         </li>
+        <li>
+          The arguments of a call are worked out from left to right. GCC on a PC often starts at the right end. C allows both, so there is a
+          note on every line where it makes a difference.
+        </li>
         <li>Memory that nobody has set holds leftovers, as it does on a real machine, but always the same ones.</li>
         <li>
           A mistake in memory is reported when it happens. Your computer keeps quiet about most of them, and lets you find out on the day
           before the deadline.
         </li>
         <li>One instruction takes one microsecond on the board, and reading a button takes fifty.</li>
-        <li>
-          There is no floating point, no 64-bit integer, no <code>goto</code>, and there are no files or threads.
-        </li>
+        <li>There is no 64-bit integer, and there are no files or threads. The size of an array has to be a constant.</li>
       </ul>
 
       <h2>Where the facts come from</h2>
