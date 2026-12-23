@@ -2,6 +2,7 @@ id = "wrapped-size"
 title = "Too many to count"
 minutes = 11
 can = "find the multiplication that makes a block of memory far too small."
+terms = ["integer overflow", "calloc", "heap overflow", "allocation size"]
 after = ["small-numbers", "heap"]
 
 [programs]
@@ -40,9 +41,9 @@ title = "How many are coming?"
 text = '''
 A program gets a message. First comes a number that says how many answers will follow, then the answers. So the program asks for memory, `n` times 4 bytes, and stores them one after the other.
 
-The programmer has thought of everything. He checks whether `malloc` gave him something. He stops after `n`.
+Whoever wrote this has thought of everything. The program checks whether `malloc` gave it something, and it stops after `n`.
 
-But the number came from outside. And a stranger does not have to send as many answers as he says.
+But the number came from outside. And strangers do not have to send as many answers as they say they will.
 '''
 
 [[step]]
