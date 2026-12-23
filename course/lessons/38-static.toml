@@ -1,0 +1,139 @@
+id = "static"
+title = "A variable that remembers"
+minutes = 8
+can = "say how long a variable lives, and use `static` to keep something between two calls."
+ideas = ["starts-fresh"]
+after = ["frames"]
+
+[programs]
+ticket = '''
+#include <stdio.h>
+
+int next_ticket(void) {
+    static int ticket = 100;
+    ticket = ticket + 1;
+    return ticket;
+}
+
+int main(void) {
+    next_ticket();
+    next_ticket();
+    int mine = next_ticket();
+    printf("%d\n", mine);
+    return 0;
+}
+'''
+shared = '''
+#include <stdio.h>
+
+char *seat(int row) {
+    static char text[8];
+    sprintf(text, "row %d", row);
+    return text;
+}
+
+int main(void) {
+    char *yours = seat(4);
+    char *mine = seat(9);
+    printf("%s, %s\n", yours, mine);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "predict"
+title = "Take a number"
+text = "Line 4 says that `ticket` is 100, and the function is called three times."
+program = "ticket"
+ask = { kind = "prints", line = 13 }
+
+[[step]]
+kind = "watch"
+title = "It lives somewhere else"
+text = "Compare the address of `ticket` with that of `mine`."
+program = "ticket"
+until = { line = 13 }
+notice = "`ticket` is far away from the stack, in the part of memory that is set up before the program begins. That is when it became 100, once. Line 4 is not carried out when the function runs. It only says how things start."
+
+[[step]]
+kind = "read"
+title = "Three kinds of places"
+text = '''
+A variable can live in three places, and each has its own idea of how long.
+
+- On the stack, for as long as the call runs. This is what you get if you say nothing.
+- In the data, for as long as the program runs. That is where `static` puts it, and variables outside of all functions.
+- On the heap, from `malloc` until `free`.
+
+`static` inside a function gives you a variable that lasts, with a name that only this function knows.
+'''
+
+[[step]]
+kind = "watch"
+title = "One text for everybody"
+text = "This function gives back its text as a pointer. It is called twice, once for you and once for me. Which rows do we get?"
+program = "shared"
+until = { line = 0 }
+notice = "Both of us sit in row 9. There is only one `text`, and the second call wrote over it while the first ticket was still in use. Some functions of the C library work this way, `strtok` and `localtime` among them. That is why their manual pages tell you to copy the result if you want to keep it."
+
+[[step]]
+kind = "write"
+title = "The average so far"
+text = '''
+Write `average`. Every time it is called it gets one more number, and it gives back the average of all the numbers so far, rounded down.
+'''
+start = '''
+#include <stdio.h>
+
+int average(int x) {
+    int sum = 0;
+    int count = 0;
+    sum += x;
+    count++;
+    return sum / count;
+}
+
+int main(void) {
+    printf("%d ", average(10));
+    printf("%d ", average(20));
+    printf("%d ", average(60));
+    printf("%d\n", average(-90));
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+int average(int x) {
+    static int sum = 0;
+    static int count = 0;
+    sum += x;
+    count++;
+    return sum / count;
+}
+
+int main(void) {
+    printf("%d ", average(10));
+    printf("%d ", average(20));
+    printf("%d ", average(60));
+    printf("%d\n", average(-90));
+    return 0;
+}
+'''
+hints = [
+    "It gives back the number it was given, because it has forgotten all the others. What would have to survive the end of the call?",
+    "Two things have to last, the sum and how many numbers there were.",
+]
+note = "There can only ever be one such average in a program, because there is only one `sum`. As soon as you need two, put `sum` and `count` into a struct and let the caller keep it."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "10, 15, 30 and then 0", kind = "prints", text = "10 15 30 0" },
+    { name = "Nothing is wrong along the way", kind = "clean" },
+]
+
+[[source]]
+fact = "strtok and localtime keep their result in memory of their own, which the next call may overwrite."
+from = "Linux manual pages strtok(3) and ctime(3)"
+url = "https://man7.org/linux/man-pages/man3/strtok.3.html"
