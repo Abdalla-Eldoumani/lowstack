@@ -108,7 +108,7 @@ int add(int a, int b) {
 '''
 hints = [
     "`a >> i & 1` is the bit of `a` in column `i`.",
-    "The digit you get belongs into column `i` of the sum. Shift it there with `<< i` and put it in with `|=`.",
+    "The digit you get belongs in column `i` of the sum. Shift it there with `<< i` and put it in with `|=`.",
     "Work out the digit before the new carry. Otherwise it is made with the wrong one.",
 ]
 note = "Did you notice that it works for numbers below zero as well? Nobody taught it that. It is the reason why negative numbers are written the way they are: one and the same circuit adds them all. Real processors do not wait for 32 carries in a row, though. They work out several of them ahead of time, at the cost of more circuits."
