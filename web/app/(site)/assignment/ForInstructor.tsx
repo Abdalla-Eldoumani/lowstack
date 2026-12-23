@@ -193,7 +193,7 @@ function CheckSwitch({ a, act }: { a: AssignmentView; act: (p: Promise<unknown>)
     <section className={`${own.panel} ${open ? own.open : ''}`} aria-label="Lab check">
       {open ? (
         <div className={css.head}>
-          <div>
+          <div style={{ maxWidth: '34rem' }}>
             <h2>The lab check is open</h2>
             <p style={{ color: 'inherit' }}>
               Write this code on the board. {a.check?.questions} questions, {a.check?.minutes} minutes for each student from when they
