@@ -2,6 +2,7 @@ id = "frames"
 title = "What a call leaves behind"
 minutes = 8
 can = "say how long a variable lives, and why you must not hand out the address of one that is about to go."
+terms = ["stack frames", "local variables", "scope and lifetime", "dangling pointer"]
 ideas = ["locals-last", "call-is-a-line"]
 after = ["structs"]
 
