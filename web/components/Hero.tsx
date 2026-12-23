@@ -1,5 +1,6 @@
 'use client'
 
+import { toAnswer } from '@/lib/bring'
 import { mark, type Verdict } from '@/lib/engine'
 import { score } from '@/lib/progress'
 import { useEngine, useRun } from '@/lib/useMachine'
@@ -47,7 +48,10 @@ export function Hero() {
 
   const [check] = useWhenReady(ready, () => {
     if (!q || !machine) return
-    if (!given.trim()) return setEmpty(true)
+    if (!given.trim()) {
+      setEmpty(true)
+      return toAnswer()
+    }
     const v = mark(q, given)
     setVerdict(v)
     score(v.right, v.idea?.id, [])
@@ -99,6 +103,7 @@ export function Hero() {
             <>
               <form
                 className={css.form}
+                data-ask
                 onSubmit={(e) => {
                   e.preventDefault()
                   check()
