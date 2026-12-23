@@ -1,3 +1,5 @@
+import { Dots } from '@/components/Dots'
+import { Inline } from '@/components/Rich'
 import { course, outline } from '@/lib/content'
 import type { Metadata } from 'next'
 import Link from 'next/link'
@@ -30,14 +32,21 @@ export default async function Page({ params }: Props) {
           <p className={css.back}>
             <Link href="/roadmaps/">All roadmaps</Link>
           </p>
-          <h1>{s.title}</h1>
-          <p className={css.what}>{s.what}</p>
+          <div className={css.name}>
+            <Dots rows={s.picture} />
+            <h1>{s.title}</h1>
+          </div>
+          <p className={css.what}>
+            <Inline text={s.what} />
+          </p>
         </div>
         <div className={css.day}>
           <h2>On an ordinary day</h2>
           <ul>
             {s.day.map((d) => (
-              <li key={d}>{d}</li>
+              <li key={d}>
+                <Inline text={d} />
+              </li>
             ))}
           </ul>
         </div>
@@ -56,7 +65,9 @@ export default async function Page({ params }: Props) {
           ))}
         </dl>
         <div className="prose">
-          <p>{asked.reading}</p>
+          <p>
+            <Inline text={asked.reading} />
+          </p>
           <p className={css.soft}>
             Counted on {date(asked.counted)}, on the public job boards of {asked.companies} companies. Only {asked.canada} of the{' '}
             {asked.postings} postings were in Canada, so this shows what the field asks for, and not how many jobs there are near you.
@@ -74,7 +85,9 @@ export default async function Page({ params }: Props) {
               </span>
               <div className={css.stage}>
                 <h3>{stage.title}</h3>
-                <p>{stage.why}</p>
+                <p>
+                  <Inline text={stage.why} />
+                </p>
                 {stage.lessons.length > 0 && (
                   <StageLessons lessons={stage.lessons.flatMap((id) => outline.find((l) => l.id === id) ?? [])} />
                 )}
@@ -89,7 +102,9 @@ export default async function Page({ params }: Props) {
                 )}
                 <div className={css.build}>
                   <h4>Build this</h4>
-                  <p>{stage.build}</p>
+                  <p>
+                    <Inline text={stage.build} />
+                  </p>
                 </div>
               </div>
             </li>
@@ -99,7 +114,9 @@ export default async function Page({ params }: Props) {
 
       <section className={css.honest} aria-labelledby="honest">
         <h2 id="honest">What we cannot teach you</h2>
-        <p>{s.honest}</p>
+        <p>
+          <Inline text={s.honest} />
+        </p>
       </section>
 
       {asked.seen.length > 0 && (
@@ -115,6 +132,20 @@ export default async function Page({ params }: Props) {
           <p className={css.soft}>Postings disappear when somebody is hired, so a link may lead nowhere by now.</p>
         </section>
       )}
+
+      <nav className={css.others} aria-labelledby="others">
+        <h2 id="others">The other roadmaps</h2>
+        <ul>
+          {course.sectors
+            .filter((o) => o.id !== s.id)
+            .map((o) => (
+              <li key={o.id}>
+                <Dots rows={o.picture} />
+                <Link href={`/roadmaps/${o.id}/`}>{o.title}</Link>
+              </li>
+            ))}
+        </ul>
+      </nav>
     </main>
   )
 }
