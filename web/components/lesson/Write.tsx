@@ -65,9 +65,21 @@ export function Write({ slot, step: s, lang, ready, focus, done }: Props) {
   ) : passed ? (
     <JobBar mood="good" job="All checks pass." action="Continue" act={done} />
   ) : report?.problem ? (
-    <JobBar mood="bad" job={`Line ${report.problem.line} does not make sense to the compiler yet.`} action="Run the checks" act={check} other={help} />
+    <JobBar
+      mood="bad"
+      job={`Line ${report.problem.line} does not make sense to the compiler yet.`}
+      action="Run the checks"
+      act={check}
+      other={help}
+    />
   ) : report && failed ? (
-    <JobBar mood="bad" job={`${good} of ${report.results.length} checks pass. Look at the first one that does not.`} action="Run the checks" act={check} other={help} />
+    <JobBar
+      mood="bad"
+      job={`${good} of ${report.results.length} checks pass. Look at the first one that does not.`}
+      action="Run the checks"
+      act={check}
+      other={help}
+    />
   ) : (
     <JobBar job="Change the program until every check passes." action="Run the checks" act={check} other={help} />
   )
@@ -131,7 +143,11 @@ export function Checks({ checks, report, watch }: { checks: Check[]; report: Rep
         const run = r?.open
         return (
           <li key={c.name} className={r ? (r.passed ? css.ok : css.no) : undefined}>
-            {r ? <Icon name={r.passed ? 'check' : 'cross'} title={r.passed ? 'passes' : 'does not pass'} /> : <span className={css.empty} />}
+            {r ? (
+              <Icon name={r.passed ? 'check' : 'cross'} title={r.passed ? 'passes' : 'does not pass'} />
+            ) : (
+              <span className={css.empty} />
+            )}
             <div>
               {c.name}
               {r && !r.passed && (
@@ -153,13 +169,7 @@ export function Checks({ checks, report, watch }: { checks: Check[]; report: Rep
 }
 
 /** The run in which a check did not pass, to look at. */
-function Replay({ source, lang, inputs, millis, checks }: {
-  source: string
-  lang: Lang
-  inputs: Inputs
-  millis: number
-  checks: Check[]
-}) {
+function Replay({ source, lang, inputs, millis, checks }: { source: string; lang: Lang; inputs: Inputs; millis: number; checks: Check[] }) {
   const { machine, wire } = useRun(true, source, lang, inputs, millis)
   const total = machine?.overview.micros ?? 0
   const board = machine?.overview.board === true && total > 5000
@@ -174,7 +184,13 @@ function Replay({ source, lang, inputs, millis, checks }: {
     return (
       <>
         <Board overview={machine.overview} events={events} at={at} />
-        <Signals overview={machine.overview} events={events} at={at} total={total} checks={checks.flatMap((c) => c.at?.map(([ms]) => ms) ?? [])} />
+        <Signals
+          overview={machine.overview}
+          events={events}
+          at={at}
+          total={total}
+          checks={checks.flatMap((c) => c.at?.map(([ms]) => ms) ?? [])}
+        />
         <p>The dashed lines are the moments at which the checks look at the lights.</p>
         <div>
           <button type="button" className="key small second" onClick={start} disabled={running}>
