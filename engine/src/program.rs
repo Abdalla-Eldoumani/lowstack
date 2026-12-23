@@ -1,10 +1,11 @@
 //! A built program: machine code plus everything needed to explain it in source terms.
 
-use crate::ast::{Expr, Span};
+use crate::ast::{Expr, Span, Unit};
 use crate::isa::Ins;
 use crate::types::{StructDef, Ty};
 use crate::{Lang, Problem};
 use std::collections::HashMap;
+use std::sync::Arc;
 
 /// 64 KB, so every address is four hex digits. The first page is left empty to catch NULL.
 pub const TEXT: u32 = 0x1000;
@@ -156,6 +157,8 @@ pub struct Program {
     pub points: Vec<Point>,
     /// What each C statement works out, for asking questions about it.
     pub exprs: HashMap<usize, Expr>,
+    /// The C it was compiled from, to compile it again as someone else might read it.
+    pub unit: Option<Arc<Unit>>,
     pub spans: Vec<Span>,
     pub data: Vec<u8>,
     /// Pointers stored in the data: address and what they point into.
