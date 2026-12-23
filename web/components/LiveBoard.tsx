@@ -1,73 +1,105 @@
 'use client'
 
-import { type Inputs, type Lang, lights, type Overview } from '@/lib/engine'
+import { type Inputs, type Lang, Live, type Overview } from '@/lib/engine'
+import { blank, type Picture } from '@/lib/screen'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Board } from './Board'
 import css from './LiveBoard.module.css'
 
-type Events = NonNullable<Inputs['events']>
+/** Longer than a light needs to look dimmed. Older changes are not needed any more. */
+const KEEP = 60_000
+/** A page in the background stands still, and does not have to catch up afterwards. */
+const LONGEST = 100
 
-/** How long the board stays on. Long enough to try everything, short enough to work out at every press. */
-const SECONDS = 30
+const KEYS: Record<string, number> = { ArrowLeft: 3, ArrowUp: 2, ArrowDown: 1, ArrowRight: 0 }
 
-/**
- * The board with somebody's fingers on it. The program is run from the beginning at every press, with
- * the new press added, and since it always does the same with the same presses, nothing that has
- * already happened changes.
- */
-export function LiveBoard({ source, lang }: { source: string; lang: Lang }) {
+interface Shown {
+  at: number
+  pins: Overview['pins']
+  picture?: Picture
+  printed: string
+  level?: number
+}
+const OFF: Shown = { at: 0, pins: [], printed: '' }
+
+/** The board with somebody's fingers on it. The program runs at the speed it has on the board. */
+export function LiveBoard({ source, lang, inputs = {} }: { source: string; lang: Lang; inputs?: Inputs }) {
   const [on, setOn] = useState(false)
-  const [at, setAt] = useState(0)
-  const [pins, setPins] = useState<Overview['pins']>([])
-  const events = useRef<Events>([])
-  const began = useRef(0)
+  const [shown, setShown] = useState<Shown>(OFF)
+  const [down, setDown] = useState(0)
+  const board = useRef<Live | null>(null)
+  const buttons = useRef(0)
   const frame = useRef(0)
-  const until = useRef(0)
-
-  const work = useCallback(() => {
-    const [p, micros, end] = lights(source, lang, { events: events.current }, SECONDS * 1000)
-    // A program that has ended leaves the lights as they are. One that ran out of steps does not go on.
-    until.current = end.kind === 'steps' ? micros : SECONDS * 1_000_000
-    setPins(p)
-  }, [source, lang])
 
   const off = useCallback(() => {
     cancelAnimationFrame(frame.current)
-    events.current = []
+    board.current?.free()
+    board.current = null
+    buttons.current = 0
+    setDown(0)
     setOn(false)
-    setPins([])
-    setAt(0)
   }, [])
   useEffect(() => off, [off, source])
 
   const start = () => {
-    events.current = []
-    work()
-    began.current = performance.now()
+    off()
+    const live = new Live(source, lang, { ...inputs, events: [] })
+    board.current = live
+    let picture = /\bSCREEN\b/.test(source) ? blank() : undefined
+    let pins: Overview['pins'] = []
+    let printed = ''
+    let at = 0
+    let before = performance.now()
     setOn(true)
     const tick = (now: number) => {
-      const t = Math.max(0, now - began.current) * 1000
-      if (t >= until.current) return off()
-      setAt(t)
-      frame.current = requestAnimationFrame(tick)
+      at += Math.min(LONGEST, Math.max(0, now - before)) * 1000
+      before = now
+      const runs = live.advance(at, buttons.current)
+      live.pins().forEach((when, i, all) => i % 2 === 0 && pins.push([when, all[i + 1] ?? 0]))
+      const last = pins.findLastIndex(([when]) => when < at - KEEP)
+      pins = last > 0 ? pins.slice(last) : [...pins]
+      const dots = live.dots()
+      if (picture && dots.length) {
+        const next = picture.slice()
+        dots.forEach((dot, i) => i % 2 === 0 && (next[dot] = dots[i + 1] ?? 0))
+        picture = next
+      }
+      printed = (printed + live.printed()).slice(-600)
+      setShown({ at, pins, picture, printed, level: live.level() })
+      // A program that has ended leaves everything as it is.
+      if (runs) frame.current = requestAnimationFrame(tick)
     }
     frame.current = requestAnimationFrame(tick)
   }
-  const press = (button: number, down: boolean) => {
-    if (!on) return
-    const was = events.current.at(-1)?.buttons ?? 0
-    const now = down ? was | (1 << button) : was & ~(1 << button)
-    if (now === was) return
-    events.current = [...events.current, { ms: Math.round(performance.now() - began.current), buttons: now }]
-    work()
+  const press = (button: number, isDown: boolean) => {
+    if (!board.current) return
+    buttons.current = isDown ? buttons.current | (1 << button) : buttons.current & ~(1 << button)
+    setDown(buttons.current)
+  }
+  const key = (e: React.KeyboardEvent, isDown: boolean) => {
+    const button = KEYS[e.key]
+    if (!on || button === undefined) return
+    e.preventDefault()
+    if (!e.repeat) press(button, isDown)
   }
 
   return (
-    <div className={css.live}>
-      <Board overview={{ pins } as Overview} events={events.current} at={at} press={press} />
-      <button type="button" className="key small second" onClick={on ? off : start}>
-        {on ? 'Switch it off' : 'Switch it on'}
-      </button>
+    <div className={css.live} onKeyDown={(e) => key(e, true)} onKeyUp={(e) => key(e, false)}>
+      <Board
+        pins={shown.pins}
+        events={[{ ms: 0, buttons: down }]}
+        at={shown.at}
+        picture={shown.picture ?? (/\bSCREEN\b/.test(source) ? blank() : undefined)}
+        press={press}
+      />
+      <div className={css.switch}>
+        <button type="button" className="key small second" onClick={on ? off : start}>
+          {on ? 'Switch it off' : 'Switch it on'}
+        </button>
+        {on && /\bBUTTONS\b/.test(source) && <span>Press the buttons, or use the arrow keys.</span>}
+        {on && shown.level !== undefined && <span>The sensor is at {shown.level}.</span>}
+      </div>
+      {shown.printed && <output className={css.printed}>{shown.printed}</output>}
     </div>
   )
 }
