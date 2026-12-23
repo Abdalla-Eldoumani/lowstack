@@ -2,6 +2,7 @@ id = "neuron"
 title = "It learns from its mistakes"
 minutes = 13
 can = "write the smallest thing that learns, and say what a weight is."
+terms = ["perceptron", "machine learning", "weights", "neural network", "training"]
 after = ["arrays"]
 
 [programs]
