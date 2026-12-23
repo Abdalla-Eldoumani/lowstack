@@ -6,7 +6,10 @@ const two = (b: number | null) => (b === null ? '??' : b.toString(16).padStart(2
 
 /** The stack byte by byte, high addresses on top. What the compiler keeps between the variables shows as well. */
 export function Bytes({ machine, step }: { machine: Machine; step: number }) {
-  const rows = machine.stackBytes(step).filter((r) => r.owner || r.bytes.some((b) => b !== null)).reverse()
+  const rows = machine
+    .stackBytes(step)
+    .filter((r) => r.owner || r.bytes.some((b) => b !== null))
+    .reverse()
   const before = new Map(step > 0 ? machine.stackBytes(step - 1).map((r) => [r.addr, r.bytes]) : [])
   return (
     <table className={css.bytes}>
