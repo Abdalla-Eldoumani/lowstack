@@ -1,4 +1,5 @@
 import { course } from '@/lib/content'
+import { Wide } from '@/components/Wide'
 import Link from 'next/link'
 import css from './roadmaps.module.css'
 
@@ -54,7 +55,7 @@ export default function Page() {
             field that name the skill.
           </p>
         </div>
-        <div className={css.wide}>
+        <Wide label="What each sector asks for">
           <table>
             <thead>
               <tr>
@@ -85,7 +86,7 @@ export default function Page() {
               ))}
             </tbody>
           </table>
-        </div>
+        </Wide>
         <div className="prose">
           <p>
             Look at the last row. Almost nobody asks for assembly by name. It is in our lessons anyway, because it is what you see when a
