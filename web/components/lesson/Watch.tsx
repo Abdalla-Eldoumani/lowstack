@@ -1,6 +1,6 @@
 'use client'
 
-import { Board, Signals } from '@/components/Board'
+import { Board, Signals, usePicture } from '@/components/Board'
 import { Code } from '@/components/Code'
 import { Rich } from '@/components/Rich'
 import { Moment, Timeline } from '@/components/Views'
@@ -49,6 +49,7 @@ function InSteps({ step: s, source, lang, run, focus, done }: Props) {
   const first = machine && s.from ? machine.find(s.from.line, s.from.time) : 0
   const last = machine ? machine.find(s.until.line, s.until.time) : 0
   const { step, go, playTo, running } = usePlay(first)
+  const picture = usePicture(machine, machine?.state(step).micros ?? 0)
   const [seen, setSeen] = useState(false)
   useEffect(() => {
     if (step >= last) setSeen(true)
@@ -75,7 +76,9 @@ function InSteps({ step: s, source, lang, run, focus, done }: Props) {
       }
       act={
         <>
-          {machine.overview.board && <Board overview={machine.overview} events={s.inputs.events ?? []} at={machine.state(step).micros} />}
+          {machine.overview.board && (
+            <Board pins={machine.overview.pins} events={s.inputs.events ?? []} at={machine.state(step).micros} picture={picture} />
+          )}
           <div className={css.picture}>
             <Timeline machine={machine} step={step} go={go} wire={run.wire} first={first} last={last} />
           </div>
@@ -101,6 +104,7 @@ function OnBoard({ step: s, source, lang, run, focus, done }: Props) {
   const machine = run.machine
   const total = machine?.overview.micros ?? 0
   const { at, start, finish, running } = useClock(total)
+  const picture = usePicture(machine, at)
   const [seen, setSeen] = useState(false)
   useEffect(() => {
     if (at >= total) setSeen(true)
@@ -128,8 +132,10 @@ function OnBoard({ step: s, source, lang, run, focus, done }: Props) {
       read={<Code source={source} lang={lang} scopes={machine.overview.scopes} wire={run.wire} label="The program" />}
       act={
         <>
-          <Board overview={machine.overview} events={events} at={at} />
-          <Signals overview={machine.overview} events={events} at={at} total={total} />
+          <Board pins={machine.overview.pins} events={events} at={at} picture={picture} />
+          {machine.overview.pins.length + machine.overview.levels.length + events.length > 0 && (
+            <Signals overview={machine.overview} events={events} at={at} total={total} />
+          )}
         </>
       }
       bar={
@@ -137,7 +143,7 @@ function OnBoard({ step: s, source, lang, run, focus, done }: Props) {
           <JobBar job="Read what happened, then go on." action="Continue" act={done} other={{ name: 'Run it again', act: start }} />
         ) : (
           <JobBar
-            job="Run the program and keep an eye on the lights."
+            job={`Run the program and keep an eye on the ${machine.overview.screen ? 'screen' : 'lights'}.`}
             action={running ? 'Skip ahead' : 'Run it'}
             act={running ? finish : start}
           />
