@@ -2,6 +2,7 @@ id = "small-processor"
 title = "A processor in forty lines"
 minutes = 14
 can = "write a program that runs programs, and explain what fetching and decoding means."
+terms = ["CPU emulator", "fetch-decode-execute", "virtual machine", "interpreter", "bytecode"]
 after = ["switch", "arrays"]
 
 [programs]
