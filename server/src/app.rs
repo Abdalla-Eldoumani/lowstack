@@ -94,7 +94,7 @@ pub fn router(app: App, site: Option<PathBuf>) -> Router {
         .route("/classes", post(classes::create))
         .route("/classes/join", post(classes::join))
         .route("/classes/{id}", get(classes::show).delete(classes::delete))
-        .route("/classes/{id}/people/{who}", put(classes::promote).delete(classes::remove))
+        .route("/classes/{id}/people/{who}", put(classes::change).delete(classes::remove))
         .route("/classes/{id}/assignments", post(work::create))
         .route("/assignments/{id}", get(work::show).delete(work::delete))
         .route("/assignments/{id}/submissions", post(work::submit))
