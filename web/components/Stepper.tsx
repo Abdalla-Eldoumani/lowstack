@@ -3,6 +3,7 @@
 import type { Look } from '@/lib/engine'
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from './Icon'
+import { Said } from './Rich'
 import css from './Stepper.module.css'
 
 interface Props {
@@ -27,10 +28,13 @@ export function Stepper({ machine, step, go, first = 0, last = machine.overview.
 
   useEffect(() => {
     if (!playing) return
-    const every = setInterval(() => {
-      if (at.current >= last) setPlaying(false)
-      else go(at.current + 1)
-    }, pace(last - first))
+    const every = setInterval(
+      () => {
+        if (at.current >= last) setPlaying(false)
+        else go(at.current + 1)
+      },
+      pace(last - first),
+    )
     return () => clearInterval(every)
   }, [playing, first, last, go])
 
@@ -81,7 +85,7 @@ export function Stepper({ machine, step, go, first = 0, last = machine.overview.
         style={{ '--at': `${(100 * (step - first)) / Math.max(1, last - first)}%` } as React.CSSProperties}
       />
       <p className={css.story} aria-live="polite">
-        {step === 0 ? 'Nothing has run yet.' : story}
+        {step === 0 ? 'Nothing has run yet.' : <Said text={story} />}
       </p>
     </div>
   )
