@@ -407,7 +407,7 @@ impl Run {
         if let (EK::AssignOp { rhs, .. }, None) = (&whole.k, &rhs) {
             guesses.extend(self.written(rhs, &ty).map(|t| (t, "adds-is-sets")));
         }
-        if ty.is_int() && ty.size(&self.p.structs) < 4 {
+        if ty.is_int() && (ty.size(&self.p.structs) < 4 || ty == Ty::UInt) {
             let step = if let EK::IncDec { delta, post: true, .. } = whole.k { delta as i64 } else { 0 };
             if let Some(v) = self.eval(rhs.as_ref().unwrap_or(&whole), Some("never-wraps")) {
                 guesses.push(((v + step).to_string(), "never-wraps"));
@@ -438,7 +438,16 @@ impl Run {
         }
         let blank = o.wrong.is_empty();
         o.add(was.unwrap_or_default(), "");
-        if let Ok(v) = answer.parse::<i64>() {
+        let yes_or_no = matches!(
+            strip_cast(rhs.as_ref().unwrap_or(&whole)).k,
+            EK::LogNot(_)
+                | EK::LogAnd(..)
+                | EK::LogOr(..)
+                | EK::Bin(BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge | BinOp::Eq | BinOp::Ne, ..)
+        );
+        if yes_or_no {
+            o.add(if answer == "0" { "1" } else { "0" }, "");
+        } else if let Ok(v) = answer.parse::<i64>() {
             for d in [1, -1, 2] {
                 o.add((v + d).to_string(), "");
             }
@@ -1526,7 +1535,8 @@ impl Run {
                 }
                 let v = self.peek(at, size);
                 match e.ty {
-                    Ty::Char if !is("bytes-are-positive") => v as i8 as i64,
+                    Ty::Char if is("digit-is-number") && (v as u8).is_ascii_digit() => (v as u8 - b'0') as i64,
+                    Ty::Char | Ty::SChar if !is("bytes-are-positive") => v as i8 as i64,
                     Ty::Short => v as i16 as i64,
                     Ty::Int => v as i32 as i64,
                     _ => v as i64,
@@ -1558,7 +1568,7 @@ impl Run {
                 } else {
                     match e.ty {
                         Ty::Bool => (v != 0) as i64,
-                        Ty::Char => v as i8 as i64,
+                        Ty::Char | Ty::SChar => v as i8 as i64,
                         Ty::UChar => v as u8 as i64,
                         Ty::Short => v as i16 as i64,
                         Ty::UShort => v as u16 as i64,
@@ -1750,7 +1760,11 @@ impl Run {
             BinOp::Eq => (a == b) as i64,
             BinOp::Ne => (a != b) as i64,
         };
-        Some(if unsigned { v as u32 as i64 } else { v as i32 as i64 })
+        Some(match op {
+            BinOp::Add | BinOp::Sub | BinOp::Mul if is("never-wraps") => v,
+            _ if unsigned => v as u32 as i64,
+            _ => v as i32 as i64,
+        })
     }
 }
 
