@@ -13,7 +13,7 @@ export default function Page() {
       <h1>Privacy</h1>
       <p>
         You can use the lessons, the practice and your own code without telling us who you are. Programs run in your browser. There are no
-        advertisements, no trackers, no statistics about visitors, and no other company gets anything from this page.
+        advertisements, no trackers and no statistics about visitors, and no page loads anything from another company.
       </p>
 
       <h2>What your browser keeps</h2>
