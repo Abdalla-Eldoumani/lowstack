@@ -2,6 +2,7 @@ id = "load-store"
 title = "Fetch, change, put back"
 minutes = 9
 can = "move values between memory and registers, and tell an address from what is stored there."
+terms = ["lw and sw", "load word", "store word", "la", "addressing"]
 ideas = ["load-gives-address", "la-gives-value", "offset-is-index", "store-is-load"]
 after = ["registers", "pointers"]
 lang = "asm"
