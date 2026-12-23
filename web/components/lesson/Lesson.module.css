@@ -8,7 +8,9 @@
   padding: var(--s4);
   border: 2px solid var(--good);
   border-radius: var(--r-key);
-  font-variation-settings: 'MONO' 0, 'CASL' 0.8;
+  font-variation-settings:
+    'MONO' 0,
+    'CASL' 0.8;
 }
 .printed {
   padding: 0.1em 0.4em;
@@ -83,7 +85,9 @@
 }
 .tripped q {
   font-weight: 700;
-  font-variation-settings: 'MONO' 0, 'CASL' 1;
+  font-variation-settings:
+    'MONO' 0,
+    'CASL' 1;
 }
 .sources {
   padding-left: 1.1rem;
