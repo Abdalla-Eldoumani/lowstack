@@ -1,0 +1,18 @@
+.cost {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s4) var(--s7);
+}
+.cost div {
+  display: grid;
+}
+.cost dt {
+  color: var(--soft);
+  font-size: 0.9rem;
+}
+.cost dd {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
