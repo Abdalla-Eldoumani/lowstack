@@ -26,10 +26,10 @@ lessons = ["registers", "load-store", "branches", "walk-array", "calls", "keep-p
 id = "hardware"
 title = "Lights and buttons"
 intro = "A board with eight LEDs and four buttons. Turning one on is nothing more than a store to the right address."
-lessons = ["blink", "button", "bounce"]
+lessons = ["blink", "button", "bounce", "two-things"]
 
 [[unit]]
 id = "attack"
 title = "When someone wants it to break"
 intro = "The same mistakes as before, seen by a person who is looking for them."
-lessons = ["return-address"]
+lessons = ["return-address", "too-much-said"]
