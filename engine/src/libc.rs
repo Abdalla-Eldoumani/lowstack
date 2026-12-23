@@ -1,7 +1,7 @@
 //! The library functions a program may call, with the header each one needs.
 
 use crate::types::{FnTy, Ty};
-use std::rc::Rc;
+use std::sync::Arc;
 
 pub struct LibFn {
     pub name: &'static str,
@@ -75,7 +75,7 @@ pub fn ty(f: &LibFn) -> Ty {
             params.push(one(c));
         }
     }
-    Ty::Func(Rc::new(FnTy { ret, params, variadic }))
+    Ty::Func(Arc::new(FnTy { ret, params, variadic }))
 }
 
 /// Macros and constants that come with a header.
