@@ -1,18 +1,20 @@
 'use client'
 
+import { hasServer } from '@/lib/api'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect, useRef } from 'react'
 import { Logo } from './Logo'
 import css from './Nav.module.css'
 
-const PLACES = [
-  ['/learn/', 'Lessons'],
-  ['/practice/', 'Practice'],
-  ['/machine/', 'Your own code'],
-  ['/roadmaps/', 'Roadmaps'],
-  ['/teach/', 'For instructors'],
-] as const
+const PLACES: [name: string, address: string, ...more: string[]][] = [
+  ['Lessons', '/learn/'],
+  ['Practice', '/practice/'],
+  ['Your own code', '/machine/'],
+  ...(hasServer ? [['Classes', '/class/', '/assignment/'] as [string, string, string]] : []),
+  ['Roadmaps', '/roadmaps/'],
+  ['For instructors', '/teach/'],
+]
 
 export function Nav() {
   const path = usePathname()
@@ -30,9 +32,9 @@ export function Nav() {
           <span>Lowstack</span>
         </Link>
         <ul className={css.places} ref={places}>
-          {PLACES.map(([href, name]) => (
+          {PLACES.map(([name, href, ...more]) => (
             <li key={href}>
-              <Link href={href} aria-current={path.startsWith(href) ? 'page' : undefined}>
+              <Link href={href} aria-current={[href, ...more].some((a) => path.startsWith(a)) ? 'page' : undefined}>
                 {name}
               </Link>
             </li>
