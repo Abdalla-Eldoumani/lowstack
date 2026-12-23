@@ -39,6 +39,9 @@ pub struct Lesson {
     pub minutes: u32,
     /// Ends the sentence "After this you can".
     pub can: String,
+    /// The wrong ideas it takes apart. Whoever is caught by one of them is sent here.
+    #[serde(default)]
+    pub ideas: Vec<String>,
     #[serde(default)]
     pub after: Vec<String>,
     #[serde(default = "c")]
@@ -319,8 +322,17 @@ impl Course {
                 u.lessons.iter().filter(|l| !ids.contains(l)).map(|l| format!("unit {}: there is no lesson {l}", u.id)),
             );
         }
+        let mut taken: BTreeMap<String, String> = BTreeMap::new();
         for l in &mut self.lessons {
             let id = l.id.clone();
+            for i in &l.ideas {
+                if idea(i).is_none() {
+                    t.push(format!("{id}: there is no idea {i}"));
+                }
+                if let Some(other) = taken.insert(i.clone(), id.clone()) {
+                    t.push(format!("{other} and {id} both take apart {i}"));
+                }
+            }
             t.extend(
                 l.after
                     .iter()
