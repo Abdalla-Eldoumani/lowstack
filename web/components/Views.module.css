@@ -1,0 +1,35 @@
+.output {
+  display: block;
+  min-height: 1.6em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.none {
+  color: var(--soft);
+}
+
+.help {
+  text-align: right;
+}
+.help summary {
+  display: inline-block;
+  min-height: 1.6rem;
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+  list-style: none;
+}
+.help summary::-webkit-details-marker {
+  display: none;
+}
+.help[open] {
+  flex-basis: 100%;
+  text-align: left;
+}
+.help p {
+  max-width: 38rem;
+  padding-block: var(--s1) var(--s3);
+  color: var(--ink);
+  font-size: 1rem;
+}
