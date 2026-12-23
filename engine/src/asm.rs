@@ -164,6 +164,30 @@ fn tokens(text: &str, line: u32) -> R<Vec<Tk>> {
     Ok(out)
 }
 
+/// What the source is written in, if it is not RISC-V. People paste what their own course uses.
+pub fn foreign(src: &str) -> Option<&'static str> {
+    if src.contains("#include") || src.contains("int main(") {
+        return Some("This looks like C, and here the machine expects RISC-V assembly.");
+    }
+    for line in src.lines() {
+        let line = line.rsplit(':').next().unwrap_or_default();
+        let mut words = line.split(|c: char| c.is_whitespace() || ",[](){}".contains(c)).filter(|w| !w.is_empty());
+        let first = words.next().unwrap_or_default();
+        if ["stp", "ldp", "ldr", "ldrb", "ldrsw", "str", "strb", "adrp", "svc", "bl", "cbz", "cbnz"].contains(&first) {
+            return Some("This looks like ARM. Lowstack runs RISC-V, which is a different instruction set.");
+        }
+        for w in words {
+            if ["rbp", "rsp", "rax", "rdi", "eax", "ebp", "esp", "edi"].contains(&w.trim_start_matches('%')) {
+                return Some("This looks like x86. Lowstack runs RISC-V, which is a different instruction set.");
+            }
+            if w.strip_prefix('$').is_some_and(|r| r.starts_with(|c: char| c.is_ascii_alphanumeric())) {
+                return Some("This looks like MIPS. RISC-V is close to it, but no register there begins with $.");
+            }
+        }
+    }
+    None
+}
+
 pub fn assemble_program(src: &str) -> R<Program> {
     let mut a = Asm {
         consts: HashMap::new(),
