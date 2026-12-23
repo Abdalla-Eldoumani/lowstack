@@ -1,0 +1,138 @@
+id = "same-text"
+title = "Are these two words the same?"
+minutes = 9
+can = "compare two texts, and work out how much room a text needs."
+ideas = ["text-compares", "same-is-one", "counts-the-zero"]
+after = ["strings", "pointers"]
+
+[programs]
+door = '''
+#include <stdio.h>
+
+int main(void) {
+    char typed[] = "yes";
+    char wanted[] = "yes";
+    int same = typed == wanted;
+    printf("%d\n", same);
+    return 0;
+}
+'''
+length = '''
+#include <stdio.h>
+#include <string.h>
+
+int main(void) {
+    char word[10] = "seven";
+    int n = strlen(word);
+    printf("%d\n", n);
+    return 0;
+}
+'''
+order = '''
+#include <stdio.h>
+#include <string.h>
+
+int main(void) {
+    const char *a = "bear";
+    const char *b = "bee";
+    int first = strcmp(a, b) < 0;
+    int same = strcmp(a, "bear") == 0;
+    printf("%d %d\n", first, same);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "predict"
+title = "The password is yes"
+text = "Somebody types `yes`, and `yes` is what the program wants to hear."
+program = "door"
+ask = { kind = "prints", line = 7 }
+
+[[step]]
+kind = "watch"
+title = "Two arrays, two places"
+text = "Look at the addresses of `typed` and `wanted` just before they are compared."
+program = "door"
+until = { line = 6 }
+panel = "bytes"
+notice = "The letters are the same, and they are stored twice. `typed == wanted` puts the two addresses next to each other, and those are different. It would still be 0 if both words were one letter long."
+
+[[step]]
+kind = "read"
+title = "Somebody has to walk along both"
+text = '''
+`strcmp` from `string.h` starts at the first letter of both texts and goes on for as long as they agree. It gives back 0 when it reaches the end of both without finding a difference.
+
+So this is how you ask for the same text:
+
+```
+if (strcmp(typed, wanted) == 0)
+```
+
+Leave out `== 0` and you have asked the opposite, because "no difference" is 0 and 0 counts as no.
+
+When there is a difference, the answer is below zero if the first text comes earlier in the alphabet, and above zero if it comes later. That is why the same function also sorts names.
+'''
+
+[[step]]
+kind = "predict"
+title = "Bears and bees"
+text = "They agree on `be`. Then one has an `a` and the other an `e`."
+program = "order"
+ask = { kind = "prints", line = 9 }
+
+[[step]]
+kind = "predict"
+title = "How long is seven?"
+text = "The array has 10 places, and the word is `seven`."
+program = "length"
+ask = { kind = "prints", line = 7 }
+note = "To copy this word somewhere else you need 6 bytes, `strlen(word) + 1`. Forgetting the one is among the most common mistakes in C, and it often goes unnoticed for years."
+
+[[step]]
+kind = "write"
+title = "Do it yourself"
+text = '''
+Write `same` without the library. It gives 1 when both texts are the same and 0 when they are not.
+
+Mind the case where one word is the beginning of the other, such as `sun` and `sunny`.
+'''
+start = '''
+int same(const char *a, const char *b) {
+    return a == b;
+}
+'''
+solution = '''
+int same(const char *a, const char *b) {
+    int i = 0;
+    while (a[i] != 0 && a[i] == b[i]) {
+        i++;
+    }
+    return a[i] == b[i];
+}
+'''
+hints = [
+    "Walk along both with one index, for as long as the letters agree and there are letters left.",
+    "When you stop, there are two possibilities. Either you found a difference, or you stand on the zero of `a`.",
+    "In both cases it is enough to look at the two characters once more. They are only equal if both texts have ended here.",
+]
+note = "The zero at the end did half of the work. It is a character like any other, so `sun` and `sunny` differ at position 3, where one has a zero and the other an `n`."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "The same word twice", kind = "returns", call = { name = "same", args = ["yes", "yes"] }, value = 1 },
+    { name = "A different last letter", kind = "returns", call = { name = "same", args = ["bat", "bad"] }, value = 0 },
+    { name = "The first is shorter", kind = "returns", call = { name = "same", args = ["sun", "sunny"] }, value = 0 },
+    { name = "The second is shorter", kind = "returns", call = { name = "same", args = ["sunny", "sun"] }, value = 0 },
+    { name = "Two empty texts are the same", kind = "returns", call = { name = "same", args = ["", ""] }, value = 1 },
+    { name = "Nothing is read past the end", kind = "clean" },
+    { name = "Without the library", kind = "avoids", word = "strcmp" },
+]
+
+[[step]]
+kind = "own"
+title = "About your own function"
+text = "Two questions about the run in which both texts are `yes`."
+count = 2
