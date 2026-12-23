@@ -1,0 +1,30 @@
+.foot {
+  margin-top: var(--s8);
+  padding-block: var(--s6) var(--s7);
+  border-top: 2px solid var(--ink);
+}
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 26rem) 1fr auto;
+  gap: var(--s5) var(--s7);
+  align-items: start;
+}
+.what {
+  color: var(--soft);
+}
+.row ul {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  list-style: none;
+}
+.row li a {
+  display: inline-block;
+  padding-block: 0.35rem;
+}
+
+@media (max-width: 56rem) {
+  .row {
+    grid-template-columns: 1fr;
+  }
+}
