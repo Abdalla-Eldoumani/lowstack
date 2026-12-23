@@ -97,6 +97,6 @@ checks = [
 ]
 
 [[source]]
-fact = "The two RISC-V cores of the Raspberry Pi Pico 2 have no unit for floating point."
-from = "Raspberry Pi, RP2350 datasheet, chapter 3.8, Hazard3 processor"
-url = "https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf"
+fact = "The RISC-V cores of the Raspberry Pi Pico 2 are RV32IMAC. The F that would stand for floating point is missing."
+from = "Wikipedia, RP2350"
+url = "https://en.wikipedia.org/wiki/RP2350"
