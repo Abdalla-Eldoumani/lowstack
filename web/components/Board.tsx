@@ -1,7 +1,10 @@
 'use client'
 
-import type { Inputs, Overview } from '@/lib/engine'
+import type { Inputs, Machine, Overview } from '@/lib/engine'
+import { type Picture, Reel } from '@/lib/screen'
+import { useMemo } from 'react'
 import css from './Board.module.css'
+import { Screen } from './Screen'
 
 type Events = NonNullable<Inputs['events']>
 
@@ -30,25 +33,33 @@ const held = (events: Events, at: number) =>
   events.findLast((e) => e.buttons !== undefined && e.buttons !== null && e.ms * 1000 <= at)?.buttons ?? 0
 
 interface Props {
-  overview: Overview
+  pins: Overview['pins']
   events: Events
   /** The moment that is shown, in microseconds. */
   at: number
+  picture?: Picture
   press?: (button: number, down: boolean) => void
 }
 
 const LIGHTS = [7, 6, 5, 4, 3, 2, 1, 0]
 const BUTTONS = [3, 2, 1, 0]
 
-/** The board: eight lights, bit 7 on the left as in a number, and four buttons. */
-export function Board({ overview, events, at, press }: Props) {
+/** What the screen of a run shows at any moment, if its program draws. */
+export function usePicture(machine: Machine | null, at: number): Picture | undefined {
+  const reel = useMemo(() => (machine?.overview.screen ? new Reel(machine.dots()) : null), [machine])
+  return reel?.show(at)
+}
+
+/** The board: eight lights, bit 7 on the left as in a number, four buttons, and a screen for those who use it. */
+export function Board({ pins, events, at, picture, press }: Props) {
   const down = held(events, at)
-  const lit = LIGHTS.filter((b) => glow(overview.pins, b, at) > 0.5)
+  const lit = LIGHTS.filter((b) => glow(pins, b, at) > 0.5)
   return (
     <div className={css.board}>
+      {picture && <Screen picture={picture} />}
       <div className={css.lights} role="img" aria-label={lit.length ? `On: light ${lit.reverse().join(', ')}` : 'All lights are off'}>
         {LIGHTS.map((b) => (
-          <span key={b} className={css.light} style={{ '--glow': glow(overview.pins, b, at).toFixed(2) } as React.CSSProperties}>
+          <span key={b} className={css.light} style={{ '--glow': glow(pins, b, at).toFixed(2) } as React.CSSProperties}>
             <i />
             {b}
           </span>
@@ -116,7 +127,8 @@ export function Signals({
   at,
   total,
   checks = [],
-}: Omit<Props, 'press'> & {
+}: Pick<Props, 'events' | 'at'> & {
+  overview: Pick<Overview, 'pins' | 'levels'>
   total: number
   /** Moments a check looks at, in milliseconds. */
   checks?: number[]
@@ -130,6 +142,9 @@ export function Signals({
   ].filter((l) => l.turns.length > 0)
   const W = 1000
   const H = 34
+  /** What was measured gets as much room as three lights. */
+  const TALL = overview.levels.length > 1 ? 3 * H : 0
+  const high = lines.length * H + TALL
   const x = (us: number) => (us / total) * W
   const wave = (turns: number[]) => {
     let high = false
@@ -141,6 +156,9 @@ export function Signals({
     }
     return `${d}H${W}`
   }
+  const [least, most] = overview.levels.reduce(([a, b], [, v]) => [Math.min(a, v), Math.max(b, v)], [Infinity, -Infinity])
+  const y = (v: number) => high - 10 - ((v - least) / Math.max(1, most - least)) * (TALL - 20)
+  const measured = TALL ? `M${overview.levels.map(([ms, v]) => `${x(ms * 1000).toFixed(1)} ${y(v).toFixed(1)}`).join('L')}H${W}` : ''
   const tick = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000].find((t) => total / 1000 / t < 9) ?? 5000
   const marks = Array.from({ length: Math.floor(total / 1000 / tick) + 1 }, (_, i) => i * tick)
 
@@ -150,20 +168,23 @@ export function Signals({
         {lines.map((l) => (
           <span key={l.name}>{l.name}</span>
         ))}
+        {TALL > 0 && (
+          <span className={css.tall}>
+            <i>{most}</i>
+            sensor
+            <i>{least}</i>
+          </span>
+        )}
       </div>
       <div className={css.scope}>
-        <svg
-          viewBox={`0 0 ${W} ${lines.length * H + 4}`}
-          preserveAspectRatio="none"
-          style={{ height: lines.length * H + 4 }}
-          aria-hidden="true"
-        >
+        <svg viewBox={`0 0 ${W} ${high + 4}`} preserveAspectRatio="none" style={{ height: high + 4 }} aria-hidden="true">
           {checks.map((ms) => (
-            <path key={ms} className={css.check} d={`M${x(ms * 1000)} 0V${lines.length * H}`} />
+            <path key={ms} className={css.check} d={`M${x(ms * 1000)} 0V${high}`} />
           ))}
           {lines.map((l, i) => (
             <path key={l.name} className={css.wave} transform={`translate(0 ${i * H})`} d={wave(l.turns)} />
           ))}
+          {TALL > 0 && <path className={css.wave} d={measured} />}
         </svg>
         <div className={css.time} aria-hidden="true">
           {marks.map((ms) => (
@@ -185,6 +206,7 @@ export function Signals({
                 .join(', ')} milliseconds`,
           )
           .join('. ')}
+        {TALL > 0 && `. The sensor stays between ${least} and ${most}, and ends at ${overview.levels.at(-1)?.[1]}`}
       </p>
     </div>
   )
