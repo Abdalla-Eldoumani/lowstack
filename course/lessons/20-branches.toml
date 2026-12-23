@@ -44,7 +44,7 @@ at = { line = 4 }
 [[step]]
 kind = "predict"
 title = "Jump, or fall through?"
-text = "This is `if (a0 < a1) a0 = a1;` in assembly. Which line comes next?"
+text = "This is `if (a0 < a1) a0 = a1;` in assembly."
 program = "bigger"
 ask = { kind = "next", line = 4 }
 note = "The branch asks the opposite of the `if`. C says when to do something, and the branch says when to skip it. Compilers turn almost every `if` around like this."
