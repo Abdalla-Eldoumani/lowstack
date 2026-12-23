@@ -3,3 +3,17 @@
   justify-items: start;
   gap: var(--s3);
 }
+.switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+}
+.printed {
+  max-height: 9rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-variation-settings:
+    'MONO' 1,
+    'CASL' 0;
+}
