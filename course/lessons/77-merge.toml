@@ -1,0 +1,104 @@
+id = "merge"
+title = "Two rows into one"
+minutes = 13
+can = "join two sorted lists without sorting anything, and see why that is the fastest way to sort."
+after = ["count-work"]
+
+[programs]
+bubble = '''
+#include <stdio.h>
+
+int compared;
+
+void sort(int *a, int n) {
+    for (int i = 0; i < n; i++) {
+        for (int j = i + 1; j < n; j++) {
+            compared++;
+            if (a[j] < a[i]) {
+                int kept = a[i];
+                a[i] = a[j];
+                a[j] = kept;
+            }
+        }
+    }
+}
+
+int main(void) {
+    int a[8] = { 6, 3, 8, 1, 7, 2, 5, 4 };
+    sort(a, 8);
+    printf("%d %d %d, compared %d times\n", a[0], a[1], a[7], compared);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "A pile of exams"
+text = '''
+You have 200 exams and want them in order by name. How do you do it?
+
+Many people look through the pile for the first name, take it out, look through the rest for the second, and so on. That works, but you look at each exam a hundred times.
+
+It is much better with a friend. You take one half and your friend takes the other. When both halves are in order, put them side by side. Now you only have to compare the two on top, over and over, and take the one that comes first.
+'''
+
+[[step]]
+kind = "watch"
+title = "The slow way first"
+text = "This one compares each number with all that come after it, and swaps them if they are the wrong way round."
+program = "bubble"
+until = { line = 0 }
+notice = "28 comparisons for 8 numbers. For 200 exams it would be 19,900, and for a million numbers 500 billion."
+
+[[step]]
+kind = "write"
+title = "Take the smaller one"
+text = '''
+Write `merge`. `a` and `b` are sorted already, with `n` and `m` numbers in them. Put all of them into `out`, in order.
+
+Keep a place in each list. Compare the two numbers that are next, take the smaller one, and move on in that list. When one list is used up, take the rest from the other.
+'''
+start = '''
+void merge(int *a, int n, int *b, int m, int *out) {
+    int i = 0;
+    int j = 0;
+    for (int k = 0; k < n + m; k++) {
+
+    }
+}
+'''
+solution = '''
+void merge(int *a, int n, int *b, int m, int *out) {
+    int i = 0;
+    int j = 0;
+    for (int k = 0; k < n + m; k++) {
+        if (j == m || (i < n && a[i] <= b[j])) {
+            out[k] = a[i];
+            i++;
+        } else {
+            out[k] = b[j];
+            j++;
+        }
+    }
+}
+'''
+hints = [
+    "You take from `a` in two cases: if `b` is used up, or if `a` still has something and its next number is not larger.",
+    "Ask first whether a list is used up, and only then look at its next number. `||` and `&&` stop as soon as they know the answer.",
+]
+note = "Seven comparisons at most for 8 numbers. To sort a whole list, cut it in half, sort both halves the same way, and merge them. For 200 exams that is about 1,300 comparisons instead of 19,900. Databases do it too: they write short sorted lists to the disk, because that is quick, and merge them into longer ones when there is time. When John von Neumann sketched the first computer that keeps its program in memory, in 1945, the program he wrote for it did this."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "Two lists of the same length", kind = "leaves", call = { name = "merge", args = [[1, 4, 6], 3, [2, 3, 9], 3, [0, 0, 0, 0, 0, 0]] }, arg = 4, want = [1, 2, 3, 4, 6, 9] },
+    { name = "One is used up early", kind = "leaves", call = { name = "merge", args = [[7, 8], 2, [1, 2, 3], 3, [0, 0, 0, 0, 0]] }, arg = 4, want = [1, 2, 3, 7, 8] },
+    { name = "The same number in both", kind = "leaves", call = { name = "merge", args = [[5, 5], 2, [5], 1, [0, 0, 0]] }, arg = 4, want = [5, 5, 5] },
+    { name = "One is empty", kind = "leaves", call = { name = "merge", args = [[1, 2], 2, [0], 0, [0, 0]] }, arg = 4, want = [1, 2] },
+    { name = "Never outside of a list", kind = "clean" },
+]
+
+[[source]]
+fact = "The first program that von Neumann wrote for a computer with a stored program, in 1945, merged sorted lists."
+from = "D. E. Knuth, Von Neumann's First Computer Program, ACM Computing Surveys 2(4), 1970"
+url = "https://doi.org/10.1145/356580.356581"
