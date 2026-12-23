@@ -1,0 +1,244 @@
+id = "moving"
+title = "The same speed for everybody"
+minutes = 10
+can = "move something at a steady speed, and turn it around at the edge."
+after = ["picture", "two-things"]
+
+[programs]
+smear = '''
+#include "board.h"
+
+int main(void) {
+    int steps = 0;
+    while (1) {
+        SCREEN[16][steps % 32] = 0;
+        steps++;
+        SCREEN[16][steps % 32] = 14;
+    }
+}
+'''
+wall = '''
+#include <stdio.h>
+
+int main(void) {
+    int x = 30, dx = 1;
+    for (int i = 0; i < 4; i++) {
+        if (x + dx > 31) {
+            dx = -dx;
+        }
+        x += dx;
+    }
+    printf("%d\n", x);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "watch"
+title = "Wipe, step, paint"
+text = '''
+To move a dot, paint it black, change its place and paint it again. This program does that as fast as it can, for a tenth of a second. We show it to you slowed down.
+'''
+program = "smear"
+until = { line = 0 }
+millis = 100
+notice = "It crossed the whole screen more than 150 times in that tenth of a second. On a faster processor it would be a thousand times. The program never says how fast the dot is, so the machine decides."
+
+[[step]]
+kind = "read"
+title = "The button with the word turbo on it"
+text = '''
+Many early games for the PC were written exactly like that. They felt right on the machine of 1981, which made not quite 5 million ticks a second. A few years later came computers that were several times as fast, and the monsters arrived before anybody could move.
+
+So the makers of those computers put a button on the front. It said "turbo", and people pressed it to make the machine slower.
+
+A program can avoid all this by asking the clock. It moves the dot when it is time for the next step, and not when it happens to come by. Whatever else it has to do in between does not matter then, as long as it is done in time.
+'''
+
+[[step]]
+kind = "predict"
+title = "Against the wall"
+text = "The dot starts at 30, and the last column is 31. Where is it after four steps?"
+program = "wall"
+ask = { kind = "prints", line = 11 }
+
+[[step]]
+kind = "write"
+title = "Do not leave the room"
+text = '''
+The ball moves one dot to the right and one down every 40 milliseconds. After about a second it falls out of the screen.
+
+Change `move` so that it bounces off all four edges. The clock is taken care of already.
+'''
+start = '''
+#include "board.h"
+
+int x = 3, y = 5;
+int dx = 1, dy = 1;
+
+void move(void) {
+    SCREEN[y][x] = 0;
+    x += dx;
+    y += dy;
+    SCREEN[y][x] = 14;
+}
+
+int main(void) {
+    unsigned int next = 0;
+    while (1) {
+        if (MILLIS >= next) {
+            next += 40;
+            move();
+        }
+    }
+}
+'''
+solution = '''
+#include "board.h"
+
+int x = 3, y = 5;
+int dx = 1, dy = 1;
+
+void move(void) {
+    SCREEN[y][x] = 0;
+    if (x + dx < 0 || x + dx > 31) {
+        dx = -dx;
+    }
+    if (y + dy < 0 || y + dy > 31) {
+        dy = -dy;
+    }
+    x += dx;
+    y += dy;
+    SCREEN[y][x] = 14;
+}
+
+int main(void) {
+    unsigned int next = 0;
+    while (1) {
+        if (MILLIS >= next) {
+            next += 40;
+            move();
+        }
+    }
+}
+'''
+hints = [
+    "Look before you step. If `y + dy` would be 32, turn `dy` around, and then move.",
+    "Turning around is `dy = -dy`. Right and left work the same way with `x` and `dx`.",
+    "The two questions do not depend on each other. In a corner, both directions turn around at once.",
+]
+note = "Real games move things a little further when a picture took longer to paint. But many of them still work out what hits what in steps of the same length, as you did here, because then the same game always goes the same way."
+
+[step.exercise]
+lang = "c"
+millis = 2600
+checks = [
+    { name = "Before the first edge", kind = "screen", ms = 620, rows = [
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "...................e............",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+    ] },
+    { name = "It has bounced off the floor", kind = "screen", ms = 1260, rows = [
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "...........................e....",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+    ] },
+    { name = "And off the ceiling", kind = "screen", ms = 2540, rows = [
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        ".....e..........................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+    ] },
+    { name = "It never leaves the screen", kind = "clean" },
+]
+
+[[source]]
+fact = "The IBM PC of 1981 ran at 4.77 MHz. Turbo buttons slowed faster machines down for programs that relied on that speed."
+from = "Wikipedia, Turbo button"
+url = "https://en.wikipedia.org/wiki/Turbo_button"
