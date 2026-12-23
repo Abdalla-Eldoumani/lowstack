@@ -4,8 +4,8 @@ import { Predict } from '@/components/lesson/Predict'
 import { Strip } from '@/components/lesson/Strip'
 import { Inline } from '@/components/Rich'
 import { Says } from '@/components/Says'
-import type { Drill } from '@/lib/course'
-import type { Idea, Verdict } from '@/lib/engine'
+import type { Drill, Taught } from '@/lib/course'
+import type { Verdict } from '@/lib/engine'
 import { choose, fill, TOPICS } from '@/lib/practice'
 import { remember, save, useSaved } from '@/lib/progress'
 import { useEngine, useRun } from '@/lib/useMachine'
@@ -20,7 +20,7 @@ interface Card {
   source: string
 }
 
-export function Session({ drills, ideas }: { drills: Drill[]; ideas: Idea[] }) {
+export function Session({ drills, ideas }: { drills: Drill[]; ideas: Taught[] }) {
   const { ready, failed } = useEngine()
   const saved = useSaved()
   const [topic, setTopic] = useState<string | null>(null)
@@ -93,7 +93,7 @@ function OneCard({ card, at, total, ready, done }: { card: Card; at: number; tot
   )
 }
 
-function Result({ answers, ideas, again }: { answers: Verdict[]; ideas: Idea[]; again: () => void }) {
+function Result({ answers, ideas, again }: { answers: Verdict[]; ideas: Taught[]; again: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -116,6 +116,11 @@ function Result({ answers, ideas, again }: { answers: Verdict[]; ideas: Idea[]; 
                 <p>
                   <Inline text={i.truth} />
                 </p>
+                {i.lesson && (
+                  <p>
+                    The lesson about it: <Link href={`/learn/${i.lesson.id}/`}>{i.lesson.title}</Link>
+                  </p>
+                )}
               </li>
             ))}
           </ul>
