@@ -15,6 +15,7 @@ const WORTH: [lesson: string, program: string, name: string][] = [
   ['dangling', 'taken', 'A pointer to memory that was given back'],
   ['strings', 'letters', 'A string with its last byte'],
   ['small-numbers', 'mixed', 'Signed meets unsigned'],
+  ['fractions', 'mean', 'A mean that loses its half'],
   ['walk-array', 'total', 'Assembly: a loop over an array'],
   ['keep-promises', 'kept', 'Assembly: a call that keeps its promises'],
   ['two-things', 'sleepy', 'The board: a light and a button'],
