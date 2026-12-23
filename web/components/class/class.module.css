@@ -1,0 +1,235 @@
+.main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s7);
+  min-height: 60vh;
+  align-content: start;
+  padding-top: var(--s6);
+}
+.main h1 {
+  font-size: clamp(2rem, 1.3rem + 2.6vw, 3.2rem);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3) var(--s5);
+}
+.error {
+  color: var(--bad);
+  font-weight: 650;
+}
+.error:empty {
+  display: none;
+}
+.soft {
+  color: var(--soft);
+}
+
+.sign {
+  display: grid;
+  gap: var(--s4);
+  max-width: 27rem;
+}
+.sign > div:not(.row),
+.form > div:not(.row) {
+  display: grid;
+  gap: var(--s2);
+}
+.sign label,
+.form label,
+.form legend {
+  font-weight: 700;
+}
+.sign small,
+.form small {
+  color: var(--soft);
+  font-size: 0.94rem;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s4) var(--s7);
+}
+.head p:not(.code) {
+  color: var(--soft);
+}
+
+/* Read out in a classroom, so it is as large as a room needs. */
+.code {
+  font-size: 2.3rem;
+  font-weight: 800;
+  font-variation-settings: 'MONO' 1, 'CASL' 0;
+  letter-spacing: 0.12em;
+  line-height: 1.1;
+}
+
+.parts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--s6) var(--s7);
+}
+.part {
+  display: grid;
+  gap: var(--s4);
+  align-content: start;
+  padding-top: var(--s3);
+  border-top: 2px solid var(--ink);
+}
+.part h2 {
+  font-size: 1.4rem;
+}
+.part h2:focus {
+  outline: none;
+}
+.part h3 {
+  font-size: 1.15rem;
+}
+
+.list {
+  padding: 0;
+  list-style: none;
+}
+.list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.2rem var(--s5);
+  padding-block: 0.8rem;
+  border-bottom: 1px solid var(--rule);
+}
+.list a {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.list span {
+  color: var(--soft);
+}
+
+.form {
+  display: grid;
+  gap: var(--s5);
+  max-width: 48rem;
+}
+.form .field {
+  width: 100%;
+}
+.form textarea {
+  min-height: 7rem;
+  resize: vertical;
+}
+.form fieldset {
+  display: grid;
+  gap: var(--s3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--s3) var(--s4);
+}
+.inline > div {
+  display: grid;
+  gap: var(--s1);
+}
+.inline input[type='number'] {
+  width: 6rem;
+}
+.tick {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  font-weight: 500 !important;
+}
+.tick input {
+  width: 1.2rem;
+  height: 1.2rem;
+  margin: 0;
+  accent-color: var(--ink);
+}
+.test {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: var(--s2) var(--s4);
+  align-items: start;
+  padding-block: var(--s3);
+  border-top: 1px solid var(--rule);
+}
+.test > div {
+  display: grid;
+  gap: var(--s1);
+}
+.test textarea {
+  min-height: 3.2rem;
+  font-variation-settings: 'MONO' 1, 'CASL' 0;
+}
+
+.wide {
+  overflow-x: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.table th,
+.table td {
+  padding: 0.55rem var(--s4) 0.55rem 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: baseline;
+}
+.table thead th {
+  color: var(--soft);
+  font-size: 0.94rem;
+  font-weight: 500;
+}
+.table tbody th {
+  font-weight: 650;
+}
+
+/* What a class believes: as many boxes as there are students, and those who fell for it filled. */
+.ideas {
+  display: grid;
+  gap: var(--s5);
+  padding: 0;
+  list-style: none;
+}
+.ideas li {
+  display: grid;
+  gap: var(--s1);
+  max-width: 48rem;
+}
+.ideas q {
+  font-size: 1.15rem;
+  font-weight: 720;
+  font-variation-settings: 'MONO' 0, 'CASL' 1;
+}
+.boxes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding-block: 0.25rem;
+}
+.boxes i {
+  width: 0.85rem;
+  height: 0.85rem;
+  border: 1.5px solid var(--ink);
+}
+.boxes .on {
+  background: var(--ink);
+}
+
+@media (max-width: 60rem) {
+  .parts,
+  .test {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
