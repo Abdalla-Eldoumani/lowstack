@@ -2,6 +2,7 @@ id = "squeeze"
 title = "Ten thousand times blue"
 minutes = 12
 can = "make data smaller without losing any of it, and unpack it without trusting it."
+terms = ["compression", "run-length encoding", "lossless"]
 after = ["arrays", "past-the-end"]
 
 [programs]
@@ -48,7 +49,7 @@ title = "Unpack, but do not trust it"
 text = '''
 Write `unpack`. `in` holds `n` bytes: a count, a value, a count, a value, and so on. Write each value into `out` as often as its count says, and give back how many bytes there are now.
 
-`out` has space for `room` bytes. The packed data may come from a stranger, who can write any count he likes. If it does not fit, stop and give back -1.
+`out` has space for `room` bytes. The packed data may come from a stranger, who can write any count they like. If it does not fit, stop and give back -1.
 '''
 start = '''
 int unpack(unsigned char *in, int n, unsigned char *out, int room) {
