@@ -315,3 +315,19 @@ int main(void) {
 }
 '''
 fill = { victim = ["total"], v = ["10", "55"], n = ["3", "4"], k = ["1", "99"] }
+
+[[drill]]
+id = "row-or-column"
+topic = "memory"
+idea = "columns-first"
+ask = { kind = "prints", line = 5 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    int {{g}}[3][3] = { { 1, 2, 3 }, { 4, 5, 6 }, { 7, 8, 9 } };
+    printf("%d\n", {{g}}{{at}});
+    return 0;
+}
+'''
+fill = { g = ["board", "seats"], at = ["[0][1]", "[1][0]", "[0][2]", "[2][1]", "[1][2]"] }
