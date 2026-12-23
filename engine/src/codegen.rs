@@ -321,6 +321,10 @@ struct Data {
 fn lay_out_data(u: &Unit) -> R<Data> {
     let mut d = Data { bytes: vec![], ptrs: vec![], globals: vec![], strings: vec![], read_only: 0 };
     for g in &u.globals {
+        if let Some(at) = g.device {
+            d.globals.push(at);
+            continue;
+        }
         let a = slot_align(&g.ty, u) as usize;
         d.bytes.resize(d.bytes.len().div_ceil(a) * a, 0);
         let at = DATA + d.bytes.len() as u32;
