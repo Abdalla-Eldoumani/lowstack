@@ -1,0 +1,27 @@
+/* Pages that are read from top to bottom. */
+.text {
+  display: grid;
+  grid-template-columns: minmax(0, 42rem);
+  gap: var(--s4);
+  padding-top: var(--s7);
+  font-size: 1.05rem;
+}
+.text h2 {
+  margin-top: var(--s6);
+  font-size: 1.6rem;
+}
+.text ul {
+  display: grid;
+  gap: var(--s2);
+  padding-left: 1.1rem;
+}
+.text table {
+  border-collapse: collapse;
+}
+.text th,
+.text td {
+  padding: 0.5rem var(--s5) 0.5rem 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: baseline;
+}
