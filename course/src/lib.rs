@@ -201,9 +201,23 @@ pub struct Link {
 #[serde(deny_unknown_fields)]
 pub struct Asked {
     pub postings: u32,
+    pub companies: u32,
+    pub canada: u32,
     pub counted: String,
-    pub from: String,
+    /// What the numbers say that a list of them does not.
+    pub reading: String,
     pub skills: Vec<(String, u32)>,
+    /// Openings for people without years of experience, as seen on that day.
+    pub seen: Vec<Posting>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Posting {
+    pub title: String,
+    pub company: String,
+    pub place: String,
+    pub url: String,
 }
 
 pub type Trouble = Vec<String>;
