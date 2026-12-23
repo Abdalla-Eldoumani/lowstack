@@ -3,10 +3,11 @@
 //! are acted out in `codegen`; the ones about a single expression or loop are here.
 
 use crate::ast::*;
+use crate::libc;
 use crate::types::Ty;
 
 /// Every idea that can be acted out, here or in the code generator.
-pub const TWISTS: [&str; 25] = [
+pub const TWISTS: [&str; 38] = [
     "only-what-it-names",
     "stays-inside",
     "locals-last",
@@ -32,6 +33,19 @@ pub const TWISTS: [&str; 25] = [
     "minus-is-small",
     "big-end-first",
     "one-too-many",
+    "equals-asks",
+    "between",
+    "every-else-runs",
+    "case-stops",
+    "break-is-continue",
+    "both-sides-run",
+    "bits-come-first",
+    "starts-fresh",
+    "text-compares",
+    "counts-the-zero",
+    "star-plus",
+    "columns-first",
+    "bytes-are-positive",
 ];
 
 /// The unit as the idea reads it, or nothing when the idea has nothing to say about it.
@@ -52,6 +66,9 @@ pub fn rewrite(u: &Unit, idea: &str, src: &str) -> Option<Unit> {
     if matches!(idea, "cast-rounds" | "tenth-is-exact") {
         return (src.contains("double") || src.contains("float")).then(|| u.clone());
     }
+    if idea == "bytes-are-positive" {
+        return src.contains("char").then(|| u.clone());
+    }
     if idea == "big-end-first" {
         // Numbers among the globals are laid out before the program starts, so leave those programs alone.
         let plain = u
@@ -61,9 +78,33 @@ pub fn rewrite(u: &Unit, idea: &str, src: &str) -> Option<Unit> {
         return (plain && src.contains("char *)")).then(|| u.clone());
     }
     let mut u = u.clone();
-    let free = u.fns.iter().position(|f| f.lib && f.name == "free");
-    let mut t = Twist { idea, grouped: u.grouped.clone(), changed: false, free, wide: vec![] };
+    let mut called = |name: &str| {
+        u.fns.iter().position(|f| f.lib && f.name == name).or_else(|| {
+            (idea == "text-compares" && name == "strcmp").then(|| {
+                let f = &libc::LIB[libc::index(name).expect("listed")];
+                let ty = libc::ty(f, &Ty::Void);
+                u.fns.push(FnSym { name: name.into(), ty, lib: true, defined: true, line: 0 });
+                u.fns.len() - 1
+            })
+        })
+    };
+    let (free, strlen, strcmp) = (called("free"), called("strlen"), called("strcmp"));
+    let mut t = Twist { grouped: u.grouped.clone(), free, strlen, strcmp, ..Twist::new(idea) };
+    let (globals, fns) = (&u.globals, &u.fns);
     for f in &mut u.funcs {
+        if idea == "starts-fresh" {
+            // The variables are set again before the first line of every call.
+            for (i, g) in globals.iter().enumerate() {
+                let start = g.data.iter().rev().fold(0i64, |v, b| v << 8 | *b as i64);
+                if g.within == Some(f.sym) && g.ty.is_int() && g.relocs.is_empty() {
+                    let sp = Span::default();
+                    let var = Expr { k: EK::Global(i), ty: g.ty.clone(), sp };
+                    let set = EK::Assign(Box::new(var), Box::new(Expr { k: EK::Num(start), ty: g.ty.clone(), sp }));
+                    f.body.insert(0, Stmt { k: SK::Expr(Expr { k: set, ty: g.ty.clone(), sp }), sp });
+                    t.changed = fns[f.sym].name != "main";
+                }
+            }
+        }
         if idea == "never-wraps" {
             // Small variables get all the room of an int.
             t.wide = f.locals.iter().map(|l| l.ty.is_int() && !matches!(l.ty, Ty::Int | Ty::UInt | Ty::Bool)).collect();
@@ -84,16 +125,42 @@ pub fn rewrite(u: &Unit, idea: &str, src: &str) -> Option<Unit> {
     t.changed.then_some(u)
 }
 
+/// A single expression the way someone with an idea reads it, or nothing if that makes no difference.
+pub fn reread(e: &Expr, idea: &str, grouped: &[Span]) -> Option<Expr> {
+    let mut e = e.clone();
+    let mut t = Twist { grouped: grouped.to_vec(), ..Twist::new(idea) };
+    t.expr(&mut e);
+    t.changed.then_some(e)
+}
+
 struct Twist<'a> {
     idea: &'a str,
     grouped: Vec<Span>,
     changed: bool,
     free: Option<usize>,
+    strlen: Option<usize>,
+    strcmp: Option<usize>,
     wide: Vec<bool>,
+    /// Inside a switch, where `break` belongs to the switch and not to a loop.
+    in_switch: bool,
 }
 
 impl Twist<'_> {
+    fn new(idea: &str) -> Twist<'_> {
+        Twist {
+            idea,
+            grouped: vec![],
+            changed: false,
+            free: None,
+            strlen: None,
+            strcmp: None,
+            wide: vec![],
+            in_switch: false,
+        }
+    }
+
     fn stmt(&mut self, s: &mut Stmt) {
+        self.reshape(s);
         match &mut s.k {
             SK::Expr(e) | SK::Return(Some(e)) => self.expr(e),
             SK::Decl { init, var, .. } => {
@@ -107,6 +174,7 @@ impl Twist<'_> {
                 }
             }
             SK::If(c, a, b) => {
+                self.asked(c);
                 self.expr(c);
                 self.stmt(a);
                 if let Some(b) = b {
@@ -115,25 +183,82 @@ impl Twist<'_> {
             }
             SK::While(c, b) | SK::DoWhile(b, c) => {
                 self.bound(c);
+                self.asked(c);
                 self.expr(c);
-                self.stmt(b);
+                self.within(false, b);
             }
             SK::For(init, c, inc, b) => {
                 init.iter_mut().for_each(|s| self.stmt(s));
                 if let Some(c) = c {
                     self.bound(c);
+                    self.asked(c);
                     self.expr(c);
                 }
                 if let Some(e) = inc {
                     self.expr(e);
                 }
-                self.stmt(b);
+                self.within(false, b);
             }
             SK::Switch(e, b) => {
                 self.expr(e);
-                self.stmt(b);
+                self.within(true, b);
             }
             SK::Block(b, _) => b.iter_mut().for_each(|s| self.stmt(s)),
+            _ => {}
+        }
+    }
+
+    fn within(&mut self, switch: bool, body: &mut Stmt) {
+        let outside = std::mem::replace(&mut self.in_switch, switch);
+        self.stmt(body);
+        self.in_switch = outside;
+    }
+
+    /// The ideas about which lines run next.
+    fn reshape(&mut self, s: &mut Stmt) {
+        let is_if = |b: &Option<Box<Stmt>>| b.as_ref().is_some_and(|b| matches!(b.k, SK::If(..)));
+        match (self.idea, &mut s.k) {
+            ("every-else-runs", SK::If(_, _, b)) if is_if(b) => {
+                let rest = b.take().expect("it was there a moment ago");
+                let first = Stmt { sp: s.sp, k: std::mem::replace(&mut s.k, SK::Empty) };
+                s.k = SK::Block(vec![first, *rest], 0);
+            }
+            ("case-stops", SK::Switch(_, body)) => {
+                let SK::Block(items, _) = &mut body.k else { return };
+                let runs_on = |s: &Stmt| {
+                    !matches!(s.k, SK::Case(_) | SK::Default | SK::Break | SK::Continue | SK::Return(_) | SK::Goto(_))
+                };
+                let ends: Vec<usize> = (1..items.len())
+                    .filter(|i| matches!(items[*i].k, SK::Case(_) | SK::Default) && runs_on(&items[i - 1]))
+                    .collect();
+                if ends.is_empty() {
+                    return;
+                }
+                ends.iter().rev().for_each(|i| items.insert(*i, Stmt { k: SK::Break, sp: items[*i].sp }));
+            }
+            ("break-is-continue", k @ (SK::Break | SK::Continue)) if !self.in_switch => {
+                *k = if matches!(k, SK::Break) { SK::Continue } else { SK::Break };
+            }
+            _ => return,
+        }
+        self.changed = true;
+    }
+
+    /// In a condition, `x = 3` looks like a question.
+    fn asked(&mut self, c: &mut Expr) {
+        if self.idea != "equals-asks" || self.grouped.contains(&c.sp) {
+            return;
+        }
+        match &mut c.k {
+            EK::LogAnd(a, b) | EK::LogOr(a, b) => {
+                self.asked(a);
+                self.asked(b);
+            }
+            EK::Assign(l, r) => {
+                c.k = EK::Bin(BinOp::Eq, l.clone(), r.clone());
+                c.ty = Ty::Int;
+                self.changed = true;
+            }
             _ => {}
         }
     }
@@ -261,11 +386,118 @@ impl Twist<'_> {
                     _ => same(EK::Call { f, args, tmp }),
                 }
             }
+            ("between", EK::Bin(op, a, b)) if orders(op) => match *a {
+                Expr { k: EK::Bin(first, x, y), ty, sp } if orders(first) && !self.grouped.contains(&sp) => {
+                    let left = Expr { k: EK::Bin(first, x, y.clone()), ty: ty.clone(), sp };
+                    hit(EK::LogAnd(Box::new(left), Box::new(Expr { k: EK::Bin(op, y, b), ty, sp })))
+                }
+                other => same(EK::Bin(op, Box::new(other), b)),
+            },
+            (
+                "bits-come-first",
+                EK::Bin(op @ (BinOp::And | BinOp::Or | BinOp::Xor | BinOp::Shl | BinOp::Shr), a, b),
+            ) => {
+                let parens = self.grouped.contains(&b.sp);
+                match *b {
+                    Expr { k: EK::Bin(inner, x, y), ty: t, .. } if !parens && loses_to(op, inner) => {
+                        let first = Expr { ty: a.ty.clone(), sp, k: EK::Bin(op, a, x) };
+                        e.ty = t;
+                        hit(EK::Bin(inner, Box::new(first), y))
+                    }
+                    other => same(EK::Bin(op, a, Box::new(other))),
+                }
+            }
+            ("both-sides-run", EK::LogAnd(a, b)) if acts(&b) => hit(EK::Bin(BinOp::And, truth(a), truth(b))),
+            ("both-sides-run", EK::LogOr(a, b)) if acts(&b) => hit(EK::Bin(BinOp::Or, truth(a), truth(b))),
+            ("text-compares", EK::Bin(op @ (BinOp::Eq | BinOp::Ne), a, b)) => match self.strcmp {
+                Some(i) if [&a, &b].iter().all(|x| under_cast(x).ty.pointee() == Some(&Ty::Char)) => {
+                    let whole = |k| Box::new(Expr { k, ty: Ty::Int, sp });
+                    let f = Box::new(Expr { k: EK::Func(i), ty: Ty::Int, sp });
+                    let args = vec![under_cast(&a).clone(), under_cast(&b).clone()];
+                    let call = whole(EK::Call { f, args, tmp: None });
+                    hit(EK::Bin(op, call, whole(EK::Num(0))))
+                }
+                _ => same(EK::Bin(op, a, b)),
+            },
+            ("counts-the-zero", EK::Call { f, args, tmp }) => {
+                let counts = matches!(f.k, EK::Func(i) if Some(i) == self.strlen);
+                let call = EK::Call { f, args, tmp };
+                if counts {
+                    let whole = |k| Box::new(Expr { k, ty: ty.clone(), sp });
+                    hit(EK::Bin(BinOp::Add, whole(call), whole(EK::Num(1))))
+                } else {
+                    same(call)
+                }
+            }
+            ("star-plus", EK::Deref(p)) => match *p {
+                Expr { k: EK::IncDec { lhs, delta, post: true }, .. } if ty.is_int() => {
+                    let there = Expr { ty: ty.clone(), sp: lhs.sp, k: EK::Deref(lhs) };
+                    hit(EK::IncDec { lhs: Box::new(there), delta: delta.signum(), post: true })
+                }
+                other => same(EK::Deref(Box::new(other))),
+            },
+            ("columns-first", EK::Deref(p)) => match turned(&p).filter(|_| ty.is_scalar()) {
+                Some(turned) => hit(EK::Deref(Box::new(turned))),
+                None => same(EK::Deref(p)),
+            },
             (_, k) => same(k),
         };
         self.changed |= changed;
         e.k = k;
     }
+}
+
+/// The address of `a[c][r]` from that of `a[r][c]`. An index of 0 leaves no trace in the tree.
+fn turned(e: &Expr) -> Option<Expr> {
+    let step = |e: &Expr| match &e.k {
+        EK::PtrAdd { p, i, sub: false, .. } => ((**p).clone(), Some(i.clone())),
+        _ => (e.clone(), None),
+    };
+    let add = |p: Expr, i: Option<Box<Expr>>| {
+        let Some(i) = i else { return p };
+        let scale = p.ty.pointee().map_or(1, |t| t.size(&[]));
+        Expr { ty: p.ty.clone(), sp: e.sp, k: EK::PtrAdd { p: Box::new(p), i, scale, sub: false } }
+    };
+    let (row, across) = step(e);
+    let EK::Decay(line) = &row.k else { return None };
+    let EK::Deref(from) = &line.k else { return None };
+    let (table, down) = step(from);
+    // In a table that is not square, one of the two would lie outside. Structs would need their sizes
+    // looked up, and a table of them is rare.
+    let square = match (&table.k, &line.ty) {
+        (EK::Decay(t), Ty::Array(of, n)) => of.is_scalar() && matches!(&t.ty, Ty::Array(_, m) if m == n),
+        _ => false,
+    };
+    if !square || across.is_none() && down.is_none() {
+        return None;
+    }
+    let line = Expr { k: EK::Deref(Box::new(add(table, across))), ..(**line).clone() };
+    Some(add(Expr { k: EK::Decay(Box::new(line)), ..row.clone() }, down))
+}
+
+fn orders(op: BinOp) -> bool {
+    matches!(op, BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge)
+}
+
+/// Whether C works out `inner` before `op`, where people expect the bits to come first.
+fn loses_to(op: BinOp, inner: BinOp) -> bool {
+    match op {
+        BinOp::Shl | BinOp::Shr => matches!(inner, BinOp::Add | BinOp::Sub),
+        _ => orders(inner) || matches!(inner, BinOp::Eq | BinOp::Ne),
+    }
+}
+
+/// Whether working an expression out changes anything.
+fn acts(e: &Expr) -> bool {
+    let mut found = matches!(e.k, EK::Assign(..) | EK::AssignOp { .. } | EK::IncDec { .. } | EK::Call { .. });
+    each_child(&mut e.clone(), &mut |x| found |= acts(x));
+    found
+}
+
+/// 1 for anything but 0.
+fn truth(e: Box<Expr>) -> Box<Expr> {
+    let not = |x: Box<Expr>| Box::new(Expr { ty: Ty::Int, sp: x.sp, k: EK::LogNot(x) });
+    not(not(e))
 }
 
 /// Takes away the cast that would cut a value to a byte or two.
