@@ -17,6 +17,15 @@ export function Classes() {
   )
 }
 
+/** What letters from an accessibility office usually ask for. */
+const TIMES = [
+  [0, 'like everybody'],
+  [25, '25 % more'],
+  [50, '50 % more'],
+  [100, 'twice as long'],
+  [200, 'three times as long'],
+] as const
+
 const go = (id: string) => window.location.assign(`${process.env.BASE_PATH}/class/?id=${id}`)
 
 function AllClasses({ me, again }: { me: Me; again: () => void }) {
@@ -240,6 +249,7 @@ function OneClass({ id, me }: { id: string; me: Me }) {
                   <th scope="col">Name</th>
                   <th scope="col">Email</th>
                   <th scope="col">Role</th>
+                  <th scope="col">Time in lab checks</th>
                   <th scope="col">
                     <span className="unseen">Change</span>
                   </th>
@@ -251,6 +261,31 @@ function OneClass({ id, me }: { id: string; me: Me }) {
                     <th scope="row">{p.name}</th>
                     <td>{p.email}</td>
                     <td>{p.teaches ? 'instructor' : 'student'}</td>
+                    <td>
+                      {!p.teaches && (
+                        <select
+                          className={`${css.time} ${p.extra ? css.more : ''}`}
+                          aria-label={`Time in lab checks for ${p.name}`}
+                          defaultValue={p.extra}
+                          onChange={(e) => {
+                            const box = e.currentTarget
+                            const saved = api('PUT', `/classes/${c.id}/people/${p.id}`, { extra: Number(box.value) })
+                            act(
+                              saved.catch((e: unknown) => {
+                                box.value = String(p.extra)
+                                throw e
+                              }),
+                            )
+                          }}
+                        >
+                          {TIMES.map(([percent, name]) => (
+                            <option key={percent} value={percent}>
+                              {name}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </td>
                     <td>
                       {p.id !== me.user.id &&
                         (asked === `out ${p.id}` ? (
@@ -286,6 +321,7 @@ function OneClass({ id, me }: { id: string; me: Me }) {
               </tbody>
             </table>
           </Wide>
+          {students.length > 0 && <p>A change of time is saved at once. Students see their own minutes, and nobody else’s.</p>}
           <div>
             {asked === 'class' ? (
               <span className={css.row}>
