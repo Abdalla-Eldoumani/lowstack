@@ -76,7 +76,11 @@ async fn only_instructors_may() {
         eve.post(&format!("/assignments/{a}/submissions"), json!({ "source": DOUBLE })).await.0,
         StatusCode::NOT_FOUND
     );
-    assert_eq!(eve.post(&format!("/assignments/{a}/sitting"), json!({ "code": code })).await.0, StatusCode::NOT_FOUND);
+    // A wrong code gets the same answer as the right one, so nobody finds out that there is a check.
+    for code in [&code, "AAAAA"] {
+        let r = eve.post(&format!("/assignments/{a}/sitting"), json!({ "code": code })).await;
+        assert_eq!(r.0, StatusCode::NOT_FOUND, "{code}: {}", r.1);
+    }
     assert_eq!(eve.get(&sitting).await.0, StatusCode::NOT_FOUND);
     assert_eq!(eve.post(&sitting, json!({ "n": 0, "given": "1" })).await.0, StatusCode::NOT_FOUND);
 
