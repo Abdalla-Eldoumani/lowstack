@@ -2,6 +2,7 @@ id = "strings"
 title = "Text ends with a zero"
 minutes = 9
 can = "say how C stores text, how long it is, and why copying it into a small array is dangerous."
+ideas = ["digit-is-number"]
 after = ["past-the-end"]
 
 [programs]
