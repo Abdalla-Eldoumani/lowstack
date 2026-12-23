@@ -1,7 +1,7 @@
 'use client'
 
 import { Code } from '@/components/Code'
-import { Inline } from '@/components/Rich'
+import { Said } from '@/components/Rich'
 import { useEngine, useRun } from '@/lib/useMachine'
 import { useMemo, useState } from 'react'
 import css from './teach.module.css'
@@ -47,7 +47,7 @@ export function Example() {
           {questions.map((q) => (
             <li key={`${seed}${q.prompt}`}>
               <p>
-                <Inline text={q.prompt} />
+                <Said text={q.prompt} />
               </p>
               <details>
                 <summary>Show the answer</summary>
@@ -55,7 +55,7 @@ export function Example() {
                   <samp>{q.answer}</samp>
                 </p>
                 <p>
-                  <Inline text={q.why} />
+                  <Said text={q.why} />
                 </p>
               </details>
             </li>
