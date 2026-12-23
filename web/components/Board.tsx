@@ -160,7 +160,10 @@ export function Signals({
   const y = (v: number) => high - 10 - ((v - least) / Math.max(1, most - least)) * (TALL - 20)
   const measured = TALL ? `M${overview.levels.map(([ms, v]) => `${x(ms * 1000).toFixed(1)} ${y(v).toFixed(1)}`).join('L')}H${W}` : ''
   const tick = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000].find((t) => total / 1000 / t < 9) ?? 5000
-  const marks = Array.from({ length: Math.floor(total / 1000 / tick) + 1 }, (_, i) => i * tick)
+  // The unit stands at the right end, so the last number leaves it that room.
+  const marks = Array.from({ length: Math.floor(total / 1000 / tick) + 1 }, (_, i) => i * tick).filter(
+    (ms) => ms * 1000 < total * 0.95,
+  )
 
   return (
     <div className={css.signals}>
