@@ -56,7 +56,8 @@ fn main() {
             l.programs.values().cloned().chain(l.steps.iter().filter_map(write)).map(|c| (l.id.as_str(), l.lang, c))
         });
         let drills = course.drills.iter().flat_map(|d| d.all().into_iter().map(|c| (d.id.as_str(), d.lang, c)));
-        for (id, lang, code) in lessons.chain(drills) {
+        let problems = course.problems.iter().map(|p| (p.id.as_str(), p.exercise.lang, p.solution.clone()));
+        for (id, lang, code) in lessons.chain(drills).chain(problems) {
             for w in build(&code, lang).map_or(vec![], |p| p.warnings) {
                 println!(
                     "{id}, line {}: {}\n    {}",
@@ -72,9 +73,10 @@ fn main() {
     }
     let fillings: usize = course.drills.iter().map(|d| d.all().len()).sum();
     eprintln!(
-        "{} lessons, {} drills with {fillings} fillings, {} roadmaps, {} problems",
+        "{} lessons, {} drills with {fillings} fillings, {} problems to write, {} roadmaps, {} mistakes",
         course.lessons.len(),
         course.drills.len(),
+        course.problems.len(),
         course.sectors.len(),
         trouble.len()
     );
