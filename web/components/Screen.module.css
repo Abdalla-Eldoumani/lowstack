@@ -1,0 +1,28 @@
+/* Dots of light behind glass, with the frame of the board around them. */
+.screen {
+  display: grid;
+  gap: var(--s2);
+  width: min(100%, 21rem);
+}
+.screen canvas {
+  width: 100%;
+  height: auto;
+  border: 2px solid #08291c;
+  border-radius: 0.35rem;
+  background: #000000;
+  touch-action: manipulation;
+}
+.screen p {
+  min-height: 1.4em;
+  font-size: 0.85rem;
+  font-variation-settings:
+    'MONO' 1,
+    'CASL' 0;
+}
+.small {
+  width: 9rem;
+  height: 9rem;
+  border: 2px solid var(--ink);
+  border-radius: 0.3rem;
+  background: #000000;
+}
