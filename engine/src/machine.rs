@@ -6,6 +6,7 @@ use crate::ast::Span;
 use crate::findings::Finding;
 use crate::isa::{callee_saved, caller_saved, Fmt, Ins, Op, A0, RA, SP};
 use crate::program::*;
+use crate::types::Ty;
 use crate::Lang;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -161,11 +162,13 @@ pub struct Limits {
     pub instructions: u64,
     pub millis: u32,
     pub output: u32,
+    /// The wrong idea this run acts out, or nothing.
+    pub believes: &'static str,
 }
 
 impl Default for Limits {
     fn default() -> Self {
-        Limits { steps: 100_000, instructions: 20_000_000, millis: 60_000, output: 20_000 }
+        Limits { steps: 100_000, instructions: 20_000_000, millis: 60_000, output: 20_000, believes: "" }
     }
 }
 
@@ -204,6 +207,8 @@ pub struct Run {
     /// The library function that was called, until it returns.
     pub(crate) in_library: Option<usize>,
     part_ids: HashMap<(u32, u32, u32), u32>,
+    /// What each line prints when the program is read with a wrong idea, worked out on demand.
+    pub(crate) twisted: HashMap<&'static str, Option<Vec<(u32, String)>>>,
     copied: u32,
     /// Assembly only: registers whose value cannot be relied on, and the call that spoiled them.
     stale: u32,
@@ -260,6 +265,7 @@ impl Run {
             live: vec![],
             in_library: None,
             part_ids: HashMap::new(),
+            twisted: HashMap::new(),
             copied: 0,
             stale: 0,
             came_from: 0,
@@ -330,7 +336,10 @@ impl Run {
                     self.set_reg(r, *v as u32, 0);
                     continue;
                 }
-                Arg::Ints(v) => v.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<_>>(),
+                Arg::Ints(v) => {
+                    let n = self.element(i);
+                    v.iter().flat_map(|v| v.to_le_bytes().into_iter().take(n as usize)).collect::<Vec<_>>()
+                }
                 Arg::Text(s) => s.bytes().chain([0]).collect(),
             };
             let given = format!("the {} passed in a{i}", if matches!(a, Arg::Text(_)) { "text" } else { "array" });
@@ -346,6 +355,18 @@ impl Run {
         self.enter(f, back);
         self.pc = self.p.funcs[f].start;
         Ok(())
+    }
+
+    /// The size of what parameter `i` of the function under test points to.
+    pub(crate) fn element(&self, i: usize) -> u32 {
+        let name = self.inputs.call.as_ref().map(|c| c.name.as_str());
+        let sym = self.p.unit.as_ref().and_then(|u| u.fns.iter().find(|f| Some(f.name.as_str()) == name));
+        match sym.map(|s| &s.ty) {
+            Some(Ty::Func(t)) => {
+                t.params.get(i).and_then(|p| p.pointee()).filter(|p| p.is_int()).map_or(4, |p| p.size(&[]))
+            }
+            _ => 4,
+        }
     }
 
     fn conclude(&mut self) {
@@ -510,8 +531,12 @@ impl Run {
 
     /// First fit, with an eight-byte gap where a real allocator keeps its own notes.
     pub(crate) fn allocate(&mut self, size: u32, line: u32, given: Option<String>) -> Option<u32> {
-        let mut held: Vec<(u32, u32)> =
-            self.blocks.iter().filter(|b| b.freed.is_none()).map(|b| (b.start, b.size)).collect();
+        let mut held: Vec<(u32, u32)> = self
+            .blocks
+            .iter()
+            .filter(|b| b.freed.is_none() || self.limits.believes == "mine-after-free")
+            .map(|b| (b.start, b.size))
+            .collect();
         held.sort_unstable();
         let mut at = HEAP + 8;
         for (s, n) in held {
@@ -671,7 +696,7 @@ impl Run {
                 };
                 self.check(at, size, false, oa, rs1, m)?;
                 self.refresh_device(at);
-                let v = self.peek(at, size);
+                let v = self.turned(self.peek(at, size), size, at);
                 if m.copy {
                     self.copied = (0..size).fold(0, |s, k| s | (self.is_set(at + k, 1) as u32) << k);
                 }
@@ -690,8 +715,14 @@ impl Run {
                     Op::Sh => 2,
                     _ => 1,
                 };
+                let clean = self.findings.len();
                 self.check(at, size, true, oa, rs1, m)?;
-                self.write(at, size, b, ob);
+                if self.limits.believes == "only-what-it-names" && self.findings.len() > clean {
+                    self.findings.truncate(clean);
+                    self.pc = next;
+                    return Ok(());
+                }
+                self.write(at, size, self.turned(b, size, at), ob);
                 if m.copy {
                     let copied = self.copied;
                     for k in (0..size).filter(|k| copied >> k & 1 == 0) {
@@ -801,6 +832,15 @@ impl Run {
         }
         self.pc = next;
         Ok(())
+    }
+
+    /// The bytes of a value in the order that someone expects who thinks the big end comes first.
+    fn turned(&self, v: u32, size: u32, at: u32) -> u32 {
+        if self.limits.believes == "big-end-first" && at < STACK_TOP {
+            v.swap_bytes() >> (32 - 8 * size)
+        } else {
+            v
+        }
     }
 
     /// Called on every jump. Going back to the same place in the same state means for ever.
