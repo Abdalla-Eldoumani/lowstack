@@ -52,7 +52,7 @@ notice = "The blocks happen to sit next to each other here, but nothing depends 
 [[step]]
 kind = "predict"
 title = "In which order?"
-text = "The numbers went in as 10, 20, 30. Which one is printed first?"
+text = "The numbers went in as 10, 20, 30. That does not mean they come out that way."
 program = "three"
 ask = { kind = "prints", line = 22, time = 1 }
 
