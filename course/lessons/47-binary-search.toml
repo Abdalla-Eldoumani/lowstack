@@ -2,6 +2,7 @@ id = "binary-search"
 title = "Half of it is gone"
 minutes = 11
 can = "find something in a sorted array in a handful of steps, without the mistake that waited there for years."
+terms = ["binary search", "logarithmic time", "searching"]
 after = ["count-work"]
 
 [programs]
