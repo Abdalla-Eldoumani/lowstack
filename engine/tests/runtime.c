@@ -16,6 +16,9 @@ int main(void);
 static char heap[1 << 16];
 static char *brk = heap;
 void *sbrk(ptrdiff_t n) { char *p = brk; brk += n; return p; }
+/* strtok and rand keep what they remember per thread, at the address in tp. */
+char thread[256] __attribute__((aligned(16)));
 __attribute__((naked, noreturn)) void _start(void) {
-    __asm__ volatile(".option push\n.option norelax\nla gp, __global_pointer$\n.option pop\ncall main\ncall _exit");
+    __asm__ volatile(".option push\n.option norelax\nla gp, __global_pointer$\n.option pop\nla tp, thread\n"
+                     "call main\ncall _exit");
 }
