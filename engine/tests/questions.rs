@@ -357,6 +357,8 @@ fn texts_and_tables_read_wrongly() {
     expects(&without, 6, "0", "1", "text-compares");
     let source = "#include <string.h>\nint main(void) {\n int n = strlen(\"cat\");\n printf(\"%d\\n\", n);\n}";
     expects(source, 5, "3", "4", "counts-the-zero");
+    let source = "#include <string.h>\nint main(void) {\n int same = strcmp(\"cat\", \"cat\") == 0;\n printf(\"%d\\n\", same);\n}";
+    expects(source, 5, "1", "0", "same-is-one");
     let source = "int main(void) {\n int a[3] = {5, 6, 7};\n int *p = a;\n *p++;\n printf(\"%d %d\\n\", a[0], *p);\n}";
     expects(source, 6, "5 6", "6 6", "star-plus");
     let source = "int main(void) {\n int a[3][3] = {{1, 2, 3}, {4, 5, 6}, {7, 8, 9}};\n printf(\"%d\\n\", a[0][2]);\n}";
