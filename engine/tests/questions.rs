@@ -127,8 +127,26 @@ fn assembly() {
     has(&ask(src, Kind::Value, 4, ""), "0x6000", &[("10", "la-gives-value")]);
     has(&ask(src, Kind::Value, 5, ""), "20", &[("0x6004", "load-gives-address")]);
     has(&ask(src, Kind::Value, 6, ""), "160", &[("60", "shift-multiplies")]);
-    has(&ask(src, Kind::Changes, 7, ""), "the word at 0x6008", &[("t1", "store-is-load")]);
+    has(&ask(src, Kind::Changes, 7, ""), "v[2], at 0x6008", &[("t1", "store-is-load")]);
     has(&ask(src, Kind::Next, 8, ""), "line 9", &[]);
+}
+
+#[test]
+fn the_way_back() {
+    let once = "main:\n li a0, 5\n call double\n ret\ndouble:\n add a0, a0, a0\n ret\n";
+    has(&ask(once, Kind::Next, 7, ""), "line 4", &[("none, the program is over", "ret-knows")]);
+    // main has lost its own way back, so its ret leads to itself.
+    let q = ask(once, Kind::Next, 4, "");
+    has(&q, "line 4", &[("none, the program is over", "ret-knows")]);
+    assert!(!q.prompt.contains("time"), "{} says that the line runs again", q.prompt);
+}
+
+#[test]
+fn registers_after_a_call() {
+    let src = "main:\n addi sp, sp, -16\n sw ra, 12(sp)\n li t0, 100\n li a0, 7\n call square\n add a0, a0, t0\n lw ra, 12(sp)\n addi sp, sp, 16\n ret\nsquare:\n mul t0, a0, a0\n mv a0, t0\n ret\n";
+    has(&ask(src, Kind::Value, 7, ""), "98", &[("149", "t-survives")]);
+    let src = "main:\n li a0, 10\n li a1, 4\n sub a0, a0, a1\n ret\n";
+    has(&ask(src, Kind::Value, 4, ""), "6", &[("-6", "sub-backwards")]);
 }
 
 #[test]
@@ -188,4 +206,41 @@ fn quizzes_hold_together() {
             "the same seed gives the same quiz"
         );
     }
+}
+
+/// The last line of `body` prints. Returns what it prints and what each wrong idea expects.
+fn printed(body: &str) -> Question {
+    let src = format!("#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n{body}");
+    let line = src.lines().position(|l| l.contains("printf")).expect("a printf") as u32 + 1;
+    ask(&src, Kind::Prints, line, "")
+}
+
+#[test]
+fn ideas_about_memory_acted_out() {
+    let q = printed("int main(void) {\n int *a = malloc(4);\n *a = 40;\n free(a);\n int *b = malloc(4);\n *b = 3;\n printf(\"%d\\n\", *a);\n free(b);\n return 0;\n}");
+    has(&q, "3", &[("40", "mine-after-free")]);
+    let q = printed("int main(void) {\n int *a = malloc(4);\n free(a);\n printf(\"%s\\n\", a == NULL ? \"NULL\" : \"an address\");\n return 0;\n}");
+    has(&q, "an address", &[("NULL", "free-clears")]);
+    let q = printed("int *f(void) {\n int n = 7;\n int *p = &n;\n return p;\n}\nint g(void) {\n int a = 1000;\n return a;\n}\nint main(void) {\n int *p = f();\n g();\n printf(\"%d\\n\", *p);\n return 0;\n}");
+    has(&q, "1000", &[("7", "locals-last")]);
+    let q = printed("int main(void) {\n int open = 0;\n char name[8];\n strcpy(name, \"Alexandra\");\n printf(\"%d\\n\", open != 0);\n return 0;\n}");
+    has(&q, "1", &[("0", "only-what-it-names")]);
+    let q = printed("struct s { char a[4]; char b[4]; };\nint main(void) {\n struct s s;\n memcpy(s.a, \"abcd\", 4);\n strcpy(s.b, \"xyz\");\n printf(\"%s\\n\", s.a);\n return 0;\n}");
+    has(&q, "abcdxyz", &[("abcd", "stays-inside")]);
+}
+
+#[test]
+fn ideas_about_numbers_acted_out() {
+    let q = printed("int main(void) {\n unsigned char c = 250;\n for (int i = 0; i < 6; i++)\n  c++;\n printf(\"%d\\n\", c);\n return 0;\n}");
+    has(&q, "0", &[("256", "never-wraps")]);
+    let q = printed("int main(void) {\n unsigned int room = 3;\n int want = -1;\n printf(\"%s\\n\", want < room ? \"fits\" : \"too big\");\n return 0;\n}");
+    has(&q, "too big", &[("fits", "minus-is-small")]);
+    let q = printed("int main(void) {\n int year = 2026;\n unsigned char *p = (unsigned char *)&year;\n printf(\"%d %d\\n\", p[0], p[1]);\n return 0;\n}");
+    has(&q, "234 7", &[("0 0", "big-end-first")]);
+}
+
+#[test]
+fn a_function_that_calls_itself_is_not_a_loop() {
+    let q = printed("void show(int n) {\n if (n == 0)\n  return;\n show(n - 1);\n printf(\"%d \", n);\n}\nint main(void) {\n show(4);\n return 0;\n}");
+    has(&q, "1", &[("4", "starts-over")]);
 }
