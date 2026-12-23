@@ -2,6 +2,7 @@ id = "fractions"
 title = "Not quite a tenth"
 minutes = 14
 can = "say where a calculation loses its fraction, and why 0.1 + 0.2 is not 0.3."
+terms = ["floating point", "IEEE 754", "rounding", "casts", "double"]
 ideas = ["keeps-fraction", "cast-rounds", "tenth-is-exact"]
 after = ["small-numbers"]
 
