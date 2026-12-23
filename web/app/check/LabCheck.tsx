@@ -12,6 +12,7 @@ import { Strip } from '@/components/lesson/Strip'
 import { Nav } from '@/components/Nav'
 import { Moment, Timeline } from '@/components/Views'
 import { api, type AssignmentView, said, type SittingView, useFetched } from '@/lib/api'
+import { toAnswer } from '@/lib/bring'
 import type { Look } from '@/lib/engine'
 import { wires } from '@/lib/wires'
 import { many } from '@/lib/words'
@@ -150,7 +151,11 @@ function OneQuestion({ s, next }: { s: SittingView; next: (s: SittingView) => vo
       setBusy(false)
     }
   }
-  const check = () => (given.trim() ? send() : setNote('Write or pick an answer first. A guess is fine.'))
+  const check = () => {
+    if (given.trim()) return send()
+    setNote('Write or pick an answer first. A guess is fine.')
+    toAnswer()
+  }
   // When the time is up, what is there is what counts.
   const over = left <= 0
   useEffect(() => {
