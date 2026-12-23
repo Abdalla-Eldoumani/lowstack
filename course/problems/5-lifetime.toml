@@ -1,5 +1,6 @@
 [[problem]]
 id = "a-copy-to-keep"
+after = "heap"
 topic = "lifetime"
 level = 2
 title = "A copy to keep"
@@ -63,6 +64,7 @@ checks = [
 
 [[problem]]
 id = "one-after-the-other"
+after = "heap"
 topic = "lifetime"
 level = 2
 title = "Two texts become one"
@@ -124,6 +126,7 @@ checks = [
 
 [[problem]]
 id = "a-pile"
+after = "static"
 topic = "lifetime"
 level = 2
 title = "A pile that knows its limits"
@@ -212,6 +215,7 @@ checks = [
 
 [[problem]]
 id = "turn-the-list"
+after = "lists"
 topic = "lifetime"
 level = 3
 title = "Turn the arrows around"
