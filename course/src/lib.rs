@@ -17,6 +17,7 @@ pub struct Course {
     pub drills: Vec<Drill>,
     pub problems: Vec<Task>,
     pub sectors: Vec<Sector>,
+    pub examples: Vec<Example>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -190,6 +191,27 @@ pub struct Task {
     pub hints: Vec<String>,
 }
 
+/// A program to load on the page for people's own code.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Example {
+    pub name: String,
+    pub group: String,
+    #[serde(default = "c")]
+    pub lang: Lang,
+    /// A lesson and one of its programs, such as `lists/three`, if it is not written out here.
+    #[serde(default, skip_serializing)]
+    pub from: String,
+    #[serde(default)]
+    pub code: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Examples {
+    example: Vec<Example>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Sector {
@@ -290,24 +312,25 @@ struct Tasks {
     problem: Vec<Task>,
 }
 
+/// One file with a list in it.
+fn read_one<T: serde::de::DeserializeOwned>(path: &Path, trouble: &mut Trouble) -> Option<T> {
+    std::fs::read_to_string(path)
+        .map_err(|e| e.to_string())
+        .and_then(|t| toml::from_str(&t).map_err(|e| e.to_string()))
+        .map_err(|e| trouble.push(format!("{}: {e}", path.display())))
+        .ok()
+}
+
 pub fn load(root: &Path) -> (Course, Trouble) {
     let mut trouble = vec![];
-    let units = match std::fs::read_to_string(root.join("units.toml"))
-        .map_err(|e| e.to_string())
-        .and_then(|t| toml::from_str::<Units>(&t).map_err(|e| e.to_string()))
-    {
-        Ok(u) => u.unit,
-        Err(e) => {
-            trouble.push(format!("units.toml: {e}"));
-            vec![]
-        }
-    };
+    let units = read_one(&root.join("units.toml"), &mut trouble).map_or(vec![], |u: Units| u.unit);
+    let examples = read_one(&root.join("examples.toml"), &mut trouble).map_or(vec![], |e: Examples| e.example);
     let lessons: Vec<Lesson> = read_all(&root.join("lessons"), &mut trouble);
     let drills = read_all::<Drills>(&root.join("drills"), &mut trouble).into_iter().flat_map(|d| d.drill).collect();
     let problems =
         read_all::<Tasks>(&root.join("problems"), &mut trouble).into_iter().flat_map(|p| p.problem).collect();
     let sectors = read_all(&root.join("sectors"), &mut trouble);
-    (Course { units, lessons, drills, problems, sectors }, trouble)
+    (Course { units, lessons, drills, problems, sectors, examples }, trouble)
 }
 
 fn trimmed(code: &str) -> String {
@@ -393,6 +416,24 @@ impl Course {
         t.extend(names.windows(2).filter(|w| w[0] == w[1]).map(|w| format!("two problems are called {}", w[0])));
         for d in &self.drills {
             t.extend(d.check().into_iter().map(|e| format!("drill {}: {e}", d.id)));
+        }
+        for e in &mut self.examples {
+            if let Some((l, p)) = e.from.split_once('/') {
+                let lesson = self.lessons.iter().find(|x| x.id == l);
+                (e.lang, e.code) =
+                    lesson.and_then(|l| Some((l.lang, l.programs.get(p)?.clone()))).unwrap_or((Lang::C, String::new()));
+            }
+            e.code = trimmed(&e.code);
+            match run(&e.code, e.lang, &Inputs::default(), 2000) {
+                Err(p) => t.push(format!("example {:?}: {p}", e.name)),
+                // Those from the lessons may be there because something is wrong with them.
+                Ok(r) if e.from.is_empty() => {
+                    t.extend(
+                        r.findings.iter().map(|f| format!("example {:?}, line {}: {}", e.name, f.line, f.message)),
+                    );
+                }
+                Ok(_) => {}
+            }
         }
         for s in &self.sectors {
             let dot = |c: char| c == '.' || c.is_ascii_hexdigit();
