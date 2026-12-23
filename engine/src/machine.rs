@@ -1,13 +1,13 @@
-//! The machine: RV32IM with 64 KB of memory. It keeps an undo log, so a run can be read
+//! The machine: RV32IMFD with 64 KB of memory. It keeps an undo log, so a run can be read
 //! backwards, and it remembers what every pointer was made from, so a stray write is caught
 //! even when it lands in another variable.
 
 use crate::ast::Span;
 use crate::findings::Finding;
-use crate::flow::{touches, Flow};
-use crate::isa::{callee_saved, caller_saved, Fmt, Ins, Op, A0, RA, SP};
+use crate::flow::Flow;
+use crate::isa::{callee_saved, caller_saved, Fmt, Ins, Op, A0, F, FA0, RA, REGS, SP};
 use crate::program::*;
-use crate::types::Ty;
+use crate::types::{FnTy, Ty};
 use crate::Lang;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -20,7 +20,9 @@ const MEM: usize = 64;
 const MEM_OBJ: usize = MEM + WORDS;
 /// One bit per byte of memory: has anything been stored there?
 const SET: usize = MEM_OBJ + WORDS;
-const CELLS: usize = SET + (MEM_SIZE / 32) as usize;
+/// The floating-point registers, in two halves each.
+const FREG: usize = SET + (MEM_SIZE / 32) as usize;
+const CELLS: usize = FREG + 64;
 
 /// What a pointer points into.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -80,6 +82,15 @@ pub struct Frame {
     pub depth: u32,
 }
 
+/// Memory that was there before the program began, such as an array in a test or the command line.
+#[derive(Clone, Debug)]
+pub struct Given {
+    /// In a sentence: `the array given as a`.
+    pub name: String,
+    /// Next to its box: `array`.
+    pub short: String,
+}
+
 /// A heap block.
 #[derive(Clone, Debug)]
 pub struct Block {
@@ -89,8 +100,7 @@ pub struct Block {
     pub born: u32,
     pub freed: Option<u32>,
     pub freed_line: u32,
-    /// Passed in by a test instead of made by the program.
-    pub given: Option<String>,
+    pub given: Option<Given>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -130,6 +140,8 @@ pub struct Inputs {
     pub stdin: String,
     /// Stop and ask when input runs out, rather than report the end of it.
     pub wait: bool,
+    /// What follows the name of the program on the command line.
+    pub args: Vec<String>,
     pub events: Vec<Event>,
     /// Call this function instead of main.
     pub call: Option<Call>,
@@ -155,8 +167,23 @@ pub struct Call {
 #[serde(untagged)]
 pub enum Arg {
     Int(i32),
+    Real(f64),
     Ints(Vec<i32>),
+    Reals(Vec<f64>),
     Text(String),
+}
+
+impl Arg {
+    /// Every number in it, or nothing for a text.
+    pub fn numbers(&self) -> Option<Vec<f64>> {
+        Some(match self {
+            Arg::Int(v) => vec![*v as f64],
+            Arg::Real(v) => vec![*v],
+            Arg::Ints(v) => v.iter().map(|v| *v as f64).collect(),
+            Arg::Reals(v) => v.clone(),
+            Arg::Text(_) => return None,
+        })
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -207,17 +234,25 @@ pub struct Run {
     pub(crate) input_at: usize,
     pub(crate) seed: u32,
     pub(crate) board: bool,
-    clock_read: bool,
+    pub(crate) clock_read: bool,
+    /// Input was asked for after its end.
+    pub(crate) dry: bool,
+    /// Where the program keeps `errno`, or 0, and what it would be without that.
+    errno: (u32, u32),
+    /// Where `strtok` goes on.
+    pub(crate) rest: (u32, u32),
     live: Vec<Live>,
     /// The library function that was called, until it returns.
     pub(crate) in_library: Option<usize>,
+    /// It was jumped to, so it returns for the function that did.
+    handed_over: bool,
     part_ids: HashMap<(u32, u32, u32), u32>,
     /// What each line prints when the program is read with a wrong idea, worked out on demand.
     pub(crate) twisted: HashMap<&'static str, Option<Vec<(u32, String)>>>,
     copied: u32,
     /// Assembly only: registers whose value cannot be relied on, and the call that spoiled them.
     stale: u32,
-    came_from: u32,
+    pub(crate) came_from: u32,
     pub(crate) flow: Flow,
     called: bool,
     stale_from: Option<(String, u32)>,
@@ -269,8 +304,12 @@ impl Run {
             seed: 1,
             board: false,
             clock_read: false,
+            dry: false,
+            errno: (0, 0),
+            rest: (0, 0),
             live: vec![],
             in_library: None,
+            handed_over: false,
             part_ids: HashMap::new(),
             twisted: HashMap::new(),
             copied: 0,
@@ -318,8 +357,25 @@ impl Run {
         }
         let (sensor, _) = self.input_now();
         self.cells[MEM + (SENSOR / 4) as usize] = sensor;
+        // The one from errno.h stands on no line of the program.
+        self.errno.0 = self.p.globals.iter().find(|g| g.name == "errno" && g.line == 0).map_or(0, |g| g.addr);
         self.log.clear();
         self.hash = 0;
+    }
+
+    /// The number of the last thing that went wrong in the library.
+    pub(crate) fn errno(&self) -> u32 {
+        match self.errno {
+            (0, n) => n,
+            (at, _) => self.peek(at, 4),
+        }
+    }
+
+    pub(crate) fn fail(&mut self, n: u32) {
+        match self.errno {
+            (0, _) => self.errno.1 = n,
+            (at, _) => self.write(at, 4, n, 0),
+        }
     }
 
     fn start(&mut self) -> Res<()> {
@@ -331,7 +387,10 @@ impl Run {
         if self.inputs.call.is_none() && self.p.func_named("main").is_none() {
             self.inputs.call = self.inputs.trial.take();
         }
-        let Some(call) = self.inputs.call.clone() else { return Ok(()) };
+        let Some(call) = self.inputs.call.clone() else {
+            self.pass_arguments();
+            return Ok(());
+        };
         let Some(f) = self.p.func_named(&call.name).filter(|f| !self.p.funcs[*f].lib) else {
             self.push_finding(Finding::stop(
                 "missing",
@@ -340,20 +399,49 @@ impl Run {
             ));
             return Err(Stop);
         };
+        let (mut whole, mut real) = (A0, FA0);
         for (i, a) in call.args.iter().enumerate() {
-            let r = A0 + i as u8;
-            let bytes = match a {
-                Arg::Int(v) => {
-                    self.set_reg(r, *v as u32, 0);
-                    continue;
+            if let Arg::Int(_) | Arg::Real(_) = a {
+                let v = a.numbers().map_or(0.0, |v| v[0]);
+                match self.parameter(i).unwrap_or(if let Arg::Real(_) = a { Ty::Double } else { Ty::Int }) {
+                    t if t.is_real() => {
+                        self.set_real(real, v, t == Ty::Float);
+                        real += 1;
+                    }
+                    _ => {
+                        self.set_reg(whole, v as i64 as u32, 0);
+                        whole += 1;
+                    }
                 }
-                Arg::Ints(v) => {
-                    let n = self.element(i);
-                    v.iter().flat_map(|v| v.to_le_bytes().into_iter().take(n as usize)).collect::<Vec<_>>()
-                }
+                continue;
+            }
+            let ty = self.element(i, a);
+            let n = ty.size(&[]) as usize;
+            let bytes: Vec<u8> = match a {
                 Arg::Text(s) => s.bytes().chain([0]).collect(),
+                _ => (a.numbers().unwrap_or_default().into_iter())
+                    .flat_map(|v| {
+                        let bits = match ty {
+                            Ty::Double => v.to_bits(),
+                            Ty::Float => (v as f32).to_bits() as u64,
+                            _ => v as i64 as u64,
+                        };
+                        bits.to_le_bytes().into_iter().take(n)
+                    })
+                    .collect(),
             };
-            let given = format!("the {} passed in a{i}", if matches!(a, Arg::Text(_)) { "text" } else { "array" });
+            let what = if matches!(a, Arg::Text(_)) { "text" } else { "array" };
+            let name = match self.p.funcs[f].locals.iter().filter(|l| l.param).nth(i) {
+                Some(l) => format!("the {what} given as {}", l.name),
+                None => format!("the {what} passed in {}", REGS[whole as usize]),
+            };
+            let short = match call.args.iter().filter(|a| !matches!(a, Arg::Int(_) | Arg::Real(_))).count() {
+                1 => what.into(),
+                _ => format!("{what} {}", self.blocks.len() + 1),
+            };
+            let given = Given { name, short };
+            let r = whole;
+            whole += 1;
             let Some(b) = self.allocate(bytes.len() as u32, 0, Some(given)) else { continue };
             let at = self.blocks[b as usize].start;
             for (k, v) in bytes.iter().enumerate() {
@@ -368,16 +456,64 @@ impl Run {
         Ok(())
     }
 
-    /// The size of what parameter `i` of the function under test points to.
-    pub(crate) fn element(&self, i: usize) -> u32 {
-        let name = self.inputs.call.as_ref().map(|c| c.name.as_str());
-        let sym = self.p.unit.as_ref().and_then(|u| u.fns.iter().find(|f| Some(f.name.as_str()) == name));
-        match sym.map(|s| &s.ty) {
-            Some(Ty::Func(t)) => {
-                t.params.get(i).and_then(|p| p.pointee()).filter(|p| p.is_int()).map_or(4, |p| p.size(&[]))
-            }
-            _ => 4,
+    /// Gives a `main` that asks for them its `argc` and `argv`.
+    fn pass_arguments(&mut self) {
+        let main = self.p.func_named("main").map(|f| &self.p.funcs[f]);
+        // Assembly does not say whether main wants them, so there they come only if there are any.
+        let wanted = match self.p.lang {
+            Lang::C => main.is_some_and(|f| f.locals.iter().any(|l| l.param)),
+            Lang::Asm => !self.inputs.args.is_empty(),
+        };
+        if !wanted {
+            return;
         }
+        let words: Vec<String> = std::iter::once("./program".into()).chain(self.inputs.args.clone()).collect();
+        let n = words.len() as u32;
+        let Some(list) =
+            self.allocate(4 * n + 4, 0, Some(Given { name: "the command line".into(), short: "words".into() }))
+        else {
+            return;
+        };
+        let start = self.blocks[list as usize].start;
+        self.write(start + 4 * n, 4, 0, 0);
+        for (i, w) in words.iter().enumerate() {
+            let Some(b) = self.allocate(
+                w.len() as u32 + 1,
+                0,
+                Some(Given { name: format!("word {i} of the command line"), short: format!("word {i}") }),
+            ) else {
+                continue;
+            };
+            let at = self.blocks[b as usize].start;
+            for (k, c) in w.bytes().chain([0]).enumerate() {
+                self.write(at + k as u32, 1, c as u32, 0);
+            }
+            self.write(start + 4 * i as u32, 4, at, Obj::Block(b).pack());
+        }
+        self.set_reg(A0, n, 0);
+        self.set_reg(A0 + 1, start, Obj::Block(list).pack());
+        self.stale &= !(1 << A0 | 1 << (A0 + 1));
+    }
+
+    /// The type of the function under test. Assembly has none.
+    pub(crate) fn under_test(&self) -> Option<&FnTy> {
+        let name = self.inputs.call.as_ref().map(|c| c.name.as_str());
+        let sym = self.p.unit.as_ref()?.fns.iter().find(|f| Some(f.name.as_str()) == name)?;
+        if let Ty::Func(t) = &sym.ty {
+            Some(t)
+        } else {
+            None
+        }
+    }
+
+    fn parameter(&self, i: usize) -> Option<Ty> {
+        self.under_test()?.params.get(i).cloned()
+    }
+
+    /// What an array given as parameter `i` is made of.
+    pub(crate) fn element(&self, i: usize, a: &Arg) -> Ty {
+        let known = self.parameter(i).and_then(|p| p.pointee().cloned()).filter(|p| p.is_num());
+        known.unwrap_or(if let Arg::Reals(_) = a { Ty::Double } else { Ty::Int })
     }
 
     fn conclude(&mut self) {
@@ -451,6 +587,24 @@ impl Run {
             self.cell(REG_OBJ + r as usize, obj);
             self.stale &= !(1 << r);
         }
+    }
+    /// The 64 bits of a floating-point register.
+    pub fn freg(&self, r: u8) -> u64 {
+        let i = FREG + 2 * r as usize;
+        self.cells[i] as u64 | (self.cells[i + 1] as u64) << 32
+    }
+    pub(crate) fn set_freg(&mut self, r: u8, v: u64) {
+        let i = FREG + 2 * r as usize;
+        self.cell(i, v as u32);
+        self.cell(i + 1, (v >> 32) as u32);
+    }
+    /// The eight bytes at `addr`.
+    pub fn peek_wide(&self, addr: u32) -> u64 {
+        self.peek(addr, 4) as u64 | (self.peek(addr.wrapping_add(4), 4) as u64) << 32
+    }
+    pub(crate) fn write_wide(&mut self, addr: u32, v: u64) {
+        self.write(addr, 4, v as u32, 0);
+        self.write(addr + 4, 4, (v >> 32) as u32, 0);
     }
     /// The bytes at `addr`, whatever they are. Addresses past the end read as zero.
     pub fn peek(&self, addr: u32, size: u32) -> u32 {
@@ -561,9 +715,12 @@ impl Run {
     pub(crate) fn live_frames(&self) -> impl Iterator<Item = u32> + '_ {
         self.live.iter().rev().map(|l| l.frame)
     }
+    pub(crate) fn frames_live(&self) -> usize {
+        self.live.len()
+    }
 
     /// First fit, with an eight-byte gap where a real allocator keeps its own notes.
-    pub(crate) fn allocate(&mut self, size: u32, line: u32, given: Option<String>) -> Option<u32> {
+    pub(crate) fn allocate(&mut self, size: u32, line: u32, given: Option<Given>) -> Option<u32> {
         let mut held: Vec<(u32, u32)> = self
             .blocks
             .iter()
@@ -594,7 +751,7 @@ impl Run {
 
     // ---- running
 
-    fn begin_step(&mut self, point: u32, pc: u32, frame: u32) {
+    pub(crate) fn begin_step(&mut self, point: u32, pc: u32, frame: u32) {
         self.steps.push(Step {
             point,
             pc,
@@ -612,7 +769,7 @@ impl Run {
         Err(Stop)
     }
 
-    fn instruction(&mut self) -> Res<()> {
+    pub(crate) fn instruction(&mut self) -> Res<()> {
         let pc = self.pc;
         if pc < TEXT || pc >= self.p.text_end() || !pc.is_multiple_of(4) {
             return self.lost(pc);
@@ -670,13 +827,17 @@ impl Run {
             self.check_stale(ins);
         }
         let (a, b) = (self.reg(rs1), self.reg(rs2));
-        let at = if touches(ins) { a.wrapping_add(imm as u32) } else { 0 };
+        let at = if ins.loads() || ins.stores() { a.wrapping_add(imm as u32) } else { 0 };
         // The few instructions around main are not the student's.
         if self.p.lang == Lang::C || pc < self.p.stop_at {
             self.flow.follow((self.steps.len() as u32).saturating_sub(1), ins, at, self.p.lang);
         }
         let (oa, ob) = (self.cells[REG_OBJ + rs1 as usize], self.cells[REG_OBJ + rs2 as usize]);
         let mut next = pc + 4;
+        if op as usize >= Op::Flw as usize {
+            self.pc = next;
+            return self.float(ins, at, oa, m);
+        }
         let flag = |v: bool| v as u32;
         // The value for rd, and the object it points into if it is still a pointer.
         let (v, obj) = match op {
@@ -691,6 +852,7 @@ impl Run {
                     return Ok(());
                 }
                 self.turn(pc, next)?;
+                self.hand_over(next);
                 (pc + 4, 0)
             }
             Op::Jalr => {
@@ -705,6 +867,7 @@ impl Run {
                     self.arrive(next, pc + 4);
                     return Ok(());
                 }
+                self.hand_over(next);
                 (pc + 4, 0)
             }
             Op::Beq | Op::Bne | Op::Blt | Op::Bge | Op::Bltu | Op::Bgeu => {
@@ -753,10 +916,7 @@ impl Run {
                     Op::Sh => 2,
                     _ => 1,
                 };
-                let clean = self.findings.len();
-                self.check(at, size, true, oa, rs1, m)?;
-                if self.limits.believes == "only-what-it-names" && self.findings.len() > clean {
-                    self.findings.truncate(clean);
+                if !self.may_store(at, size, oa, rs1, m)? {
                     self.pc = next;
                     return Ok(());
                 }
@@ -853,6 +1013,7 @@ impl Run {
                 return self.system_call();
             }
             Op::Ebreak => return self.breakpoint(),
+            _ => unreachable!("floating point has gone its own way"),
         };
         if !matches!(ins.fmt(), Fmt::Branch | Fmt::Store | Fmt::Sys) {
             self.set_reg(rd, v, obj);
@@ -870,6 +1031,17 @@ impl Run {
         }
         self.pc = next;
         Ok(())
+    }
+
+    /// Checks a store. For someone who believes that a write past the end does nothing, it does nothing.
+    pub(crate) fn may_store(&mut self, at: u32, size: u32, obj: u32, base: u8, m: Meta) -> Res<bool> {
+        let clean = self.findings.len();
+        self.check(at, size, true, obj, base, m)?;
+        let ignored = self.limits.believes == "only-what-it-names" && self.findings.len() > clean;
+        if ignored {
+            self.findings.truncate(clean);
+        }
+        Ok(!ignored)
     }
 
     /// The bytes of a value in the order that someone expects who thinks the big end comes first.
@@ -909,7 +1081,7 @@ impl Run {
         Ok(())
     }
 
-    fn arrive(&mut self, target: u32, back: u32) {
+    pub(crate) fn arrive(&mut self, target: u32, back: u32) {
         match self.p.func_at(target) {
             Some(f) if self.p.funcs[f].lib => self.in_library = Some(f),
             Some(f) => {
@@ -917,6 +1089,14 @@ impl Run {
                 self.enter(f, back);
             }
             None => {}
+        }
+    }
+
+    /// A jump to a library function, which then returns for the function that jumped.
+    fn hand_over(&mut self, target: u32) {
+        if self.p.lang == Lang::Asm && target > self.p.stop_at {
+            self.in_library = self.p.func_at(target).filter(|f| self.p.funcs[*f].lib);
+            self.handed_over = self.in_library.is_some();
         }
     }
 
@@ -930,7 +1110,7 @@ impl Run {
     }
 
     fn leave(&mut self, target: u32, pc: u32) -> Res<()> {
-        if self.in_library.take().is_some() {
+        if self.in_library.take().is_some() && !std::mem::take(&mut self.handed_over) {
             return Ok(());
         }
         let Some(l) = self.live.last() else { return Ok(()) };
@@ -958,11 +1138,7 @@ impl Run {
     }
 
     fn check_stale(&mut self, ins: Ins) {
-        let reads = match ins.fmt() {
-            Fmt::R | Fmt::Branch | Fmt::Store => 1u32 << ins.rs1 | 1 << ins.rs2,
-            Fmt::I | Fmt::Shift | Fmt::Load | Fmt::Jalr => 1 << ins.rs1,
-            _ => 0,
-        };
+        let reads = ins.reads().into_iter().filter(|r| *r < F).fold(0, |m, r| m | 1u32 << r);
         let bad = reads & self.stale;
         if bad != 0 {
             let from = self.stale_from.clone();
@@ -1083,7 +1259,7 @@ impl Run {
         })
     }
 
-    /// The cells that changed during step `k`, as registers and memory words.
+    /// The cells that changed during step `k`, as registers in one row of 64 and memory words.
     pub fn changes(&self, k: usize) -> (Vec<u8>, Vec<u32>) {
         let (from, to) = (self.steps[k].log as usize, self.steps.get(k + 1).map_or(self.log.len(), |s| s.log as usize));
         let (mut regs, mut words) = (vec![], vec![]);
@@ -1091,6 +1267,7 @@ impl Run {
             match *c as usize {
                 c if c < REG_OBJ => regs.push(c as u8),
                 c if (MEM..MEM_OBJ).contains(&c) => words.push((c - MEM) as u32 * 4),
+                c if c >= FREG => regs.push(F + ((c - FREG) / 2) as u8),
                 _ => {}
             }
         }
