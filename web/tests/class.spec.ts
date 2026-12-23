@@ -117,3 +117,18 @@ test('a lab, from the task to the grades', async ({ browser }) => {
   await expect(eve.getByRole('heading', { name: 'There is no such assignment' })).toBeVisible()
   expect(wrong).toEqual([])
 })
+
+test('a busy server is asked again, and the visitor only has to wait', async ({ browser }) => {
+  const page = await person(browser, 'Ines Carvalho')
+  let asked = 0
+  await page.route('**/api/classes', (route) =>
+    ++asked < 3
+      ? route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"The server is busy."}' })
+      : route.continue(),
+  )
+  await page.getByLabel('Name of the course').fill('Operating Systems')
+  await page.getByLabel('Term').fill('Fall 2027')
+  await page.getByRole('button', { name: 'Make the class' }).click()
+  await expect(page.getByRole('heading', { name: 'Operating Systems' })).toBeVisible({ timeout: 15_000 })
+  expect(asked).toBe(3)
+})
