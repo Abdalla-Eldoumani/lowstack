@@ -96,7 +96,8 @@ pub fn router(app: App, site: Option<PathBuf>) -> Router {
         .route("/classes/{id}", get(classes::show).delete(classes::delete))
         .route("/classes/{id}/people/{who}", put(classes::change).delete(classes::remove))
         .route("/classes/{id}/assignments", post(work::create))
-        .route("/assignments/{id}", get(work::show).delete(work::delete))
+        .route("/classes/{id}/assignments/copy", post(work::copy))
+        .route("/assignments/{id}", get(work::show).put(work::change).delete(work::delete))
         .route("/assignments/{id}/submissions", post(work::submit))
         .route("/assignments/{id}/submissions/{who}", get(work::read))
         .route("/assignments/{id}/grades.csv", get(reports::gradebook))
@@ -114,7 +115,10 @@ pub fn router(app: App, site: Option<PathBuf>) -> Router {
 
     let mut all = Router::new().nest("/api", api);
     if let Some(dir) = site {
-        let files = ServeDir::new(&dir).precompressed_gzip().not_found_service(ServeFile::new(dir.join("404.html")));
+        let files = ServeDir::new(&dir)
+            .precompressed_br()
+            .precompressed_gzip()
+            .not_found_service(ServeFile::new(dir.join("404.html")));
         all = all.fallback_service(Router::new().fallback_service(files).layer(middleware::from_fn(keep)));
     }
     let set = |name: HeaderName, value: &'static str| {
