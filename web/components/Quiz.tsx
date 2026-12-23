@@ -7,7 +7,12 @@ import { Ask, Explain } from './Ask'
 import css from './Quiz.module.css'
 
 /** Questions about whatever program is on the bench, one after the other. */
-export function Quiz({ machine, seed, look, cover }: {
+export function Quiz({
+  machine,
+  seed,
+  look,
+  cover,
+}: {
   machine: Machine
   seed: number
   look: (step: number) => void
@@ -30,7 +35,11 @@ export function Quiz({ machine, seed, look, cover }: {
     if (!given.trim()) return
     const v = mark(q, given)
     setVerdict(v)
-    score(v.right, v.idea?.id, q.wrong.flatMap((w) => (w.idea ? [w.idea] : [])))
+    score(
+      v.right,
+      v.idea?.id,
+      q.wrong.flatMap((w) => (w.idea ? [w.idea] : [])),
+    )
     look(q.shows)
   }
   const next = () => {
