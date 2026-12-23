@@ -43,6 +43,8 @@ export interface Lesson {
   title: string
   minutes: number
   can: string
+  /** What the same things are called in textbooks and course outlines. */
+  terms: string[]
   ideas: string[]
   after: string[]
   lang: Lang
@@ -53,15 +55,37 @@ export interface Lesson {
 
 /** A wrong idea, and the lesson that takes it apart, if there is one. */
 export interface Taught extends Idea {
-  lesson?: { id: string; title: string }
+  lesson?: Named
 }
 
 export interface Unit {
   id: string
   title: string
   intro: string
+  /** Everything else stands on it, so it comes first. */
+  ground: boolean
   lessons: string[]
 }
+
+/** A small program to write, without a lesson around it. */
+export interface Problem {
+  id: string
+  /** The lesson after which you know everything that it takes. */
+  after: string
+  topic: string
+  /** 1 is a few lines, 2 takes some thought, 3 needs an idea. */
+  level: 1 | 2 | 3
+  title: string
+  text: string
+  start: string
+  solution: string
+  exercise: Exercise
+  hints: string[]
+}
+export type Listed = Pick<Problem, 'id' | 'after' | 'topic' | 'level' | 'title'>
+
+/** Enough of a lesson to link to it. */
+export type Named = Pick<Lesson, 'id' | 'title'>
 
 export interface Drill {
   id: string
@@ -77,6 +101,8 @@ export interface Sector {
   id: string
   title: string
   short: string
+  /** 16 rows of 16 dots in the colours of the board's screen. */
+  picture: string[]
   what: string
   day: string[]
   stages: {
@@ -104,6 +130,7 @@ export interface Course {
   units: Unit[]
   lessons: Lesson[]
   drills: Drill[]
+  problems: Problem[]
   sectors: Sector[]
 }
 
@@ -116,4 +143,7 @@ export interface Outline {
   steps: number
   lang: Lang
   unit: string
+  terms: string[]
+  /** The lessons it takes for granted. */
+  after: string[]
 }
