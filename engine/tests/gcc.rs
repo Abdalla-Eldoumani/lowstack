@@ -24,8 +24,9 @@ fn have_tools() -> bool {
     all
 }
 
-/// Output and exit code from the real compiler, run by QEMU.
-fn reference(name: &str, source: &Path, opt: &str, stdin: &str) -> (String, i32) {
+/// Output and exit code from the real compiler, run by QEMU. Nothing if GCC itself crashes, as
+/// version 13 does at `if ((_Bool)(1, 2) + 0u)`.
+fn reference(name: &str, source: &Path, opt: &str, stdin: &str) -> Option<(String, i32)> {
     let elf = std::env::temp_dir().join(format!("lowstack-{}-{name}{opt}.elf", std::process::id()));
     let gcc = Command::new("riscv64-unknown-elf-gcc")
         // char is signed here, as it is on the x86 machines most courses use.
@@ -36,13 +37,17 @@ fn reference(name: &str, source: &Path, opt: &str, stdin: &str) -> (String, i32)
         .arg("-lgcc")
         .output()
         .expect("gcc runs");
-    assert!(gcc.status.success(), "{name}: {}", String::from_utf8_lossy(&gcc.stderr));
+    let said = String::from_utf8_lossy(&gcc.stderr);
+    if said.contains("internal compiler error") {
+        return None;
+    }
+    assert!(gcc.status.success(), "{name}: {said}");
     let mut child =
         Command::new("qemu-riscv32").arg(&elf).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().expect("qemu runs");
     child.stdin.take().expect("piped").write_all(stdin.as_bytes()).ok();
     let out = child.wait_with_output().expect("qemu ends");
     std::fs::remove_file(&elf).ok();
-    (String::from_utf8_lossy(&out.stdout).into_owned(), out.status.code().unwrap_or(-1))
+    Some((String::from_utf8_lossy(&out.stdout).into_owned(), out.status.code().unwrap_or(-1)))
 }
 
 fn ours(name: &str, source: &str, stdin: &str) -> (String, i32, Run) {
@@ -69,7 +74,7 @@ fn written_programs_agree() {
         let source = std::fs::read_to_string(&path).expect("readable");
         let (out, code, run) = ours(&name, &source, stdin);
         for opt in ["-O0", "-O2"] {
-            assert_eq!((out.clone(), code), reference(&name, &path, opt, stdin), "{name} {opt}");
+            assert_eq!(Some((out.clone(), code)), reference(&name, &path, opt, stdin), "{name} {opt}");
         }
         let wrong: Vec<_> = run.findings.iter().filter(|f| f.kind != "leak").collect();
         assert!(wrong.is_empty(), "{name} is correct C, but: {wrong:?}");
@@ -93,7 +98,9 @@ fn random_programs_agree() {
         std::fs::write(&path, &source).expect("writable");
         let (out, code, run) = ours(&format!("seed {seed}"), &source, "");
         let opt = if seed % 2 == 0 { "-O0" } else { "-O2" };
-        let want = reference(&format!("seed{seed}"), &path, opt, "");
+        let Some(want) = reference(&format!("seed{seed}"), &path, opt, "") else {
+            continue;
+        };
         assert_eq!((out, code), want, "seed {seed} {opt}\n{source}");
         assert!(run.findings.is_empty(), "seed {seed} is correct C, but: {:?}\n{source}", run.findings);
         let open = run.p.warnings.iter().find(|w| w.message.contains("C does not say"));
