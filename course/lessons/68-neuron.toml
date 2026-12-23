@@ -1,0 +1,138 @@
+id = "neuron"
+title = "It learns from its mistakes"
+minutes = 13
+can = "write the smallest thing that learns, and say what a weight is."
+after = ["arrays"]
+
+[programs]
+decide = '''
+#include <stdio.h>
+
+int w[2] = { 2, 1 };
+int bias = -2;
+
+int fires(int a, int b) {
+    int sum = w[0] * a + w[1] * b + bias;
+    return sum > 0;
+}
+
+int main(void) {
+    printf("%d\n", fires(0, 0));
+    printf("%d\n", fires(0, 1));
+    printf("%d\n", fires(1, 0));
+    printf("%d\n", fires(1, 1));
+    return 0;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "What is a neural network made of?"
+text = '''
+Behind every program that recognizes faces or writes text there is one small rule, repeated billions of times.
+
+A **neuron** gets some numbers. It multiplies each of them by a **weight**, which says how much this one matters. It adds up the results, and adds one more number, the **bias**. If the sum is above 0, it says yes.
+
+That is all. Nobody writes the weights down. They are found by trying, and that is the part people call learning.
+'''
+
+[[step]]
+kind = "watch"
+title = "A neuron that knows `and`"
+text = "This one was given two weights and a bias. Run it and see for which inputs it says 1."
+program = "decide"
+until = { line = 0 }
+notice = "Only for 1 and 1. With a single input the sum is at most 0, and it takes both of them to get above it."
+
+[[step]]
+kind = "predict"
+title = "In between"
+text = "What does the third call work out?"
+program = "decide"
+ask = { kind = "value", line = 7, time = 3 }
+note = "Two for the first input, nothing for the second, and minus two. That is not above 0, so the answer is no. It was close."
+
+[[step]]
+kind = "write"
+title = "Let it find out by itself"
+text = '''
+Now the weights start at 0, and the neuron sees examples. Write `learn`, which gets one example and the right answer.
+
+- Work out the mistake: the right answer minus what the neuron says. It is 1, 0 or -1.
+- Add the mistake times the input to each weight.
+- Add the mistake to the bias.
+
+If it was right, nothing changes. `main` shows it the same four examples ten times and then asks for all four answers.
+'''
+start = '''
+#include <stdio.h>
+
+int w[2];
+int bias;
+
+int fires(int a, int b) {
+    return w[0] * a + w[1] * b + bias > 0;
+}
+
+void learn(int a, int b, int right) {
+
+}
+
+int main(void) {
+    for (int round = 0; round < 10; round++) {
+        learn(0, 0, 0);
+        learn(0, 1, 0);
+        learn(1, 0, 0);
+        learn(1, 1, 1);
+    }
+    printf("%d%d%d%d\n", fires(0, 0), fires(0, 1), fires(1, 0), fires(1, 1));
+    printf("weights %d and %d, bias %d\n", w[0], w[1], bias);
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+int w[2];
+int bias;
+
+int fires(int a, int b) {
+    return w[0] * a + w[1] * b + bias > 0;
+}
+
+void learn(int a, int b, int right) {
+    int mistake = right - fires(a, b);
+    w[0] += mistake * a;
+    w[1] += mistake * b;
+    bias += mistake;
+}
+
+int main(void) {
+    for (int round = 0; round < 10; round++) {
+        learn(0, 0, 0);
+        learn(0, 1, 0);
+        learn(1, 0, 0);
+        learn(1, 1, 1);
+    }
+    printf("%d%d%d%d\n", fires(0, 0), fires(0, 1), fires(1, 0), fires(1, 1));
+    printf("weights %d and %d, bias %d\n", w[0], w[1], bias);
+    return 0;
+}
+'''
+hints = [
+    "The mistake is `right - fires(a, b)`. Keep it in a variable, because `fires` gives another answer once a weight has changed.",
+    "An input of 0 had no part in the mistake. Multiplying by it leaves its weight alone, so you need no `if`.",
+]
+note = "It arrived at 2, 1 and -2, the very numbers from before, and nobody told it. This kind of rule goes back to 1958. What came later uses fractions and many layers, but it is still a mistake, times an input, added to a weight. Try to teach it to say 1 when exactly one of the inputs is 1. It never gets there, because one neuron can only draw a straight line between yes and no. That is why networks have layers."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "It has learned `and`", kind = "prints", text = "0001\nweights 2 and 1, bias -2" },
+    { name = "Never outside the array", kind = "clean" },
+]
+
+[[source]]
+fact = "F. Rosenblatt described the perceptron in the Psychological Review in 1958. Minsky and Papert showed in 1969 that a single layer cannot learn exclusive or."
+from = "Wikipedia, Perceptron"
+url = "https://en.wikipedia.org/wiki/Perceptron"
