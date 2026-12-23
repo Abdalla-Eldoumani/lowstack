@@ -126,12 +126,21 @@ export interface Sector {
   honest: string
 }
 
+/** A program to load on the page for people's own code. */
+export interface Example {
+  name: string
+  group: string
+  lang: Lang
+  code: string
+}
+
 export interface Course {
   units: Unit[]
   lessons: Lesson[]
   drills: Drill[]
   problems: Problem[]
   sectors: Sector[]
+  examples: Example[]
 }
 
 /** What a list of lessons needs to know, without their contents. */
