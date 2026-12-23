@@ -1,0 +1,35 @@
+[[unit]]
+id = "memory"
+title = "Memory you can point at"
+intro = "Where variables live, what a pointer holds, and why a function sometimes cannot change what you gave it."
+lessons = ["one-line-at-a-time", "addresses", "pointers", "swap", "arrays", "pointer-steps", "past-the-end", "strings", "structs"]
+
+[[unit]]
+id = "lifetime"
+title = "How long things last"
+intro = "Variables that vanish when a function returns, memory that stays until you give it back, and the bugs in between."
+lessons = ["frames", "recursion", "heap", "dangling", "lists"]
+
+[[unit]]
+id = "numbers"
+title = "Numbers are bits"
+intro = "What happens when a number does not fit, how to switch a single bit, and in which order bytes are kept."
+lessons = ["bits", "small-numbers", "byte-order"]
+
+[[unit]]
+id = "assembly"
+title = "The processor's own language"
+intro = "RISC-V assembly, from the first instruction to functions that keep their promises, and then your own C turned into it."
+lessons = ["registers", "load-store", "branches", "walk-array", "calls", "keep-promises", "from-c"]
+
+[[unit]]
+id = "hardware"
+title = "Lights and buttons"
+intro = "A board with eight LEDs and four buttons. Turning one on is nothing more than a store to the right address."
+lessons = ["blink", "button", "bounce"]
+
+[[unit]]
+id = "attack"
+title = "When someone wants it to break"
+intro = "The same mistakes as before, seen by a person who is looking for them."
+lessons = ["return-address"]
