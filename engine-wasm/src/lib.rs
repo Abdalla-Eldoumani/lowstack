@@ -5,7 +5,7 @@ use lowstack_engine::grade::{grade as run_checks, Exercise};
 use lowstack_engine::ideas::IDEAS;
 use lowstack_engine::machine::{Inputs, Limits, Run};
 use lowstack_engine::questions::{Ask, Question};
-use lowstack_engine::{build, Lang};
+use lowstack_engine::{build_for, Lang};
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
@@ -25,19 +25,14 @@ fn lang(s: &str) -> Lang {
     }
 }
 
-/// The first problem with a program as JSON, or nothing. Cheap enough to call while typing.
-#[wasm_bindgen]
-pub fn check(source: &str, language: &str) -> Option<String> {
-    build(source, lang(language)).err().map(|p| json(&p))
-}
-
 /// Only what the lights of the board show, for a run that somebody is pressing buttons in. Nothing is
 /// kept for stepping back, so it can be asked for again at every press.
 #[wasm_bindgen]
 pub fn lights(source: &str, language: &str, inputs: &str, millis: u32) -> Result<String, JsError> {
-    let program = build(source, lang(language)).map_err(|p| JsError::new(&p.message))?;
+    let inputs: Inputs = read(inputs)?;
+    let program = build_for(source, lang(language), &inputs).map_err(|p| JsError::new(&p.message))?;
     let limits = Limits { steps: 1_000_000, instructions: 100_000_000, millis, ..Limits::default() };
-    let run = Run::new(program, read(inputs)?, limits, false);
+    let run = Run::new(program, inputs, limits, false);
     let seen = run.overview();
     Ok(json(&(seen.pins, seen.micros, seen.end)))
 }
@@ -53,8 +48,8 @@ impl Machine {
     /// Builds and runs. If it does not build, the error is the problem as JSON.
     #[wasm_bindgen(constructor)]
     pub fn new(source: &str, language: &str, inputs: &str, millis: u32) -> Result<Machine, JsValue> {
-        let program = build(source, lang(language)).map_err(|p| JsValue::from_str(&json(&p)))?;
         let inputs: Inputs = if inputs.is_empty() { Inputs::default() } else { read(inputs)? };
+        let program = build_for(source, lang(language), &inputs).map_err(|p| JsValue::from_str(&json(&p)))?;
         let limits = Limits { millis: if millis > 0 { millis } else { Limits::default().millis }, ..Limits::default() };
         Ok(Machine { run: Run::new(program, inputs, limits, true) })
     }
