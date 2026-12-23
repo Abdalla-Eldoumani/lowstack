@@ -178,3 +178,8 @@
     'CASL' 0;
   text-align: center;
 }
+/* There is no room on the right of the last step. */
+.last span {
+  right: 0;
+  left: auto;
+}
