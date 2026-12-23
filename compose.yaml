@@ -11,7 +11,10 @@
 
 services:
   lowstack:
-    build: .
+    build:
+      context: .
+      args:
+        SITE_URL: https://${DOMAIN:?set DOMAIN to the address of the site}
     restart: unless-stopped
     volumes:
       - data:/data
