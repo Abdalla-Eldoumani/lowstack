@@ -110,8 +110,18 @@ pub const IDEAS: &[Idea] = &[
     },
     Idea {
         id: "keeps-fraction",
-        says: "Dividing two `int`s rounds to the nearest whole number.",
-        truth: "Dividing two `int`s throws the fraction away. `7 / 2` is 3.",
+        says: "`7 / 2` is 3.5, and where only a whole number fits, it is 4.",
+        truth: "Dividing two `int`s throws the fraction away, so `7 / 2` is 3. That happens before the result goes anywhere, even into a `double`. To keep the fraction, make one side a `double`, as in `7 / 2.0`.",
+    },
+    Idea {
+        id: "cast-rounds",
+        says: "Turning 2.7 into an `int` gives 3.",
+        truth: "Everything after the point is cut off, so `(int)2.7` is 2. To get the nearest whole number, call `round` first.",
+    },
+    Idea {
+        id: "tenth-is-exact",
+        says: "A `double` holds 0.1 exactly.",
+        truth: "Written in binary, 0.1 never ends, as 1/3 never ends in decimals. A `double` keeps the nearest number it has. So `0.1 + 0.2 == 0.3` is false, and `(int)(19.99 * 100)` is 1998.",
     },
     Idea {
         id: "left-to-right",
@@ -132,6 +142,11 @@ pub const IDEAS: &[Idea] = &[
         id: "bits-are-logic",
         says: "`&` and `&&` do the same.",
         truth: "`&&` asks whether both sides are true and gives 0 or 1. `&` works on every bit, so `6 & 3` is 2.",
+    },
+    Idea {
+        id: "hat-is-power",
+        says: "`5 ^ 2` is 25.",
+        truth: "`^` compares two numbers bit by bit and gives 1 where they differ, so `5 ^ 2` is 7. C has no operator for powers. Write `x * x`, or call `pow` from `math.h`.",
     },
     Idea {
         id: "and-gives-value",
