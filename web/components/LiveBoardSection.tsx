@@ -8,13 +8,18 @@ import css from './LiveBoardSection.module.css'
 const PROGRAM = `#include "board.h"
 
 int main(void) {
-    unsigned int light = 1;
+    int row = 16, column = 16;
+    int paint = 0;
     while (1) {
-        if (BUTTONS & 1) light = light << 1;
-        if (BUTTONS & 2) light = light >> 1;
-        if (light == 0 || light > 128) light = 1;
-        LEDS = light;
-        sleep_ms(120);
+        if (BUTTONS & 1) column = column + 1;
+        if (BUTTONS & 2) row = row + 1;
+        if (BUTTONS & 4) row = row - 1;
+        if (BUTTONS & 8) column = column - 1;
+        row = row & 31;
+        column = column & 31;
+        SCREEN[row][column] = 9 + paint / 8 % 7;
+        paint = paint + 1;
+        sleep_ms(40);
     }
 }
 `
