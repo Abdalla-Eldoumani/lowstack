@@ -1,7 +1,7 @@
 'use client'
 
 import type { Question, Verdict } from '@/lib/engine'
-import { options } from '@/lib/engine'
+import { options } from '@/lib/options'
 import { useId, useMemo } from 'react'
 import css from './Ask.module.css'
 import { Icon } from './Icon'
