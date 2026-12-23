@@ -24,8 +24,6 @@ kind = "predict"
 title = "A number that changes by itself"
 text = '''
 `total` is set to 100 on line 4 and never assigned again. This compiles without an error.
-
-What does it print?
 '''
 program = "ledger"
 ask = { kind = "prints", line = 9 }
