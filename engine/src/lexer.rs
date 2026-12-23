@@ -140,8 +140,13 @@ fn directive(
     if let Some(rest) = body.strip_prefix("include") {
         let name = rest.trim().trim_matches(|c| c == '<' || c == '>' || c == '"').to_string();
         if !HEADERS.contains(&name.as_str()) {
-            return Err(Problem::new(line, col, len, format!("Lowstack does not have the header {name}."))
-                .hint(format!("The headers here are {}.", HEADERS.join(", "))));
+            return Err(Problem::new(line, col, len, format!("Lowstack does not have the header {name}.")).hint(
+                if name.contains('.') {
+                    format!("The headers here are {}.", HEADERS.join(", "))
+                } else {
+                    "A header without .h belongs to C++, and Lowstack runs C.".to_string()
+                },
+            ));
         }
         headers.push(name);
         return Ok(());
