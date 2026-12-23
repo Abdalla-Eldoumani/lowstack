@@ -143,6 +143,8 @@ pub struct Inputs {
     /// What follows the name of the program on the command line.
     pub args: Vec<String>,
     pub events: Vec<Event>,
+    /// What the sensor measures, when that is something the lights act on.
+    pub world: Option<World>,
     /// Call this function instead of main.
     pub call: Option<Call>,
     /// Call this one when there is no main.
@@ -156,6 +158,29 @@ pub struct Event {
     pub buttons: Option<u32>,
     pub sensor: Option<u32>,
 }
+
+/// Something outside the board that the program can change and measure.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum World {
+    /// A room, in tenths of a degree. Light 0 is the heater, which could make it `power` warmer than
+    /// outside if it stayed on for ever. After `slow` milliseconds it is two thirds of the way there.
+    Room { start: i32, outside: i32, power: i32, slow: i32, noise: i32 },
+    /// A cart on a rail, in millimetres. Light 0 drives it forwards and light 1 backwards, both with
+    /// `force` millimetres per second more every second. Left alone it rolls out in about `slow`
+    /// milliseconds.
+    Cart { start: i32, force: i32, slow: i32, noise: i32 },
+}
+
+/// The world in motion: up to which millisecond it is worked out, where it is, and how fast it moves.
+#[derive(Clone, Copy, Debug, Default)]
+struct Motion {
+    ms: u64,
+    at: i64,
+    speed: i64,
+}
+/// Whole numbers all the way, so that every computer gets the same world.
+const FINE: i64 = 1 << 32;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Call {
@@ -202,6 +227,21 @@ impl Default for Limits {
     }
 }
 
+/// What a run cost, by the machine's own count.
+#[derive(Clone, Copy, Debug, Default, Serialize)]
+pub struct Work {
+    pub instructions: u64,
+    pub reads: u32,
+    pub writes: u32,
+    /// Those of them that had to go all the way to memory, because the processor did not have the
+    /// line any more.
+    pub misses: u32,
+}
+
+/// A processor keeps the lines of memory it used last. Real ones keep more of them.
+const LINE: u32 = 64;
+const LINES_KEPT: usize = 16;
+
 /// Stops the run; `Run::end` says why.
 pub struct Stop;
 pub type Res<T> = Result<T, Stop>;
@@ -221,6 +261,11 @@ pub struct Run {
     pub out: Vec<u8>,
     /// Every change of the LEDs: when, and to what.
     pub pins: Vec<(u64, u32)>,
+    /// Every change on the screen: when, which dot, and its new colour.
+    pub dots: Vec<(u64, u32, u8)>,
+    /// What there really was to measure: from which millisecond on, and the value.
+    pub levels: Vec<(u32, i32)>,
+    pub work: Work,
     pub end: End,
     /// Which state the cells hold: before step `at`, or the end.
     pub at: usize,
@@ -249,6 +294,9 @@ pub struct Run {
     part_ids: HashMap<(u32, u32, u32), u32>,
     /// What each line prints when the program is read with a wrong idea, worked out on demand.
     pub(crate) twisted: HashMap<&'static str, Option<Vec<(u32, String)>>>,
+    /// The lines of memory that are close by, the last one used first.
+    near: [u32; LINES_KEPT],
+    motion: Motion,
     copied: u32,
     /// Assembly only: registers whose value cannot be relied on, and the call that spoiled them.
     stale: u32,
@@ -261,6 +309,8 @@ pub struct Run {
     seen: (u64, u32),
     laps: u32,
     lap_limit: u32,
+    /// A live run that has not stopped yet.
+    on: bool,
 }
 
 struct Live {
@@ -279,7 +329,38 @@ fn mix(cell: usize, v: u32) -> u64 {
 impl Run {
     /// Runs to the end, or to a limit. With `keep_log` the run can be stepped through after.
     pub fn new(p: Program, inputs: Inputs, limits: Limits, keep_log: bool) -> Run {
-        let mut r = Run {
+        let mut r = Run::blank(p, inputs, limits, keep_log);
+        r.load();
+        if r.start().is_ok() {
+            while r.instruction().is_ok() {}
+        }
+        r.conclude();
+        r
+    }
+
+    /// A run that goes on for as long as somebody is watching. It remembers nothing but the present.
+    pub fn live(p: Program, inputs: Inputs) -> Run {
+        let limits = Limits { steps: u32::MAX, instructions: u64::MAX, millis: u32::MAX, ..Limits::default() };
+        let mut r = Run::blank(p, inputs, limits, false);
+        r.load();
+        r.on = r.start().is_ok();
+        r
+    }
+
+    /// Lets a live run go on until `micros` after its start, with these buttons down. It is false when
+    /// the program has stopped.
+    pub fn advance(&mut self, micros: u64, buttons: u32) -> bool {
+        const MOST_CALLS: usize = 1_500_000;
+        self.inputs.events = vec![Event { ms: 0, buttons: Some(buttons), sensor: None }];
+        while self.on && self.micros < micros {
+            self.on = self.instruction().is_ok() && self.frames.len() < MOST_CALLS;
+        }
+        self.pass_time();
+        self.on
+    }
+
+    fn blank(p: Program, inputs: Inputs, limits: Limits, keep_log: bool) -> Run {
+        Run {
             p,
             inputs,
             limits,
@@ -291,6 +372,9 @@ impl Run {
             findings: vec![],
             out: vec![],
             pins: vec![],
+            dots: vec![],
+            levels: vec![],
+            work: Work::default(),
             end: End::Fault,
             at: 0,
             cells: vec![0; CELLS],
@@ -312,6 +396,8 @@ impl Run {
             handed_over: false,
             part_ids: HashMap::new(),
             twisted: HashMap::new(),
+            near: [u32::MAX; LINES_KEPT],
+            motion: Motion::default(),
             copied: 0,
             stale: 0,
             came_from: 0,
@@ -322,13 +408,8 @@ impl Run {
             seen: (0, 0),
             laps: 0,
             lap_limit: 1,
-        };
-        r.load();
-        if r.start().is_ok() {
-            while r.instruction().is_ok() {}
+            on: false,
         }
-        r.conclude();
-        r
     }
 
     fn load(&mut self) {
@@ -352,8 +433,17 @@ impl Run {
             let to = self.cells[MEM + at as usize / 4];
             self.cells[MEM_OBJ + at as usize / 4] = self.object(m, to).pack();
         }
-        for (from, to) in [(TEXT, self.p.text_end()), (DATA, DATA + self.p.data.len() as u32), (DEVICES, DEVICES_END)] {
+        for (from, to) in [
+            (TEXT, self.p.text_end()),
+            (DATA, DATA + self.p.data.len() as u32),
+            (DEVICES, DEVICES_END),
+            (SCREEN, SCREEN_END),
+        ] {
             self.set_bits(from, to - from, true);
+        }
+        if let Some(World::Room { start, .. } | World::Cart { start, .. }) = self.inputs.world {
+            self.motion.at = start as i64 * FINE;
+            self.levels.push((0, start));
         }
         let (sensor, _) = self.input_now();
         self.cells[MEM + (SENSOR / 4) as usize] = sensor;
@@ -519,6 +609,8 @@ impl Run {
     fn conclude(&mut self) {
         let frame = self.live.first().map_or(0, |_| self.top_frame());
         self.begin_step(u32::MAX, self.pc, frame);
+        self.pass_time();
+        self.work.instructions = self.time;
         self.at = self.steps.len() - 1;
         self.report_leaks();
         self.logged = vec![];
@@ -636,6 +728,11 @@ impl Run {
         }
     }
     pub(crate) fn write(&mut self, addr: u32, size: u32, v: u32, obj: u32) {
+        if (SCREEN..SCREEN_END).contains(&addr) {
+            self.draw(addr, v, size);
+        } else if addr == LEDS {
+            self.pass_time();
+        }
         let i = addr as usize / 4;
         if size == 4 && addr.is_multiple_of(4) {
             self.cell(MEM + i, v);
@@ -752,6 +849,9 @@ impl Run {
     // ---- running
 
     pub(crate) fn begin_step(&mut self, point: u32, pc: u32, frame: u32) {
+        if self.on {
+            self.steps.clear();
+        }
         self.steps.push(Step {
             point,
             pc,
@@ -903,7 +1003,7 @@ impl Run {
                 }
                 let obj = if size == 4 { self.peek_obj(at).pack() } else { 0 };
                 let v = match op {
-                    Op::Lb => v as i8 as u32,
+                    Op::Lb if self.limits.believes != "bytes-are-positive" => v as i8 as u32,
                     Op::Lh => v as i16 as u32,
                     _ => v,
                 };
@@ -1158,14 +1258,44 @@ impl Run {
 
     // ---- the board
 
-    pub(crate) fn input_now(&self) -> (u32, u32) {
+    pub(crate) fn input_now(&mut self) -> (u32, u32) {
         let ms = self.micros / 1000;
         let (mut sensor, mut buttons) = (512, 0);
         for e in self.inputs.events.iter().take_while(|e| e.ms as u64 <= ms) {
             sensor = e.sensor.unwrap_or(sensor);
             buttons = e.buttons.unwrap_or(buttons);
         }
+        if let Some(World::Room { noise, .. } | World::Cart { noise, .. }) = self.inputs.world {
+            self.pass_time();
+            let off = (mix(ms as usize, 0x5e50) % (2 * noise.max(0) as u64 + 1)) as i32 - noise;
+            sensor = ((self.motion.at / FINE) as i32 + off).max(0) as u32;
+        }
         (sensor, buttons)
+    }
+
+    /// Moves the world on to the present, with the lights as they have been since the last time.
+    fn pass_time(&mut self) {
+        let Some(world) = self.inputs.world else { return };
+        let lights = self.peek(LEDS, 4);
+        let on = |b: u32| (lights >> b & 1) as i64;
+        let m = &mut self.motion;
+        while m.ms < self.micros / 1000 {
+            m.ms += 1;
+            match world {
+                World::Room { outside, power, slow, .. } => {
+                    let goal = (outside as i64 + on(0) * power as i64) * FINE;
+                    m.at += (goal - m.at) / slow.max(1) as i64;
+                }
+                World::Cart { force, slow, .. } => {
+                    m.speed += (on(0) - on(1)) * (force as i64 * FINE / 1_000_000) - m.speed / slow.max(1) as i64;
+                    m.at += m.speed;
+                }
+            }
+            let v = (m.at / FINE) as i32;
+            if self.levels.last().is_none_or(|l| l.1 != v) {
+                self.levels.push((m.ms as u32, v));
+            }
+        }
     }
 
     fn refresh_device(&mut self, at: u32) {
@@ -1184,6 +1314,35 @@ impl Run {
         // Asking a device takes much longer than an instruction, as it does on a real board.
         self.micros += DEVICE_READ;
         self.cell(MEM + (at / 4) as usize, v);
+    }
+
+    /// Counts an access to memory, and whether the processor still had that line.
+    pub(crate) fn touch(&mut self, at: u32, write: bool) {
+        if at >= STACK_TOP {
+            return;
+        }
+        *(if write { &mut self.work.writes } else { &mut self.work.reads }) += 1;
+        let line = at / LINE;
+        if self.near[0] == line {
+            return;
+        }
+        let i = self.near.iter().position(|l| *l == line).unwrap_or_else(|| {
+            self.work.misses += 1;
+            LINES_KEPT - 1
+        });
+        self.near[..=i].rotate_right(1);
+        self.near[0] = line;
+    }
+
+    /// Notes which dots are about to change.
+    fn draw(&mut self, addr: u32, v: u32, size: u32) {
+        self.board = true;
+        for k in 0..size {
+            let (now, colour) = (self.peek(addr + k, 1), v >> (8 * k) & 255);
+            if now != colour {
+                self.dots.push((self.micros, addr + k - SCREEN, colour as u8));
+            }
+        }
     }
 
     fn device_written(&mut self, at: u32) -> Res<()> {
