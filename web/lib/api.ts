@@ -17,7 +17,11 @@ export class Refused extends Error {
   }
 }
 
-export async function api<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
+/** A busy server turns people away before it has done anything for them, so asking again is safe. */
+const TRIES = 4
+const moment = (n: number) => new Promise((go) => setTimeout(go, 1000 * n + Math.random() * 1000))
+
+export async function api<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown, tried = 1): Promise<T> {
   let answer: Response
   try {
     answer = await fetch(`${process.env.API}${path}`, {
@@ -28,6 +32,10 @@ export async function api<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: st
     })
   } catch {
     throw new Refused(0, 'The server cannot be reached. Check your connection and try again.')
+  }
+  if (answer.status === 503 && tried < TRIES) {
+    await moment(tried)
+    return api(method, path, body, tried + 1)
   }
   const text = await answer.text()
   let data: unknown
