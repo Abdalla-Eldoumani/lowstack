@@ -1,0 +1,219 @@
+id = "fractions"
+title = "Not quite a tenth"
+minutes = 14
+can = "say where a calculation loses its fraction, and why 0.1 + 0.2 is not 0.3."
+ideas = ["keeps-fraction", "cast-rounds", "tenth-is-exact"]
+after = ["small-numbers"]
+
+[programs]
+mean = '''
+#include <stdio.h>
+
+double mean(const int *marks, int n) {
+    int sum = 0;
+    for (int i = 0; i < n; i++) {
+        sum += marks[i];
+    }
+    double m = sum / n;
+    return m;
+}
+
+int main(void) {
+    int marks[4] = {7, 8, 9, 6};
+    printf("%.2f\n", mean(marks, 4));
+    return 0;
+}
+'''
+cents = '''
+#include <stdio.h>
+
+int main(void) {
+    double price = 19.99;
+    int cents = price * 100;
+    printf("%d\n", cents);
+    return 0;
+}
+'''
+sum = '''
+#include <stdio.h>
+
+int main(void) {
+    double sum = 0.1 + 0.2;
+    printf("%s\n", sum == 0.3 ? "equal" : "different");
+    return 0;
+}
+'''
+digits = '''
+#include <stdio.h>
+
+int main(void) {
+    printf("%.20f\n", 0.5);
+    printf("%.20f\n", 0.1);
+    printf("%.20f\n", 0.2);
+    printf("%.20f\n", 0.1 + 0.2);
+    printf("%.20f\n", 0.3);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "Counting and measuring"
+text = '''
+An `int` is for counting. It holds whole numbers, and as long as they fit, every sum comes out exactly right.
+
+A `double` is for measuring. It takes eight bytes and holds numbers such as 0.75, 3.14159 or a one with three hundred zeros. A `float` is the same in four bytes, with fewer digits.
+
+Two things go wrong where these types are used, and the compiler says nothing about either. This lesson is about those two.
+'''
+
+[[step]]
+kind = "predict"
+title = "The mean of four marks"
+text = "Add up 7, 8, 9 and 6 and you get 30. There are four of them."
+program = "mean"
+ask = { kind = "value", line = 8 }
+note = "`sum` and `n` are both `int`, so C divides them the way it divides whole numbers, and 30 / 4 is 7. Only then does it look at where the result is going, and turns 7 into 7.0. The half was lost before `m` came into it."
+
+[[step]]
+kind = "write"
+title = "Get the half back"
+text = '''
+Repair `mean`, so that it gives back 7.5 for these marks.
+
+You can turn a value into another type by writing the type in front of it: `(double)sum` is the value of `sum` as a `double`. When one side of a division is a `double`, C turns the other side into one as well.
+'''
+start = '''
+#include <stdio.h>
+
+double mean(const int *marks, int n) {
+    int sum = 0;
+    for (int i = 0; i < n; i++) {
+        sum += marks[i];
+    }
+    double m = sum / n;
+    return m;
+}
+
+int main(void) {
+    int marks[4] = {7, 8, 9, 6};
+    printf("%.2f\n", mean(marks, 4));
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+double mean(const int *marks, int n) {
+    int sum = 0;
+    for (int i = 0; i < n; i++) {
+        sum += marks[i];
+    }
+    double m = (double)sum / n;
+    return m;
+}
+
+int main(void) {
+    int marks[4] = {7, 8, 9, 6};
+    printf("%.2f\n", mean(marks, 4));
+    return 0;
+}
+'''
+hints = [
+    "The division has to see a `double` before it starts. What could you write in front of `sum`?",
+    "`(double)(sum / n)` is too late. The parentheses divide first, and what you turn into a `double` is 7.",
+]
+note = "Making `sum` a `double` from the start works too. So does multiplying by 1.0 first, and you will meet that in older code."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "Four marks", kind = "returns", call = { name = "mean", args = [[7, 8, 9, 6], 4] }, value = 7.5 },
+    { name = "Two marks", kind = "returns", call = { name = "mean", args = [[9, 4], 2] }, value = 6.5 },
+    { name = "A mean without a fraction", kind = "returns", call = { name = "mean", args = [[2, 4], 2] }, value = 3.0 },
+    { name = "No mistakes with memory", kind = "clean" },
+]
+
+[[step]]
+kind = "predict"
+title = "Nineteen ninety-nine"
+text = "A shop keeps its prices in dollars and wants them in cents."
+program = "cents"
+ask = { kind = "prints", line = 6 }
+note = '''One cent is missing, and two things had to come together for that. `price * 100` is 1998.9999999999998, because 19.99 is not in `price` exactly. The next step shows why. And when a `double` goes into an `int`, everything after the point is dropped, however close it is to the next number. `round` from `math.h` gives the nearest whole number. A shop does better to keep its prices in cents from the beginning.'''
+
+[[step]]
+kind = "predict"
+title = "Three tenths"
+text = "`condition ? a : b` is `a` when the condition is true, and `b` when it is not."
+program = "sum"
+ask = { kind = "prints", line = 5 }
+note = '''A `double` is kept in binary. Written in binary, one tenth is 0.000110011001100… and it never ends, just as one third never ends when you write it in decimals. There is room for 53 digits, so the rest is rounded away. That happens to 0.1, to 0.2, to 0.3 and to the sum, and the small errors do not cancel. `==` asks whether every single digit agrees.'''
+
+[[step]]
+kind = "watch"
+title = "Twenty digits"
+text = '''
+`printf` rounds what it shows you, and so it hides all of this. Ask it for twenty digits after the point and it cannot.
+'''
+program = "digits"
+until = { line = 0 }
+notice = "One half is exact, because it is one digit in binary: 0.1. The others go wrong at the seventeenth digit or just after it, and the last two lines are not the same number. To compare two results, ask how far apart they are: `fabs(a - b) < 0.000001`."
+
+[[step]]
+kind = "read"
+title = "A third of a second"
+text = '''
+On 25 February 1991 a missile hit a barracks in Dhahran, in Saudi Arabia. It killed 28 soldiers. A battery of Patriot missiles was there to stop it, and looked for it in the wrong part of the sky.
+
+Its clock counted tenths of a second in a whole number, which was exact. To get seconds, the program multiplied the count by one tenth, and it kept that tenth in 24 bits. What was cut off was less than a ten-millionth. But the battery had been switched on for about 100 hours, which is 3.6 million tenths of a second, and the error had grown with every one of them. The clock was 0.34 seconds off, and a missile like that travels more than half a kilometre in that time.
+
+Switching it off and on again would have set the clock back to zero. The repaired program arrived the next day.
+'''
+
+[[step]]
+kind = "write"
+title = "A loop that never stops"
+text = '''
+This is meant to print 0.0, 0.1, 0.2 and so on, up to 0.9. Run the checks and look at what it prints instead.
+
+Then repair it.
+'''
+start = '''
+#include <stdio.h>
+
+int main(void) {
+    for (double t = 0; t != 1.0; t += 0.1) {
+        printf("%.1f\n", t);
+    }
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+int main(void) {
+    for (int i = 0; i < 10; i++) {
+        printf("%.1f\n", i / 10.0);
+    }
+    return 0;
+}
+'''
+hints = [
+    "After ten rounds `t` is 0.9999999999999999, and after eleven it is above 1. It is never equal to 1.0.",
+    "`t < 1.0` stops, but one round too late, because 0.9999999999999999 is still below 1.",
+    "Count the rounds with an `int`, and work out `t` from it.",
+]
+note = "Do the counting in whole numbers, and turn the count into a measurement when you need one. Every `t` now has at most one small error of its own. Before, each round added its error to all the ones before it, and that is what happened in Dhahran."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "Ten lines, from 0.0 to 0.9", kind = "prints", text = "0.0\n0.1\n0.2\n0.3\n0.4\n0.5\n0.6\n0.7\n0.8\n0.9" },
+    { name = "No mistakes with memory", kind = "clean" },
+]
+
+[[source]]
+fact = "The Patriot battery at Dhahran failed to track the missile of 25 February 1991, which killed 28 soldiers. Its clock counted tenths of a second in a whole number, and the conversion in 24 bits was 0.3433 seconds off after 100 hours, or 687 metres. The repaired program arrived on 26 February."
+from = "United States General Accounting Office, Patriot Missile Defense: Software Problem Led to System Failure at Dhahran, Saudi Arabia, GAO/IMTEC-92-26, February 1992"
+url = "https://www.gao.gov/products/imtec-92-26"
