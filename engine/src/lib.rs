@@ -62,6 +62,9 @@ pub fn build(source: &str, lang: Lang) -> Result<program::Program, Problem> {
             let (unit, warnings) = parser::parse(source)?;
             codegen::generate(source, unit, warnings)
         }
-        Lang::Asm => asm::assemble_program(source),
+        Lang::Asm => asm::assemble_program(source).map_err(|p| match asm::foreign(source) {
+            Some(h) => p.hint(h),
+            None => p,
+        }),
     }
 }
