@@ -84,9 +84,6 @@
 .part h2 {
   font-size: 1.4rem;
 }
-.part h2:focus {
-  outline: none;
-}
 .part h3 {
   font-size: 1.15rem;
 }
