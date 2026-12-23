@@ -2,6 +2,7 @@ id = "swap"
 title = "Why swap does not swap"
 minutes = 9
 can = "say what a function is able to change in the code that called it, and write a swap that works."
+terms = ["pass by value", "pass by reference", "output parameters"]
 ideas = ["by-reference", "never-reaches"]
 after = ["pointers"]
 
