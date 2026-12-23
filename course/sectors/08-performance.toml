@@ -1,8 +1,26 @@
 id = "performance"
 title = "Performance and compilers"
 short = "Making programs fast, and writing the programs that make them."
+picture = [
+    "......cccc......",
+    ".......cc.......",
+    ".....ffffff...c.",
+    "....f777777f.c..",
+    "...f77777777f...",
+    "..f7777477777f..",
+    "..f7777477777f..",
+    "..f7777477777f..",
+    "..f7777444777f..",
+    "..f7777777777f..",
+    "..f7777777777f..",
+    "...f77777777f...",
+    "....f777777f....",
+    ".....ffffff.....",
+    "................",
+    "................",
+]
 what = '''
-You make slow things fast, or you build what other people's programs are made with: compilers, database engines, the code that keeps a graphics card busy. The work starts with measuring, and the measurement usually says something you did not expect.
+You make slow things fast, or you build what other people's programs are made with: compilers, and the parts that every program runs on. The work starts with measuring, and the measurement usually says something you did not expect.
 '''
 day = [
     "Find out why a program waits, when everybody thought it was calculating.",
@@ -11,24 +29,25 @@ day = [
     "Prove that it is faster now, on more than one machine and on more than one day.",
 ]
 honest = '''
-Our lessons give you the ground to stand on: how data lies in memory, and what the compiler turns your code into. Caches, vector instructions and graphics cards are not here yet. Nearly half of the postings want graphics cards, because so much of this work is about running neural networks at the moment.
+Our lessons give you the ground to stand on: how data lies in memory, what a trip to memory costs, and what the compiler turns your code into. Vector instructions and graphics cards are not here. More than half of the postings want graphics cards, because so much of this work is about running neural networks at the moment. There is a roadmap of its own for that.
 '''
 
 [[stages]]
 title = "How data lies in memory"
 why = "A processor fetches memory in blocks and waits when the next one is not there. Whether it has to wait depends on how you laid out your arrays and structs."
-lessons = ["addresses", "arrays", "pointer-steps", "structs", "heap", "lists", "bits", "fractions"]
+lessons = ["arrays", "pointer-steps", "structs", "heap", "lists", "cache", "matrix"]
 build = "Add up one field in ten million structs. Then split the struct into separate arrays, and do it again. Measure both, and explain the difference with a drawing."
 
 [[stages]]
 title = "What the compiler does for you"
 why = "You cannot improve a loop without knowing what it became. Often enough the compiler has already done what you were about to do by hand."
-lessons = ["registers", "load-store", "branches", "walk-array", "calls", "from-c"]
+lessons = ["registers", "load-store", "branches", "walk-array", "calls", "from-c", "decode"]
 build = "Take three loops from your own courses. For each, show the assembly with and without optimization, and say what the compiler changed and why it was allowed to."
 
 [[stages]]
 title = "Measure, then believe"
-why = "29 of the 106 postings ask for profiling. Guessing where the time goes is wrong so often that professionals do not even try."
+why = "27 of the 75 postings ask for profiling. Guessing where the time goes is wrong so often that professionals do not even try."
+lessons = ["count-work", "binary-search", "hash-table"]
 elsewhere = [
     { topic = "Exercises in making small pieces of code faster, with explanations, free", source = "Performance Ninja, by Denis Bakhvalov", url = "https://github.com/dendibakh/perf-ninja" },
     { topic = "Why memory is slow, and what follows from it", source = "Ulrich Drepper, What every programmer should know about memory", url = "https://lwn.net/Articles/250967/" },
@@ -37,7 +56,8 @@ build = "Make one open-source program measurably faster and offer the change to 
 
 [[stages]]
 title = "Write a compiler once"
-why = "11 of the 106 name LLVM or MLIR, the toolkits most new compilers are built with. A small compiler of your own makes both of them readable."
+why = "15 of the 75 name LLVM or MLIR, the toolkits most new compilers are built with. A small compiler of your own makes both of them readable."
+lessons = ["tokens", "calculator", "small-processor"]
 elsewhere = [
     { topic = "A complete language, twice, from the first character to the last instruction", source = "Robert Nystrom, Crafting Interpreters", url = "https://craftinginterpreters.com/" },
     { topic = "The same with real tools", source = "LLVM, Kaleidoscope: Implementing a Language", url = "https://llvm.org/docs/tutorial/" },
@@ -45,13 +65,13 @@ elsewhere = [
 build = "A compiler for a tiny language that writes RISC-V assembly. You can run what it writes on the machine on this site."
 
 [asked]
-postings = 106
-companies = 35
-canada = 5
-counted = "2026-12-22"
-reading = "Python leads because most of these teams serve people who write Python. Underneath it is C++ and C, and nearly half want you to know graphics cards."
-skills = [["Python", 55], ["Graphics cards", 49], ["C++", 41], ["Linux", 36], ["Profiling", 29], ["C", 28], ["Threads and locks", 26], ["Rust", 20], ["Computer architecture", 14], ["LLVM or MLIR", 11]]
-common = [["C", 28], ["C++", 41], ["Python", 55], ["Rust", 20], ["Linux", 36], ["Assembly", 4]]
+postings = 75
+companies = 31
+canada = 2
+counted = "2026-12-23"
+reading = "Graphics cards first, and under them C++ and Python side by side. A third ask for profiling, which is the part you can practise today on any computer."
+skills = [["Graphics cards", 43], ["C++", 38], ["Python", 37], ["Kernel or drivers", 33], ["Profiling", 27], ["Linux", 21], ["C", 19], ["Rust", 16], ["Threads and locks", 16], ["LLVM or MLIR", 15]]
+common = [["C", 19], ["C++", 38], ["Python", 37], ["Rust", 16], ["Linux", 21], ["Assembly", 4]]
 seen = [
     { title = "Compiler Engineer, New Grad", company = "SambaNova Systems", place = "Austin and San Jose", url = "https://sambanova.ai/sambanova-available-positions/?gh_jid=6224835004" },
 ]
