@@ -59,6 +59,11 @@ pub const IDEAS: &[Idea] = &[
         truth: "Right after an array comes another variable. A write past the end goes there, and C lets it.",
     },
     Idea {
+        id: "stays-inside",
+        says: "Reading an array can only give me what is in the array.",
+        truth: "C reads on past the end if you tell it to, and gives you whatever is stored there.",
+    },
+    Idea {
         id: "grows-in-place",
         says: "realloc makes the block I already have bigger.",
         truth: "It may find a bigger place and move everything there. Then the old address is dead, even though your pointer still holds it.",
@@ -187,6 +192,21 @@ pub const IDEAS: &[Idea] = &[
         id: "store-is-load",
         says: "sw t0, 0(a0) changes t0.",
         truth: "sw copies from the register to memory, so memory changes. It is the one instruction whose first operand is not the destination.",
+    },
+    Idea {
+        id: "sub-backwards",
+        says: "sub d, a, b takes a away from b.",
+        truth: "Read it in the order it is written: d = a - b.",
+    },
+    Idea {
+        id: "t-survives",
+        says: "What I keep in a t register is still there after a call.",
+        truth: "The t and a registers belong to everybody, and any function may overwrite them. What you need after a call goes into an s register or onto the stack.",
+    },
+    Idea {
+        id: "ret-knows",
+        says: "ret always finds its way back to the caller.",
+        truth: "ret jumps to the address in ra, whatever that is. Every call overwrites ra, so a function that calls another has to save it first.",
     },
     Idea {
         id: "shift-multiplies",
