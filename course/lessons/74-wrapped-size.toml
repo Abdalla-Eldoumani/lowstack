@@ -1,0 +1,135 @@
+id = "wrapped-size"
+title = "Too many to count"
+minutes = 11
+can = "find the multiplication that makes a block of memory far too small."
+after = ["small-numbers", "heap"]
+
+[programs]
+wrap = '''
+#include <stdio.h>
+
+int main(void) {
+    unsigned int n = 1073741825;
+    unsigned int bytes = n * 4;
+    printf("%u\n", bytes);
+    return 0;
+}
+'''
+names = '''
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(void) {
+    unsigned int n = 1073741825;
+    int *list = malloc(n * 4);
+    if (list == NULL) {
+        printf("no memory\n");
+        return 1;
+    }
+    list[0] = 10;
+    list[1] = 20;
+    printf("stored\n");
+    free(list);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "How many are coming?"
+text = '''
+A program gets a message. First comes a number that says how many answers will follow, then the answers. So the program asks for memory, `n` times 4 bytes, and stores them one after the other.
+
+The programmer has thought of everything. He checks whether `malloc` gave him something. He stops after `n`.
+
+But the number came from outside. And a stranger does not have to send as many answers as he says.
+'''
+
+[[step]]
+kind = "predict"
+title = "A little over a billion"
+text = "1,073,741,825 is a quarter of 2 to the power of 32, plus one."
+program = "wrap"
+ask = { kind = "value", line = 5 }
+note = "The true result is 4,294,967,300, and that needs 33 bits. The top one is cut off, and 4 is left."
+
+[[step]]
+kind = "watch"
+title = "Four bytes for a billion numbers"
+text = "Now the same multiplication inside a `malloc`."
+program = "names"
+until = { line = 0 }
+notice = "`malloc` did its job. It was asked for 4 bytes, and it gave 4 bytes. The second number already lands outside. In 2002 this very mistake was in OpenSSH, the program that people use to log in to computers far away, and strangers could use it to run their own programs there."
+
+[[step]]
+kind = "write"
+title = "Ask before you multiply"
+text = '''
+`make` should give back space for `n` numbers, and `NULL` if there cannot be that many. Repair it.
+
+You cannot check the result of the multiplication, because by then it is too late. Think of a question about `n` that you can ask before.
+'''
+start = '''
+#include <stdio.h>
+#include <stdlib.h>
+
+int *make(unsigned int n) {
+    return malloc(n * 4);
+}
+
+int main(void) {
+    int *few = make(3);
+    printf("%d\n", few != NULL);
+    if (few != NULL) {
+        few[2] = 7;
+    }
+    free(few);
+
+    int *many = make(1073741825);
+    printf("%d\n", many == NULL);
+    free(many);
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+#include <stdlib.h>
+
+int *make(unsigned int n) {
+    if (n > 4294967295 / 4) {
+        return NULL;
+    }
+    return malloc(n * 4);
+}
+
+int main(void) {
+    int *few = make(3);
+    printf("%d\n", few != NULL);
+    if (few != NULL) {
+        few[2] = 7;
+    }
+    free(few);
+
+    int *many = make(1073741825);
+    printf("%d\n", many == NULL);
+    free(many);
+    return 0;
+}
+'''
+hints = [
+    "The largest `unsigned int` is 4294967295. How many numbers of 4 bytes fit into that?",
+    "Divide instead of multiplying. `n > 4294967295 / 4` can be asked without anything getting too large.",
+]
+note = "`calloc(n, 4)` asks this question for you, and that is the best reason to use it for lists. Any smaller limit is just as good, by the way. If nobody can need more than 1,000 answers, say so in the program."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "Three numbers are fine, a billion are not", kind = "prints", text = "1\n1" },
+    { name = "Never outside of the block", kind = "clean" },
+]
+
+[[source]]
+fact = "The multiplication in OpenSSH 3.3 that could wrap, so that the memory was too small and strangers could run their own code."
+from = "MITRE, CWE-190: Integer Overflow or Wraparound, and CVE-2002-0639"
+url = "https://cwe.mitre.org/data/definitions/190.html"
