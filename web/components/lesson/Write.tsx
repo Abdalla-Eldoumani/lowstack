@@ -1,0 +1,188 @@
+'use client'
+
+import { Board, Signals } from '@/components/Board'
+import { Editor } from '@/components/Editor'
+import { Icon } from '@/components/Icon'
+import { Rich } from '@/components/Rich'
+import { Moment, Timeline } from '@/components/Views'
+import type { Step } from '@/lib/course'
+import { checkSource, grade, type Inputs, type Lang, type Report } from '@/lib/engine'
+import { save, useSaved } from '@/lib/progress'
+import { useRun } from '@/lib/useMachine'
+import { useEffect, useState } from 'react'
+import { Frame } from './Frame'
+import { JobBar } from './JobBar'
+import css from './Lesson.module.css'
+import { useClock } from '@/lib/useClock'
+import { usePlay } from '@/lib/usePlay'
+
+interface Props {
+  /** Where the code is kept between visits. */
+  slot: string
+  step: Extract<Step, { kind: 'write' }>
+  lang: Lang
+  ready: boolean
+  focus: boolean
+  done: () => void
+}
+
+/** A program to change until it passes its checks. */
+export function Write({ slot, step: s, lang, ready, focus, done }: Props) {
+  const kept = useSaved().code[slot]
+  const source = kept ?? s.start
+  const [report, setReport] = useState<Report | null>(null)
+  const [tried, setTried] = useState(0)
+  const [hints, setHints] = useState(0)
+  const [solution, setSolution] = useState(false)
+  const [watching, setWatching] = useState<Inputs | null>(null)
+
+  const change = (text: string) => {
+    save((old) => ({ code: { ...old.code, [slot]: text } }))
+    setReport(null)
+    setWatching(null)
+  }
+  const check = () => {
+    if (!ready) return
+    setWatching(null)
+    setTried(tried + 1)
+    setReport(grade(source, s.exercise))
+  }
+
+  const passed = report?.passed === true
+  const good = report?.results.filter((r) => r.passed).length ?? 0
+  const failed = report?.results.find((r) => !r.passed)
+  const more = hints < s.hints.length
+  const help = passed
+    ? undefined
+    : more
+      ? { name: hints === 0 ? 'Give me a hint' : 'Another hint', act: () => setHints(hints + 1) }
+      : !solution && s.hints.length > 0 && tried > 0
+        ? { name: 'Show me a solution', act: () => setSolution(true) }
+        : undefined
+
+  const bar = !ready ? (
+    <JobBar job="Starting the machine." action="Run the checks" act={() => undefined} waiting />
+  ) : passed ? (
+    <JobBar mood="good" job="All checks pass." action="Continue" act={done} />
+  ) : report?.problem ? (
+    <JobBar mood="bad" job={`Line ${report.problem.line} does not make sense to the compiler yet.`} action="Run the checks" act={check} other={help} />
+  ) : report && failed ? (
+    <JobBar mood="bad" job={`${good} of ${report.results.length} checks pass. Look at the first one that does not.`} action="Run the checks" act={check} other={help} />
+  ) : (
+    <JobBar job="Change the program until every check passes." action="Run the checks" act={check} other={help} />
+  )
+
+  return (
+    <Frame
+      title={s.title}
+      text={s.text}
+      lang={lang}
+      focus={focus}
+      bar={bar}
+      actFirst
+      act={
+        <>
+          <Editor value={source} change={change} lang={lang} label="Your program" problem={report?.problem} send={check} />
+          {source !== s.start && (
+            <div>
+              <button type="button" className="quiet" onClick={() => change(s.start)}>
+                Start over with the first version
+              </button>
+            </div>
+          )}
+          {watching && <Replay source={source} lang={lang} inputs={watching} millis={s.exercise.millis ?? 0} checks={s.exercise.checks} />}
+        </>
+      }
+      read={
+        <>
+          <ul className={css.checks} aria-label="Checks">
+            {s.exercise.checks.map((c, i) => {
+              const r = report?.results[i]
+              return (
+                <li key={c.name} className={r ? (r.passed ? css.ok : css.no) : undefined}>
+                  {r ? <Icon name={r.passed ? 'check' : 'cross'} title={r.passed ? 'passes' : 'does not pass'} /> : <span className={css.empty} />}
+                  <div>
+                    {c.name}
+                    {r && !r.passed && (
+                      <>
+                        <p>{r.detail}</p>
+                        {r.open && (
+                          <button type="button" className="quiet" onClick={() => setWatching(r.open ?? null)}>
+                            Show me this run
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+          {passed && (
+            <div className={`${css.passed} prose`}>
+              <Rich text={s.note} lang={lang} />
+            </div>
+          )}
+          {hints > 0 && !passed && (
+            <ol className={css.hints} aria-label="Hints" aria-live="polite">
+              {s.hints.slice(0, hints).map((h) => (
+                <li key={h}>
+                  <Rich text={h} lang={lang} />
+                </li>
+              ))}
+            </ol>
+          )}
+          {solution && !passed && (
+            <div className="prose">
+              <p>One way to do it. Type it in rather than copying it, and stop at the line you would not have written.</p>
+              <Rich text={`\`\`\`\n${s.solution}\`\`\``} lang={lang} />
+            </div>
+          )}
+        </>
+      }
+    />
+  )
+}
+
+/** The run in which a check did not pass, to look at. */
+function Replay({ source, lang, inputs, millis, checks }: {
+  source: string
+  lang: Lang
+  inputs: Inputs
+  millis: number
+  checks: { kind: string; at?: [number, number][] }[]
+}) {
+  const { machine, wire } = useRun(true, source, lang, inputs, millis)
+  const total = machine?.overview.micros ?? 0
+  const board = machine?.overview.board === true && total > 5000
+  const { step, go } = usePlay(0)
+  const { at, start, running } = useClock(total)
+  useEffect(() => {
+    if (board) start()
+  }, [board, start])
+  if (!machine) return null
+  if (board) {
+    const events = inputs.events ?? []
+    return (
+      <>
+        <Board overview={machine.overview} events={events} at={at} />
+        <Signals overview={machine.overview} events={events} at={at} total={total} checks={checks.flatMap((c) => c.at?.map(([ms]) => ms) ?? [])} />
+        <p>The dashed lines are the moments at which the checks look at the lights.</p>
+        <div>
+          <button type="button" className="key small second" onClick={start} disabled={running}>
+            Run it again
+          </button>
+        </div>
+      </>
+    )
+  }
+  return (
+    <>
+      <Timeline machine={machine} step={step} go={go} wire={wire} />
+      <Moment machine={machine} step={step} wire={wire} />
+    </>
+  )
+}
+
+/** The first mistake in a program, for places that want to know before anything runs. */
+export const firstProblem = (source: string, lang: Lang) => checkSource(source, lang)
