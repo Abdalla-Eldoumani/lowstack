@@ -1,0 +1,99 @@
+[[drill]]
+id = "which-lamp"
+topic = "board"
+idea = "shift-multiplies"
+ask = { kind = "value", line = 3 }
+code = '''
+int main(void) {
+    int {{n}} = {{k}};
+    int lights = 1 << {{n}};
+    return lights;
+}
+'''
+fill = { n = ["lamp", "place"], k = ["3", "4", "5", "6"] }
+
+[[drill]]
+id = "one-more-lamp"
+topic = "board"
+idea = "shift-multiplies"
+ask = { kind = "value", line = 6 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    int lights = {{v}};
+    int lamp = {{k}};
+    lights = lights | 1 << lamp;
+    printf("%d\n", lights);
+    return 0;
+}
+'''
+fill = { v = ["1", "2", "3"], k = ["3", "4", "5"] }
+
+[[drill]]
+id = "is-the-button-down"
+topic = "board"
+idea = "bits-come-first"
+ask = { kind = "value", line = 5 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    int buttons = {{v}};
+    int answer = buttons & {{b}} {{t}} 0;
+    printf("%d\n", answer);
+    return 0;
+}
+'''
+fill = { v = ["1", "17", "33"], b = ["4", "2", "8"], t = ["==", "!="] }
+
+[[drill]]
+id = "the-other-way-round"
+topic = "board"
+idea = "hat-is-power"
+ask = { kind = "prints", line = 6 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    int lights = {{v}};
+    lights = lights ^ {{b}};
+    printf("%d\n", lights);
+    return 0;
+}
+'''
+fill = { v = ["5", "7", "3", "6"], b = ["2", "4"] }
+
+[[drill]]
+id = "all-but-one"
+topic = "board"
+idea = "bits-are-logic"
+ask = { kind = "prints", line = 6 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    int lights = {{v}};
+    lights = lights & ~{{b}};
+    printf("%d\n", lights);
+    return 0;
+}
+'''
+fill = { v = ["7", "15", "14"], b = ["1", "2", "4"] }
+
+[[drill]]
+id = "a-byte-from-the-sensor"
+topic = "board"
+idea = "bytes-are-positive"
+ask = { kind = "prints", line = 6 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    signed char degrees = {{v}};
+    int now = degrees + {{k}};
+    printf("%d\n", now);
+    return 0;
+}
+'''
+fill = { v = ["0xff", "0xf0", "200", "0x80"], k = ["0", "10"] }
