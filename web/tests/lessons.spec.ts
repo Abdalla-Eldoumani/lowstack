@@ -57,3 +57,36 @@ for (const lesson of course.lessons) {
     await accessible(page)
   })
 }
+
+test('nothing is lost that somebody does before the machine has arrived', async ({ page }) => {
+  let arrive = () => {}
+  await page.route('**/*.wasm', async (route) => {
+    await new Promise<void>((done) => (arrive = done))
+    await route.continue()
+  })
+  const now = page.getByRole('region', { name: 'What to do now' })
+
+  const [first] = course.lessons.find((l) => l.id === 'swap')?.step ?? []
+  if (first?.kind !== 'predict') throw new Error('this lesson no longer starts with a question')
+  await page.goto('/learn/swap/')
+  await expect(now).toContainText('write down what it prints')
+  await page.locator('main form input').fill(first.question.answer)
+  await now.getByRole('button', { name: 'Check my answer' }).click()
+  await expect(now).toContainText('Starting the machine.')
+  arrive()
+  await expect(now).toContainText('Right.')
+
+  await page.goto('/learn/one-line-at-a-time/')
+  await now.getByRole('button', { name: 'Run to the end' }).click()
+  await expect(now).toContainText('Starting the machine.')
+  arrive()
+  await expect(now).toContainText('Read what happened, then go on.')
+
+  await page.goto('/machine/')
+  await page.getByRole('button', { name: 'Run it', exact: true }).click()
+  const waiting = page.getByRole('button', { name: 'Starting the machine' })
+  await expect(waiting).toBeVisible()
+  arrive()
+  await expect(waiting).toBeHidden()
+  await expect(page.getByRole('heading', { name: 'What it did' })).toBeVisible()
+})
