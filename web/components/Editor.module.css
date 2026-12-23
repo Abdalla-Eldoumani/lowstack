@@ -15,7 +15,9 @@
 }
 .editor :global(.cm-scroller) {
   font-family: var(--recursive), ui-monospace, monospace;
-  font-variation-settings: 'MONO' 1, 'CASL' 0;
+  font-variation-settings:
+    'MONO' 1,
+    'CASL' 0;
   font-feature-settings: 'ss10', 'ss08';
   font-size: 0.95rem;
   line-height: 1.62;
@@ -64,7 +66,9 @@
   background: var(--shade);
   font-size: 1rem;
   font-weight: 650;
-  font-variation-settings: 'MONO' 0, 'CASL' 0.35;
+  font-variation-settings:
+    'MONO' 0,
+    'CASL' 0.35;
   line-height: 1.45;
   white-space: normal;
 }
