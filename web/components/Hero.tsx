@@ -4,6 +4,7 @@ import { mark, type Verdict } from '@/lib/engine'
 import { score } from '@/lib/progress'
 import { useEngine, useRun } from '@/lib/useMachine'
 import { usePlay } from '@/lib/usePlay'
+import { useWhenReady } from '@/lib/useWhenReady'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { Code } from './Code'
@@ -43,8 +44,7 @@ export function Hero() {
   const { step: played, go, playTo } = usePlay(0)
   const step = verdict ? Math.max(played, start) : start
 
-  const check = (e: React.FormEvent) => {
-    e.preventDefault()
+  const check = useWhenReady(ready, () => {
     if (!q || !machine) return
     if (!given.trim()) return setEmpty(true)
     const v = mark(q, given)
@@ -52,7 +52,7 @@ export function Hero() {
     score(v.right, v.idea?.id, [])
     go(start)
     playTo(machine.overview.steps)
-  }
+  })
 
   return (
     <div className={`page ${css.hero}`}>
@@ -98,7 +98,13 @@ export function Hero() {
             </div>
           ) : (
             <>
-              <form onSubmit={check} className={css.form}>
+              <form
+                className={css.form}
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  check()
+                }}
+              >
                 <label htmlFor="hero">Line 13 prints</label>
                 <div>
                   <input
