@@ -2,6 +2,7 @@ id = "thermostat"
 title = "On, off, on, off, on"
 minutes = 11
 can = "keep something at a steady value without wearing out the switch."
+terms = ["hysteresis", "feedback control", "on-off control"]
 after = ["noisy"]
 
 [programs]
