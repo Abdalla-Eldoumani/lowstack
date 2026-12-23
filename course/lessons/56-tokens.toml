@@ -2,6 +2,7 @@ id = "tokens"
 title = "Cutting text into words"
 minutes = 11
 can = "turn a line of text into numbers and signs, the first thing every compiler does."
+terms = ["lexer", "tokenizer", "lexical analysis", "compiler front end"]
 after = ["walk-text", "static"]
 
 [programs]
