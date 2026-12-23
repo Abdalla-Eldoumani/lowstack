@@ -133,7 +133,7 @@ impl Run {
             let v = self.reg(r);
             let obj = self.reg_obj(r);
             let plain = if obj != Obj::Nothing || r == SP { format!("{v:#06x}") } else { (v as i32).to_string() };
-            let written = self.flow.stores.iter().take_while(|s| (s.0 as usize) < k).any(|s| s.1 == t.at);
+            let written = self.flow.wrote(r, k);
             (plain, written, (v, obj))
         } else {
             let set = self.is_set(t.at, t.size);
