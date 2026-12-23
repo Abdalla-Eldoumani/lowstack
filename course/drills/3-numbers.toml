@@ -1,0 +1,222 @@
+[[drill]]
+id = "round-the-clock"
+topic = "numbers"
+idea = "never-wraps"
+ask = { kind = "prints", line = 7 }
+code = '''
+#include <stdio.h>
+#include <stdint.h>
+
+int main(void) {
+    {{t}} n = {{v}};
+    n = n + {{k}};
+    printf("%d\n", n);
+    return 0;
+}
+'''
+fill = { t = ["unsigned char", "uint8_t"], v = ["250", "255"], k = ["6", "10", "100"] }
+
+[[drill]]
+id = "too-big-for-a-char"
+topic = "numbers"
+idea = "never-wraps"
+ask = { kind = "prints", line = 6 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    signed char n = {{v}};
+    n = n + {{k}};
+    printf("%d\n", n);
+    return 0;
+}
+'''
+fill = { v = ["120", "127", "118"], k = ["10", "28", "50"] }
+
+[[drill]]
+id = "less-than-nothing"
+topic = "numbers"
+idea = "minus-is-small"
+ask = { kind = "prints", line = 6 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    int {{a}} = {{n}};
+    unsigned int {{b}} = {{m}};
+    printf("%s\n", {{a}} {{op}} {{b}} ? "true" : "false");
+    return 0;
+}
+'''
+fill = { a = ["x", "want"], b = ["y", "size"], n = ["-1", "-5"], m = ["0", "3", "100"], op = ["<", ">"] }
+
+[[drill]]
+id = "one-and-or-two"
+topic = "numbers"
+idea = "bits-are-logic"
+ask = { kind = "prints", line = 6 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    int a = {{n}};
+    int b = {{m}};
+    printf("%d\n", a {{op}} b);
+    return 0;
+}
+'''
+fill = { n = ["0b1100", "0b0110", "0b1010"], m = ["0b0110", "0b0011", "0b1001"], op = ["&", "|"] }
+
+[[drill]]
+id = "is-this-one-on"
+topic = "numbers"
+idea = "bits-are-logic"
+ask = { kind = "value", line = 4 }
+code = '''
+int main(void) {
+    int lamps = {{v}};
+    int on = 0;
+    on = lamps & (1 << {{i}});
+    return on;
+}
+'''
+fill = { v = ["0b111100", "0b101110", "0b001111"], i = ["2", "3"] }
+
+[[drill]]
+id = "seven-divided-by-two"
+topic = "numbers"
+idea = "keeps-fraction"
+ask = { kind = "prints", line = 6 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    int a = {{n}};
+    int b = {{m}};
+    printf("%d\n", a / b);
+    return 0;
+}
+'''
+fill = { n = ["7", "11", "19", "27"], m = ["2", "4"] }
+
+[[drill]]
+id = "what-is-left-over"
+topic = "numbers"
+idea = "remainder-is-quotient"
+ask = { kind = "prints", line = 6 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    int minutes = {{n}};
+    int {{a}} = {{m}};
+    printf("%d\n", minutes % {{a}});
+    return 0;
+}
+'''
+fill = { a = ["hour", "round"], n = ["135", "200", "250"], m = ["60", "45"] }
+
+[[drill]]
+id = "times-before-plus"
+topic = "numbers"
+idea = "left-to-right"
+ask = { kind = "prints", line = 7 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    int a = {{x}};
+    int b = {{y}};
+    int c = {{z}};
+    printf("%d\n", a + b {{op}} c);
+    return 0;
+}
+'''
+fill = { x = ["2", "10"], y = ["3", "8"], z = ["4", "2"], op = ["*", "/"] }
+
+[[drill]]
+id = "add-or-replace"
+topic = "numbers"
+idea = "adds-is-sets"
+ask = { kind = "prints", line = 7 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    int {{a}} = {{n}};
+    int step = {{m}};
+    {{a}} {{op}} step;
+    printf("%d\n", {{a}});
+    return 0;
+}
+'''
+fill = { a = ["total", "x"], n = ["10", "48"], m = ["3", "8"], op = ["+=", "-=", "*="] }
+
+[[drill]]
+id = "plus-plus-in-the-middle"
+topic = "numbers"
+idea = "new-value-first"
+ask = { kind = "prints", line = 6 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    int {{a}} = {{n}};
+    int got = {{a}}{{op}};
+    printf("%d %d\n", got, {{a}});
+    return 0;
+}
+'''
+fill = { a = ["x", "ticket"], n = ["5", "99"], op = ["++", "--"] }
+
+[[drill]]
+id = "bytes-of-a-number"
+topic = "numbers"
+idea = "big-end-first"
+ask = { kind = "prints", line = 6 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    int n = {{v}};
+    unsigned char *p = (unsigned char *)&n;
+    printf("%x\n", p[{{i}}]);
+    return 0;
+}
+'''
+fill = { v = ["0x11223344", "0xa1b2c3", "0x0f1e2d3c"], i = ["0", "1", "3"] }
+
+[[drill]]
+id = "how-many-rounds"
+topic = "numbers"
+idea = "one-too-many"
+ask = { kind = "times", line = 6 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    int n = 0;
+    for (int i = {{from}}; i {{op}} {{to}}; i++) {
+        n += i;
+    }
+    printf("%d\n", n);
+    return 0;
+}
+'''
+fill = { from = ["0", "1", "3"], op = ["<", "<="], to = ["5", "8", "10"] }
+
+[[drill]]
+id = "true-is-one"
+topic = "numbers"
+idea = "and-gives-value"
+ask = { kind = "value", line = 5 }
+code = '''
+int main(void) {
+    int a = {{n}};
+    int b = {{m}};
+    int r = 0;
+    r = a {{op}} b;
+    return r;
+}
+'''
+fill = { n = ["6", "12"], m = ["3", "8"], op = ["&&", "||"] }
