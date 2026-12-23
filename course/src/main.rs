@@ -1,8 +1,29 @@
 //! `cargo run -p lowstack-course -- web/content` checks the course and writes it as JSON.
 //! With `--show lesson` it prints that lesson's questions and answers for a person to read.
 
-use lowstack_course::{load, Step};
+use lowstack_course::{find, load, run, Lesson, Step, Stop};
+use lowstack_engine::machine::Inputs;
 use std::path::Path;
+
+/// What a student sees at the end of a watch step.
+fn watch(l: &Lesson, program: &str, from: Stop, until: Stop, inputs: &Inputs, millis: u32) {
+    let Ok(mut r) = run(&l.programs[program], l.lang, inputs, millis) else { return };
+    let a = if from.time == 0 { Some(0) } else { find(&r, from) };
+    let (Some(a), Some(b)) = (a, find(&r, until)) else { return };
+    let s = r.state(b);
+    println!("    steps {a} to {b} of {}, {:?}, {} us", r.steps.len() - 1, r.end, s.micros);
+    for f in &s.frames {
+        let vars: Vec<String> = f
+            .vars
+            .iter()
+            .map(|v| format!("{}={}@{:x}", v.name, v.cells.first().map_or("", |c| c.value.as_str()), v.addr))
+            .collect();
+        println!("    {}: {}", f.name, vars.join(" "));
+    }
+    let marks: Vec<String> = r.pins.iter().map(|(t, v)| format!("{}ms:{v:b}", t / 1000)).collect();
+    println!("    leds {}", marks.join(" "));
+    println!("    printed {:?}", String::from_utf8_lossy(&r.out[..s.printed as usize]));
+}
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -18,6 +39,11 @@ fn main() {
                         println!("    x {}  {}", w.text, w.idea.as_deref().unwrap_or(""));
                     }
                     println!("    {}", q.why);
+                }
+                if let Step::Watch { title, program, from, until, inputs, millis, .. } = s {
+                    println!("  {title}");
+                    let start = from.unwrap_or(Stop { line: until.line, time: 0 });
+                    watch(l, program, start, *until, inputs, *millis);
                 }
             }
         }
