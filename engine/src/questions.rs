@@ -4,9 +4,11 @@
 use crate::ast::{BinOp, Expr, EK};
 use crate::codegen::generate_as;
 use crate::findings::{count, ordinal, Level};
+use crate::float::show_real;
 use crate::ideas::{idea, Idea};
-use crate::isa::{Fmt, Op, REGS};
+use crate::isa::{Fmt, Op, F, REGS};
 use crate::machine::{End, Limits, Obj, Run};
+use crate::parser::{is_constant, loses};
 use crate::program::*;
 use crate::twist::{rewrite, TWISTS};
 use crate::types::Ty;
@@ -119,26 +121,26 @@ impl Question {
         }
         // Numbers in order are easier to scan, and give nothing away.
         if all.iter().all(|a| number(a).is_some()) {
-            all.sort_by_key(|a| number(a));
+            all.sort_by(|a, b| number(a).partial_cmp(&number(b)).expect("numbers have an order"));
         }
         all
     }
 }
 
-fn number(s: &str) -> Option<i64> {
+fn number(s: &str) -> Option<f64> {
     let s = s.trim().trim_start_matches("line ").trim();
     if let Some(c) = s.strip_prefix('\'').and_then(|s| s.strip_suffix('\'')) {
         return Some(match c {
-            "\\0" => 0,
-            "\\n" => 10,
-            "\\t" => 9,
-            _ => c.bytes().next().filter(|_| c.len() == 1)? as i64,
+            "\\0" => 0.0,
+            "\\n" => 10.0,
+            "\\t" => 9.0,
+            _ => c.bytes().next().filter(|_| c.len() == 1)? as f64,
         });
     }
     let (neg, d) = s.strip_prefix('-').map_or((false, s), |d| (true, d));
     let v = match d.strip_prefix("0x").or(d.strip_prefix("0X")) {
-        Some(h) => i64::from_str_radix(h, 16).ok()?,
-        None => d.parse().ok()?,
+        Some(h) => i64::from_str_radix(h, 16).ok()? as f64,
+        None => d.parse().ok().filter(|_| d.starts_with(|c: char| c.is_ascii_digit() || c == '.'))?,
     };
     Some(if neg { -v } else { v })
 }
@@ -301,7 +303,9 @@ impl Run {
 
     fn make(&mut self, kind: Kind, k: usize, name: &str) -> Option<Question> {
         let p = self.point(k)?;
-        if p.kind == PointKind::Resume {
+        // Where C leaves the order open there is no right answer to ask for.
+        let open = self.p.unit.as_ref().is_some_and(|u| u.open.contains(&p.span.line));
+        if p.kind == PointKind::Resume || open {
             return None;
         }
         self.seek(k);
@@ -344,7 +348,7 @@ impl Run {
 
     fn value(&mut self, k: usize) -> Option<Question> {
         let (lhs, rhs) = self.stored(k)?;
-        if !lhs.ty.is_int() || rhs.is_some_and(|r| crate::parser::fold(r).is_some()) {
+        if !lhs.ty.is_num() || rhs.is_some_and(|r| is_constant(r) && !loses(r)) {
             return None;
         }
         let (ty, sp) = (lhs.ty.clone(), lhs.sp);
@@ -365,17 +369,25 @@ impl Run {
             "counts-from-one",
             "new-value-first",
             "keeps-fraction",
+            "tenth-is-exact",
+            "cast-rounds",
             "left-to-right",
             "address-for-value",
             "value-for-address",
             "minus-is-small",
             "bits-are-logic",
+            "hat-is-power",
             "and-gives-value",
             "digit-is-number",
             "remainder-is-quotient",
             "shift-multiplies",
         ] {
             let source = rhs.as_ref().unwrap_or(&whole);
+            if ty.is_real() {
+                let v = self.eval_real(source, Some(id)).filter(|v| v.abs() < 1e6 && !counts);
+                guesses.extend(v.map(|v| (show_real(v, ty == Ty::Float), id)));
+                continue;
+            }
             // A stray read can give any number at all, and an absurd one is no temptation.
             if let Some(v) = self.eval(source, Some(id)).filter(|v| v.abs() < 100_000 && !counts) {
                 let text = if id == "address-for-value" && self.eval(source, None) != Some(v) && v > 0x5fff {
@@ -387,18 +399,16 @@ impl Run {
             }
         }
         if let (EK::AssignOp { rhs, .. }, None) = (&whole.k, &rhs) {
-            if let Some(v) = self.eval(rhs, None) {
-                guesses.push((show_value(&ty, v as u32), "adds-is-sets"));
-            }
+            guesses.extend(self.written(rhs, &ty).map(|t| (t, "adds-is-sets")));
         }
-        if ty.size(&self.p.structs) < 4 {
+        if ty.is_int() && ty.size(&self.p.structs) < 4 {
             let step = if let EK::IncDec { delta, post: true, .. } = whole.k { delta as i64 } else { 0 };
             if let Some(v) = self.eval(rhs.as_ref().unwrap_or(&whole), Some("never-wraps")) {
                 guesses.push(((v + step).to_string(), "never-wraps"));
             }
         }
         let facts = self.facts(rhs.as_ref().unwrap_or(&whole));
-        let plain = self.eval(rhs.as_ref().unwrap_or(&whole), None).map(|v| show_value(&ty, v as u32));
+        let plain = self.written(rhs.as_ref().unwrap_or(&whole), &ty);
         let called = rhs
             .as_ref()
             .map(strip_cast)
@@ -407,6 +417,10 @@ impl Run {
         let end = self.finish(k);
         self.seek(end);
         let answer = self.show(&ty, at);
+        // Nobody works out sixteen digits by hand.
+        if ty.is_real() && !short(&answer) {
+            return None;
+        }
         let mut o = Options::new(answer.clone());
         // Side effects can make an expression do more than `eval` follows. Then its guesses mean nothing.
         let followed = plain.as_ref() == Some(&answer) || counts;
@@ -421,6 +435,10 @@ impl Run {
         if let Ok(v) = answer.parse::<i64>() {
             for d in [1, -1, 2] {
                 o.add((v + d).to_string(), "");
+            }
+        } else if let (true, Ok(v)) = (ty.is_real(), answer.parse::<f64>()) {
+            for v in [v.trunc(), v * 2.0, v + 1.0, v - 0.5] {
+                o.add(show_real(v, ty == Ty::Float), "");
             }
         }
         if blank
@@ -475,7 +493,7 @@ impl Run {
                 }
                 let Some(at) = self.address_of(e) else { return };
                 let size = e.ty.size(&self.p.structs);
-                if e.ty.is_int() && self.is_set(at, size) {
+                if e.ty.is_num() && self.is_set(at, size) {
                     let t = self.p.text(e.sp).to_string();
                     if !out.iter().any(|o| o.0 == t) {
                         out.push((t, self.show(&e.ty, at)));
@@ -631,8 +649,8 @@ impl Run {
             let arg = strip_cast(a);
             // Either the variable itself, or its address.
             let (var, by_address) = match &arg.k {
-                EK::Local(_) if arg.ty.is_int() => (arg.clone(), false),
-                EK::Addr(x) if matches!(x.k, EK::Local(_)) && x.ty.is_int() => ((**x).clone(), true),
+                EK::Local(_) if arg.ty.is_num() => (arg.clone(), false),
+                EK::Addr(x) if matches!(x.k, EK::Local(_)) && x.ty.is_num() => ((**x).clone(), true),
                 _ => continue,
             };
             let name = self.p.text(var.sp).to_string();
@@ -650,6 +668,9 @@ impl Run {
             let end = self.finish(k);
             self.seek(end);
             let answer = self.show(&var.ty, at);
+            if [&before, &copy, &answer].iter().any(|t| !short(t)) {
+                continue;
+            }
             // Nothing to get wrong if the function leaves its copy alone.
             if !by_address && copy == before || by_address && answer == before {
                 continue;
@@ -661,7 +682,7 @@ impl Run {
                 o.add(copy.clone(), "by-reference");
             }
             for q in args.iter().map(strip_cast) {
-                if let (EK::Local(_), true) = (&q.k, q.ty.is_int()) {
+                if let (EK::Local(_), true) = (&q.k, q.ty.is_num()) {
                     let v = self.address_of(q).map(|a| self.show(&q.ty, a)).unwrap_or_default();
                     o.add(v, if by_address { "" } else { "by-reference" });
                 }
@@ -720,6 +741,19 @@ impl Run {
         for (_, t) in mine.iter().filter(|p| p.0 == line) {
             o.add(t, "");
         }
+        // The other end of `x == y ? "yes" : "no"`.
+        for a in &args[1..] {
+            if let EK::Cond(_, x, y) = &a.k {
+                if let (Some(x), Some(y)) = (self.literal(x), self.literal(y)) {
+                    let (is, other) = if out.contains(&x) { (x, y) } else { (y, x) };
+                    o.add(out.replacen(&is, &other, 1), "");
+                }
+            }
+        }
+        if let (true, Ok(v)) = (o.wrong.is_empty(), out.parse::<i64>()) {
+            o.add((v - 1).to_string(), "");
+            o.add((v + 1).to_string(), "");
+        }
         let facts = self.facts_of(&args[1..]);
         if o.wrong.is_empty() && facts.is_empty() {
             return None;
@@ -737,6 +771,18 @@ impl Run {
             answer: out,
             wrong: o.done(),
         })
+    }
+
+    /// A text that stands in the program as it is.
+    fn literal(&self, e: &Expr) -> Option<String> {
+        match &e.k {
+            EK::Decay(x) => self.literal(x),
+            EK::Str(i) => {
+                let s = self.p.unit.as_ref()?.strings.get(*i)?;
+                Some(String::from_utf8_lossy(s).trim_end_matches('\0').to_string()).filter(|s| !s.is_empty())
+            }
+            _ => None,
+        }
     }
 
     fn text_of_step(&self, k: usize) -> String {
@@ -1029,6 +1075,8 @@ impl Run {
                     "call-is-a-line"
                 } else if self.p.lang == Lang::Asm {
                     "branch-inverted"
+                } else if self.steps[k].taken == Some(false) && self.nearly(k) {
+                    "tenth-is-exact"
                 } else {
                     ""
                 },
@@ -1054,6 +1102,13 @@ impl Run {
             wrong: o.done(),
             why,
         })
+    }
+
+    /// Whether a condition would come out the other way if a double held 0.1 exactly.
+    fn nearly(&self, k: usize) -> bool {
+        let Some(e) = self.p.exprs.get(&(self.steps[k].point as usize)) else { return false };
+        let truth = |idea| self.eval(e, idea).map(|v| v != 0);
+        matches!((truth(None), truth(Some("tenth-is-exact"))), (Some(a), Some(b)) if a != b)
     }
 
     /// `ret` goes where ra says, which is not always where its author thinks.
@@ -1174,7 +1229,11 @@ impl Run {
             self.p.meta[((self.steps[k].pc - TEXT) / 4) as usize + 1].make != Make::Nothing && ins.op == Op::Lui;
         if ins.rd == 0
             || ins.rd == crate::isa::RA
-            || matches!(ins.fmt(), Fmt::Branch | Fmt::Store | Fmt::Sys | Fmt::J | Fmt::Jalr)
+            || ins.writes() >= F
+            || matches!(
+                ins.fmt(),
+                Fmt::Branch | Fmt::Store | Fmt::FStore | Fmt::Sys | Fmt::J | Fmt::Jalr | Fmt::XF | Fmt::XFF
+            )
             || ins.op == Op::Addi && ins.rs1 == 0
             || ins.op == Op::Lui && !is_la
         {
@@ -1474,6 +1533,15 @@ impl Run {
             EK::Neg(x) => -ev(x)?,
             EK::BitNot(x) => !ev(x)?,
             EK::LogNot(x) => (ev(x)? == 0) as i64,
+            EK::Cast(x) if x.ty.is_real() => {
+                let v = self.eval_real(x, idea)?;
+                let v = match idea {
+                    Some("cast-rounds") => v.round(),
+                    Some("tenth-is-exact") => (v as f32).trunc() as f64,
+                    _ => v.trunc(),
+                };
+                Some(v).filter(|v| (-2147483648.0..=4294967295.0).contains(v))? as i64
+            }
             EK::Cast(x) => {
                 let v = ev(x)?;
                 if is("never-wraps") {
@@ -1543,13 +1611,26 @@ impl Run {
                     v + *delta as i64
                 }
             }
+            EK::AssignOp { calc, .. } if calc.is_real() => self.eval_real(e, idea)?.trunc() as i64,
             EK::AssignOp { op, lhs, rhs, .. } => self.arith(*op, ev(lhs)?, ev(rhs)?, lhs.ty.is_unsigned(), idea)?,
+            EK::Bin(op, a, b) if a.ty.is_real() => {
+                let (x, y) = (self.eval_real(a, idea)?, self.eval_real(b, idea)?);
+                let (x, y) = if is("tenth-is-exact") { (x as f32 as f64, y as f32 as f64) } else { (x, y) };
+                (match op {
+                    BinOp::Lt => x < y,
+                    BinOp::Le => x <= y,
+                    BinOp::Gt => x > y,
+                    BinOp::Ge => x >= y,
+                    BinOp::Eq => x == y,
+                    _ => x != y,
+                }) as i64
+            }
             EK::Bin(op, a, b) => {
                 // a + b * c, taken in the order it is written.
                 if let (true, BinOp::Add | BinOp::Sub, EK::Bin(inner @ (BinOp::Mul | BinOp::Div | BinOp::Rem), x, y)) =
                     (is("left-to-right"), op, &b.k)
                 {
-                    if !self.p.text(b.sp).starts_with('(') {
+                    if !self.grouped(b) {
                         let first = self.arith(*op, ev(a)?, ev(x)?, false, None)?;
                         return self.arith(*inner, first, ev(y)?, false, None);
                     }
@@ -1559,6 +1640,71 @@ impl Run {
             _ => return None,
         };
         Some(v)
+    }
+
+    fn grouped(&self, e: &Expr) -> bool {
+        self.p.unit.as_ref().is_some_and(|u| u.grouped.contains(&e.sp))
+    }
+
+    /// The same for a number with a fraction. A whole number is taken as one.
+    fn eval_real(&self, e: &Expr, idea: Option<&str>) -> Option<f64> {
+        if !e.ty.is_real() {
+            if let (Some("keeps-fraction"), EK::Bin(op, a, b)) = (idea, &e.k) {
+                if matches!(op, BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div) && e.ty.is_int() {
+                    return real_arith(*op, self.eval_real(a, idea)?, self.eval_real(b, idea)?);
+                }
+            }
+            return self.eval(e, idea).map(|v| v as f64);
+        }
+        let ev = |x: &Expr| self.eval_real(x, idea);
+        let v = match &e.k {
+            EK::Real(v) => *v,
+            EK::Local(_) | EK::Global(_) | EK::Member(..) | EK::Deref(_) => {
+                let at = self.address_with(e, idea)?;
+                if !self.is_set(at, e.ty.size(&self.p.structs)) {
+                    return None;
+                }
+                match e.ty {
+                    Ty::Float => f32::from_bits(self.peek(at, 4)) as f64,
+                    _ => f64::from_bits(self.peek_wide(at)),
+                }
+            }
+            EK::Neg(x) => -ev(x)?,
+            EK::Cast(x) => ev(x)?,
+            EK::Cond(c, x, y) => {
+                if self.eval(c, idea)? != 0 {
+                    ev(x)?
+                } else {
+                    ev(y)?
+                }
+            }
+            EK::AssignOp { op, lhs, rhs, .. } => real_arith(*op, ev(lhs)?, ev(rhs)?)?,
+            EK::IncDec { lhs, delta, post } => {
+                let by = if *post && idea != Some("new-value-first") { 0.0 } else { *delta as f64 };
+                self.eval_real(lhs, None)? + by
+            }
+            EK::Bin(op, a, b) => {
+                if let (Some("left-to-right"), BinOp::Add | BinOp::Sub, EK::Bin(inner, x, y)) = (idea, op, &b.k) {
+                    if matches!(inner, BinOp::Mul | BinOp::Div) && !self.grouped(b) {
+                        return real_arith(*inner, real_arith(*op, ev(a)?, ev(x)?)?, ev(y)?);
+                    }
+                }
+                real_arith(*op, ev(a)?, ev(b)?)?
+            }
+            _ => return None,
+        };
+        Some(if e.ty == Ty::Float { v as f32 as f64 } else { v }).filter(|v| v.is_finite())
+    }
+
+    /// The value of an expression as a variable of type `ty` shows it.
+    fn written(&self, e: &Expr, ty: &Ty) -> Option<String> {
+        if ty.is_real() {
+            self.eval_real(e, None).map(|v| show_real(v, *ty == Ty::Float))
+        } else if e.ty.is_real() {
+            self.eval_real(e, None).map(|v| show_value(ty, v.trunc() as i64 as u32))
+        } else {
+            self.eval(e, None).map(|v| show_value(ty, v as u32))
+        }
     }
 
     fn arith(&self, op: BinOp, a: i64, b: i64, unsigned: bool, idea: Option<&str>) -> Option<i64> {
@@ -1583,6 +1729,7 @@ impl Run {
             BinOp::Or if is("bits-are-logic") => (a != 0 || b != 0) as i64,
             BinOp::And => a & b,
             BinOp::Or => a | b,
+            BinOp::Xor if is("hat-is-power") => a.checked_pow(u32::try_from(b).ok()?)?,
             BinOp::Xor => a ^ b,
             BinOp::Shl if is("shift-multiplies") => a * b,
             BinOp::Shl => a << (b & 31),
@@ -1596,6 +1743,21 @@ impl Run {
         };
         Some(if unsigned { v as u32 as i64 } else { v as i32 as i64 })
     }
+}
+
+fn real_arith(op: BinOp, a: f64, b: f64) -> Option<f64> {
+    Some(match op {
+        BinOp::Add => a + b,
+        BinOp::Sub => a - b,
+        BinOp::Mul => a * b,
+        BinOp::Div => a / b,
+        _ => return None,
+    })
+}
+
+/// A number that somebody can work out and type.
+fn short(s: &str) -> bool {
+    s.starts_with("0x") || !s.contains('e') && s.split_once('.').is_none_or(|(_, after)| after.len() <= 3)
 }
 
 /// A place in a sentence. Its name is code, and the words around the name are not.
