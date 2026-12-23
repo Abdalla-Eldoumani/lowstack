@@ -184,6 +184,9 @@ void reverse(int *a, int n) {
   await write(student, 'Your program', functions.replace('(double)sum', 'sum'))
   await student.getByRole('button', { name: 'Try the checks' }).click()
   await expect(student.getByText('mean({7, 8, 9, 6}, 4) should give 7.5, and gives 7.0.')).toBeVisible()
+  await expect(
+    student.getByText(/2 of 3 checks in the list pass. The first one that does not is “.*”. Nothing handed in yet./),
+  ).toBeVisible()
   await expect(student.getByText('reverse({1, 2, 3}, 3) leaves {3, 2, 1}')).toBeVisible()
   await write(student, 'Your program', functions)
   await student.getByRole('button', { name: 'Hand in' }).click()
