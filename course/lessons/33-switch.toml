@@ -2,6 +2,7 @@ id = "switch"
 title = "Jumping into the middle"
 minutes = 9
 can = "read a `switch` that falls through, and choose between `break` and `continue`."
+terms = ["switch and case", "fall-through", "break and continue", "loops"]
 ideas = ["case-stops", "break-is-continue"]
 after = ["conditions"]
 
