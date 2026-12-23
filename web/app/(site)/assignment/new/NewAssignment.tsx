@@ -12,7 +12,9 @@ import { useSearchParams } from 'next/navigation'
 import { useId, useState } from 'react'
 
 export interface Task {
-  from: string
+  /** Where it stands in the list. */
+  group: string
+  name: string
   title: string
   text: string
   start: string
@@ -153,13 +155,23 @@ function Form({ tasks }: { tasks: Task[] }) {
           <label htmlFor={`${id}k`}>Begin with</label>
           <select id={`${id}k`} className="field" value={picked} onChange={(e) => pick(Number(e.target.value))}>
             <option value={-1}>my own task</option>
-            {tasks.map((t, i) => (
-              <option key={i} value={i}>
-                {t.from}: {t.title}
-              </option>
+            {[...new Set(tasks.map((t) => t.group))].map((group) => (
+              <optgroup key={group} label={group}>
+                {tasks.map(
+                  (t, i) =>
+                    t.group === group && (
+                      <option key={i} value={i}>
+                        {t.name}
+                      </option>
+                    ),
+                )}
+              </optgroup>
             ))}
           </select>
-          <small>A task from the lessons comes with its description and its checks. You can change the text.</small>
+          <small>
+            {tasks.length} tasks come with a description and checks, and you can change the text. Our solutions to them are on this site, so
+            give marks for the questions about the code rather than for the code.
+          </small>
         </div>
         <div>
           <label htmlFor={`${id}t`}>Title</label>
