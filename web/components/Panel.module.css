@@ -15,12 +15,16 @@
   font-weight: 760;
 }
 .aside {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s4);
   color: var(--soft);
   font-size: 0.9rem;
 }
 /* An opened explanation takes the whole line under the name. */
 .aside:has([open]) {
   flex-basis: 100%;
+  min-width: 0;
 }
 .body {
   padding-block: var(--s2) var(--s4);
