@@ -71,9 +71,8 @@ pub enum Step {
         /// Show the machine about to run this line.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         at: Option<Stop>,
-        /// A memory address, a table, a wire: a named drawing.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        figure: Option<String>,
+        #[serde(default)]
+        panel: Panel,
     },
     Predict {
         title: String,
@@ -98,6 +97,8 @@ pub enum Step {
         inputs: Inputs,
         #[serde(default)]
         millis: u32,
+        #[serde(default)]
+        panel: Panel,
     },
     Write {
         title: String,
@@ -117,6 +118,20 @@ pub enum Step {
         text: String,
         count: usize,
     },
+}
+
+/// What to show beside the code and the variables.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Panel {
+    #[default]
+    None,
+    /// The instructions the compiler made of each line.
+    Assembly,
+    /// Every number switch by switch.
+    Bits,
+    /// The bytes themselves.
+    Bytes,
 }
 
 /// The moment a line is about to run for the `time`th time. Line 0 is the end of the program.
@@ -307,7 +322,7 @@ impl Lesson {
         for code in self.programs.values_mut() {
             *code = trimmed(code);
         }
-        let mut last_solution: Option<(String, Lang)> = None;
+        let mut last_solution: Option<(String, Lang, Inputs)> = None;
         let programs = self.programs.clone();
         let lang = self.lang;
         let get = |name: &str| programs.get(name).cloned().ok_or(format!("there is no program {name}"));
@@ -356,6 +371,7 @@ impl Lesson {
                 }
                 Step::Write { start, solution, exercise, hints, open, .. } => {
                     (*start, *solution) = (trimmed(start), trimmed(solution));
+                    exercise.inputs.trial = exercise.first_call();
                     let good = grade(solution, exercise);
                     if let Some(p) = &good.problem {
                         say(format!("the solution does not build: line {}: {}", p.line, p.message));
@@ -373,11 +389,11 @@ impl Lesson {
                     if hints.is_empty() && !*open {
                         say("it has no hints".into());
                     }
-                    last_solution = Some((solution.clone(), exercise.lang));
+                    last_solution = Some((solution.clone(), exercise.lang, exercise.inputs.clone()));
                 }
                 Step::Own { count, .. } => match &last_solution {
                     None => say("there is no program of the student's own before this".into()),
-                    Some((c, lang)) => match run(c, *lang, &Inputs::default(), 0) {
+                    Some((c, lang, inputs)) => match run(c, *lang, inputs, 0) {
                         Err(e) => say(e),
                         Ok(mut r) => {
                             let k = (0..4).map(|s| r.quiz(s, *count).len()).min().unwrap_or(0);
