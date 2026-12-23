@@ -1,0 +1,179 @@
+[[problem]]
+id = "the-larger-one"
+topic = "assembly"
+level = 1
+title = "The larger of two"
+text = '''
+Two numbers arrive in `a0` and `a1`. Leave the larger one in `a0`.
+'''
+start = '''
+    .text
+larger:
+    ret
+'''
+solution = '''
+    .text
+larger:
+    bge  a0, a1, done
+    mv   a0, a1
+done:
+    ret
+'''
+hints = ["If `a0` is the larger one, there is nothing to do. Jump over the line that copies `a1`."]
+[problem.exercise]
+lang = "asm"
+checks = [
+    { name = "The second is larger", kind = "returns", call = { name = "larger", args = [3, 8] }, value = 8 },
+    { name = "The first is larger", kind = "returns", call = { name = "larger", args = [9, 2] }, value = 9 },
+    { name = "Below zero", kind = "returns", call = { name = "larger", args = [-7, -3] }, value = -3 },
+]
+
+[[problem]]
+id = "without-a-sign"
+topic = "assembly"
+level = 1
+title = "Without the minus"
+text = '''
+If the number in `a0` is below zero, turn it into the positive one. Otherwise leave it as it is.
+'''
+start = '''
+    .text
+distance:
+    neg  a0, a0
+    ret
+'''
+solution = '''
+    .text
+distance:
+    bgez a0, done
+    neg  a0, a0
+done:
+    ret
+'''
+hints = ["`bgez` jumps if a number is greater than or equal to zero."]
+[problem.exercise]
+lang = "asm"
+checks = [
+    { name = "Below zero", kind = "returns", call = { name = "distance", args = [-12] }, value = 12 },
+    { name = "Above zero", kind = "returns", call = { name = "distance", args = [5] }, value = 5 },
+    { name = "Zero", kind = "returns", call = { name = "distance", args = [0] }, value = 0 },
+]
+
+[[problem]]
+id = "one-to-n"
+topic = "assembly"
+level = 2
+title = "One plus two plus three"
+text = '''
+`a0` holds `n`. Leave 1 + 2 + ... + `n` in it. For 0 the answer is 0. Do it with a loop.
+'''
+start = '''
+    .text
+up_to:
+    ret
+'''
+solution = '''
+    .text
+up_to:
+    li   t0, 0
+next:
+    beqz a0, done
+    add  t0, t0, a0
+    addi a0, a0, -1
+    j    next
+done:
+    mv   a0, t0
+    ret
+'''
+hints = [
+    "Count `a0` down to 0, and add it to another register in every round.",
+    "Test at the top of the loop, so that nothing happens for 0. Copy the sum to `a0` at the end.",
+]
+[problem.exercise]
+lang = "asm"
+checks = [
+    { name = "Up to 4", kind = "returns", call = { name = "up_to", args = [4] }, value = 10 },
+    { name = "Up to 100", kind = "returns", call = { name = "up_to", args = [100] }, value = 5050 },
+    { name = "Up to 0", kind = "returns", call = { name = "up_to", args = [0] }, value = 0 },
+]
+
+[[problem]]
+id = "how-long-in-assembly"
+topic = "assembly"
+level = 2
+title = "strlen, by hand"
+text = '''
+`a0` is the address of a text. Leave its length in `a0`, without the zero at the end.
+'''
+start = '''
+    .text
+length:
+    ret
+'''
+solution = '''
+    .text
+length:
+    mv   t0, a0
+next:
+    lbu  t1, 0(t0)
+    beqz t1, done
+    addi t0, t0, 1
+    j    next
+done:
+    sub  a0, t0, a0
+    ret
+'''
+hints = [
+    "A letter is one byte, so load it with `lbu` and go on by 1, not by 4.",
+    "Keep the address of the beginning. The length is the distance between where you stopped and where you started.",
+]
+[problem.exercise]
+lang = "asm"
+checks = [
+    { name = "Seven letters", kind = "returns", call = { name = "length", args = ["Calgary"] }, value = 7 },
+    { name = "An empty text", kind = "returns", call = { name = "length", args = [""] }, value = 0 },
+    { name = "Never outside of the text", kind = "clean" },
+]
+
+[[problem]]
+id = "how-many-are-odd"
+topic = "assembly"
+level = 3
+title = "How many are odd?"
+text = '''
+`a0` is the address of an array of `int`s and `a1` says how many there are. Leave the number of odd ones in `a0`.
+'''
+start = '''
+    .text
+odd:
+    li   a0, 0
+    ret
+'''
+solution = '''
+    .text
+odd:
+    li   t0, 0
+next:
+    beqz a1, done
+    lw   t1, 0(a0)
+    andi t1, t1, 1
+    add  t0, t0, t1
+    addi a0, a0, 4
+    addi a1, a1, -1
+    j    next
+done:
+    mv   a0, t0
+    ret
+'''
+hints = [
+    "The lowest bit of an odd number is 1. After `andi t1, t1, 1` you can simply add it up, without a branch.",
+    "In every round `a0` moves on by 4 bytes, and `a1` goes down by 1.",
+]
+[problem.exercise]
+lang = "asm"
+checks = [
+    { name = "Three of five", kind = "returns", call = { name = "odd", args = [[3, 8, 5, 6, 1], 5] }, value = 3 },
+    { name = "Below zero counts too", kind = "returns", call = { name = "odd", args = [[-3, -4], 2] }, value = 1 },
+    { name = "No numbers at all", kind = "returns", call = { name = "odd", args = [[7], 0] }, value = 0 },
+    { name = "Never outside of the array", kind = "clean" },
+]
