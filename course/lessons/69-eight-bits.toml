@@ -1,0 +1,108 @@
+id = "eight-bits"
+title = "A quarter of the memory"
+minutes = 11
+can = "store numbers with a fraction in single bytes, and say how much is lost."
+after = ["fractions", "small-numbers"]
+
+[programs]
+steps = '''
+#include <stdio.h>
+
+int main(void) {
+    float scale = 0.01f;
+    float weight = 0.734f;
+    signed char small = weight / scale + 0.5f;
+    float back = small * scale;
+    printf("%d %.3f\n", small, back);
+    return 0;
+}
+'''
+outside = '''
+#include <stdio.h>
+
+int main(void) {
+    float scale = 0.01f;
+    float weight = 1.5f;
+    int steps = weight / scale + 0.5f;
+    signed char small = steps;
+    printf("%d %d\n", steps, small);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "Seven billion numbers"
+text = '''
+A language model of a middling size has seven billion weights. As `float`s they take 4 bytes each, so 28 billion bytes, and for every single word that it writes, nearly all of them have to come out of memory once.
+
+If a weight took only one byte, the model would need a quarter of the room, and it could answer up to four times as fast. The multiplications are not what it waits for. Memory is.
+
+So how do you get 0.734 into a byte that can only hold whole numbers from -128 to 127?
+'''
+
+[[step]]
+kind = "watch"
+title = "Count in small steps"
+text = "Choose a small step, for example 0.01, and store how many of those steps the number is long. The step is called the scale."
+program = "steps"
+until = { line = 0 }
+notice = "0.734 is stored as 73 and comes back as 0.730. The mistake can never be more than half a step. The `0.5f` is there because turning a fraction into a whole number cuts it off, and we want to round."
+
+[[step]]
+kind = "predict"
+title = "Too long for a byte"
+text = "The same scale, and a larger weight. What is printed?"
+program = "outside"
+ask = { kind = "prints", line = 8 }
+note = "150 does not fit into a signed byte, and what is left of it is -106. A weight that said yes as loudly as it could now says no. This is much worse than being off by a little."
+
+[[step]]
+kind = "write"
+title = "Stop at the end"
+text = '''
+Write `pack`. It turns a weight into the nearest number of steps. If that would be more than 127, it gives 127, and if it would be less than -127, it gives -127.
+
+Weights can be negative. For those, take away the half instead of adding it.
+'''
+start = '''
+int pack(float weight, float scale) {
+    return weight / scale;
+}
+'''
+solution = '''
+int pack(float weight, float scale) {
+    float steps = weight / scale;
+    if (steps > 127) {
+        return 127;
+    }
+    if (steps < -127) {
+        return -127;
+    }
+    if (steps < 0) {
+        return steps - 0.5f;
+    }
+    return steps + 0.5f;
+}
+'''
+hints = [
+    "Work out `weight / scale` once, as a `float`, and look at that.",
+    "Check the two ends first. After that you only have to round.",
+    "-73.4 minus a half is -73.9, and cutting off the fraction leaves -73. Adding a half would give -72.",
+]
+note = "Everything that is larger than the byte can say now becomes the largest number there is, which is called clamping. The art lies in choosing the scale: large enough that few weights have to be clamped, and small enough that the steps are fine."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "Rounds up", kind = "returns", call = { name = "pack", args = [0.737, 0.01] }, value = 74 },
+    { name = "Rounds down", kind = "returns", call = { name = "pack", args = [0.734, 0.01] }, value = 73 },
+    { name = "Rounds below zero", kind = "returns", call = { name = "pack", args = [-0.734, 0.01] }, value = -73 },
+    { name = "Stops at 127", kind = "returns", call = { name = "pack", args = [1.5, 0.01] }, value = 127 },
+    { name = "Stops at -127", kind = "returns", call = { name = "pack", args = [-20.0, 0.01] }, value = -127 },
+]
+
+[[source]]
+fact = "A network can work with whole numbers of 8 bits and a scale, with little loss."
+from = "B. Jacob and others, Quantization and Training of Neural Networks for Efficient Integer-Arithmetic-Only Inference, 2017"
+url = "https://arxiv.org/abs/1712.05877"
