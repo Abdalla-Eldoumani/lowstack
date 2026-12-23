@@ -2,6 +2,7 @@ id = "static"
 title = "A variable that remembers"
 minutes = 8
 can = "say how long a variable lives, and use `static` to keep something between two calls."
+terms = ["static variables", "global variables", "storage duration"]
 ideas = ["starts-fresh"]
 after = ["frames"]
 
