@@ -6,7 +6,7 @@ use crate::libc;
 use crate::types::*;
 use crate::Problem;
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 type R<T> = Result<T, Problem>;
 
@@ -481,7 +481,7 @@ impl Parser {
         if self.is("(") {
             self.pos += 1;
             let (params, variadic) = self.params()?;
-            return Ok(Ty::Func(Rc::new(FnTy {
+            return Ok(Ty::Func(Arc::new(FnTy {
                 ret: base,
                 params: params.into_iter().map(|p| p.ty).collect(),
                 variadic,
@@ -660,7 +660,7 @@ impl Parser {
         if matches!(ret, Ty::Array(..)) {
             return self.err(nsp, "A function cannot return an array.");
         }
-        let ty = Ty::Func(Rc::new(FnTy {
+        let ty = Ty::Func(Arc::new(FnTy {
             ret: ret.clone(),
             params: params.iter().map(|p| p.ty.clone()).collect(),
             variadic: false,
