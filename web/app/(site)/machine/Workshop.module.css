@@ -49,8 +49,11 @@
   margin: 0;
   accent-color: var(--ink);
 }
+.pick {
+  min-width: 0;
+}
 .pick select {
-  max-width: 100%;
+  width: 100%;
   min-height: 2.75rem;
 }
 
