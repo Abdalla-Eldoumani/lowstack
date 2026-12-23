@@ -1,5 +1,6 @@
 import { Icon } from '@/components/Icon'
 import { Inline, Said } from '@/components/Rich'
+import { Says } from '@/components/Says'
 import type { Reviewed } from '@/lib/api'
 import css from './Review.module.css'
 
@@ -19,12 +20,12 @@ export function Review({ items }: { items: Reviewed[] }) {
               {r.right ? `Right: ${r.question.answer}.` : `The machine says ${r.question.answer}.`}
             </p>
             {r.idea && (
-              <p>
-                <q>
-                  <Inline text={r.idea.says} />
-                </q>{' '}
-                <Inline text={r.idea.truth} />
-              </p>
+              <div className={css.idea}>
+                <Says idea={r.idea} />
+                <p>
+                  <Inline text={r.idea.truth} />
+                </p>
+              </div>
             )}
             <p>
               <Said text={r.question.why} />
