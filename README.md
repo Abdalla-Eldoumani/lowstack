@@ -100,6 +100,12 @@ docker compose up -d --build
 
 A line `CONTACT=you@example.ca` in the same file gives visitors an address to write to. Without it the site sends them to the issues of this repository.
 
+The server does not send email. When somebody has forgotten their password, this prints a new one, which they can change after they have signed in:
+
+```bash
+docker compose exec lowstack lowstack-server reset-password student@example.ca
+```
+
 A site without classes needs no server. `BASE_PATH=/lowstack npx next build` in `web` makes one for a folder such as GitHub Pages gives you.
 
 On one processor core the server took 60 students a second beginning a check or handing in, for a minute, with 99 of 100 answers inside 31 ms. When far more than that arrive at once it turns some away for a moment, and their browsers ask again. `load/` has the test.
