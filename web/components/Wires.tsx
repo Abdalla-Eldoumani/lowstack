@@ -1,12 +1,12 @@
 'use client'
 
-import type { Lane, Machine } from '@/lib/engine'
+import type { Lane, Look } from '@/lib/engine'
 import { colour, type WireOf } from '@/lib/wires'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import css from './Wires.module.css'
 
 interface Props {
-  machine: Machine
+  machine: Look
   step: number
   /** Without it the picture stands still, and what comes next stays hidden: a question is open. */
   go?: (step: number) => void
