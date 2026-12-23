@@ -43,6 +43,7 @@ title = "See it in memory"
 text = "Run line 4 and look at the four bytes of `year`."
 program = "look"
 until = { line = 6 }
+panel = "bytes"
 notice = "234 sits at the lowest address. If you write bytes from left to right, as we do, the number looks backwards."
 
 [[step]]
