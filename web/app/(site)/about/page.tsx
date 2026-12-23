@@ -28,7 +28,8 @@ export default function Page() {
       <p>
         For many wrong ideas we have written down what a program would do if they were true. A function that can change what is passed to
         it. An array that ends where it says. When a question is asked, the program is run once the way C works and once for each idea that
-        could matter. Each of those runs gives an answer, and if yours is one of them, the idea behind it is shown to you.
+        could matter. If an idea is only about one line, such as what <code>p + 1</code> means, only that line is worked out again. When
+        your answer is one of the results, you are shown the idea it belongs to.
       </p>
 
       <h2>Where it differs from your computer</h2>
