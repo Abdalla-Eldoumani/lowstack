@@ -2,9 +2,9 @@
 //! ideas they claim to come from.
 
 use lowstack_engine::ideas::idea;
-use lowstack_engine::machine::{Inputs, Limits, Run};
+use lowstack_engine::machine::{Arg, Call, Inputs, Limits, Run};
 use lowstack_engine::questions::{Ask, Form, Kind, Question};
-use lowstack_engine::{build, Lang};
+use lowstack_engine::{build, build_for, Lang};
 
 fn run(source: &str, lang: Lang) -> Run {
     let p = build(source, lang).unwrap_or_else(|e| panic!("line {}: {} {:?}", e.line, e.message, e.hint));
@@ -373,4 +373,54 @@ fn a_static_variable_keeps_its_value() {
     let source = "int next(void) {\n static int n = 4;\n n++;\n return n;\n}\nint main(void) {\n next();\n next();\n printf(\"%d\\n\", next());\n}";
     let source = source.replace("printf(\"%d\\n\", next());", "int x = next();\n printf(\"%d\\n\", x);");
     expects(&source, 11, "7", "5", "starts-fresh");
+}
+
+#[test]
+fn what_a_function_gives_back() {
+    let q = ask(
+        "int middle(int a, int b) {\n return a + (b - a) / 2;\n}\nint main(void) {\n return middle(10, 21);\n}",
+        Kind::Returns,
+        2,
+        "",
+    );
+    has(&q, "15", &[]);
+    assert_eq!(q.prompt, "Line 2 is about to run. What does `middle` give back?");
+    assert_eq!(q.why, "`return a + (b - a) / 2`: at that moment `a` is 10 and `b` is 21. So `middle` gives back 15.");
+    let q = ask(
+        "int tens(int n) {\n return (n >> 4) * 10 + (n & 15);\n}\nint main(void) {\n return tens(0x59);\n}",
+        Kind::Returns,
+        2,
+        "",
+    );
+    has(&q, "59", &[]);
+    let q = ask(
+        "double mean(int sum, int n) {\n return sum / n;\n}\nint main(void) {\n double m = mean(7, 2);\n return m;\n}",
+        Kind::Returns,
+        2,
+        "",
+    );
+    has(&q, "3.0", &[("3.5", "keeps-fraction")]);
+    // The answer of a call that waits for another one is there all the same.
+    let mut r = run(
+        "int f(int n) {\n if (n == 0) return 1;\n return n * f(n - 1);\n}\nint main(void) {\n return f(4);\n}",
+        Lang::C,
+    );
+    let q = r.ask(&Ask { kind: Some(Kind::Returns), line: 3, name: String::new(), time: 2 }).expect("a question");
+    has(&q, "6", &[]);
+    // A function that is tried out on its own has nobody to go back to.
+    let call = Call { name: "half".into(), args: vec![Arg::Int(9)] };
+    let inputs = Inputs { trial: Some(call), ..Inputs::default() };
+    let source = "int half(int n) {\n return n / 2 + 1;\n}\n";
+    let p = build_for(source, Lang::C, &inputs).unwrap();
+    let mut r = Run::new(p, inputs, Limits::default(), true);
+    let q =
+        r.quiz(1, 2).into_iter().find(|q| q.kind == Kind::Returns).expect("a question about the only line there is");
+    has(&q, "5", &[]);
+    // Nothing to work out, and more than anybody wants to work out.
+    for f in ["return n;", "return 7;", "return n * 1000000;"] {
+        let source = format!("int f(int n) {{\n {f}\n}}\nint main(void) {{\n return f(2) > 0;\n}}");
+        assert!(run(&source, Lang::C)
+            .ask(&Ask { kind: Some(Kind::Returns), line: 2, name: String::new(), time: 0 })
+            .is_none());
+    }
 }
