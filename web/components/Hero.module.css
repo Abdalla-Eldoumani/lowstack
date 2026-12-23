@@ -22,7 +22,9 @@
   margin-bottom: var(--s2);
   font-size: 1.2rem;
   font-weight: 750;
-  font-variation-settings: 'MONO' 0, 'CASL' 1;
+  font-variation-settings:
+    'MONO' 0,
+    'CASL' 1;
 }
 .form > div {
   display: flex;
@@ -60,7 +62,9 @@
   gap: var(--s3);
   font-size: 1.5rem;
   font-weight: 800;
-  font-variation-settings: 'MONO' 0, 'CASL' 1;
+  font-variation-settings:
+    'MONO' 0,
+    'CASL' 1;
   line-height: 1.2;
 }
 .right svg {
@@ -75,7 +79,9 @@
   border-left: 4px solid var(--ink);
   font-size: 1.2rem;
   font-weight: 700;
-  font-variation-settings: 'MONO' 0, 'CASL' 1;
+  font-variation-settings:
+    'MONO' 0,
+    'CASL' 1;
 }
 .keys {
   display: flex;
