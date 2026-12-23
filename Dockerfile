@@ -22,7 +22,8 @@ COPY scripts ../scripts
 COPY web ./
 COPY --from=rust /src/web/generated generated
 ARG SITE_URL=http://localhost:8080
-RUN SITE_URL=$SITE_URL ../scripts/build-site.sh
+ARG CONTACT
+RUN SITE_URL=$SITE_URL CONTACT=$CONTACT ../scripts/build-site.sh
 
 FROM debian:trixie-slim
 RUN useradd --system --uid 10001 lowstack && install -d -o lowstack /data
