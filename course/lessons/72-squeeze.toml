@@ -1,0 +1,97 @@
+id = "squeeze"
+title = "Ten thousand times blue"
+minutes = 12
+can = "make data smaller without losing any of it, and unpack it without trusting it."
+after = ["arrays", "past-the-end"]
+
+[programs]
+pack = '''
+#include <stdio.h>
+
+int main(void) {
+    unsigned char row[12] = { 9, 9, 9, 9, 9, 9, 9, 2, 2, 4, 4, 4 };
+    int i = 0;
+    while (i < 12) {
+        int n = 1;
+        while (i + n < 12 && row[i + n] == row[i]) {
+            n++;
+        }
+        printf("%d times %d\n", n, row[i]);
+        i += n;
+    }
+    return 0;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "Say it once"
+text = '''
+A picture of the sky is mostly blue. Stored dot by dot it says blue, blue, blue, ten thousand times over.
+
+You would not read it out to a friend on the phone like that. You would say: ten thousand times blue, then three times white. That is shorter, and nothing is lost, because your friend can draw the very same picture.
+
+This is the simplest way there is to make data smaller. It is called **run-length encoding**. Fax machines work with it, and there is a little of it in every JPEG photo.
+'''
+
+[[step]]
+kind = "watch"
+title = "Count the same ones"
+text = "The inner loop goes on for as long as the next number is the same. Watch `n` grow."
+program = "pack"
+until = { line = 0 }
+notice = "12 numbers became three pairs, so 6 numbers. If every number were different from its neighbour, it would be 12 pairs, and that is twice as long. No method makes everything shorter."
+
+[[step]]
+kind = "write"
+title = "Unpack, but do not trust it"
+text = '''
+Write `unpack`. `in` holds `n` bytes: a count, a value, a count, a value, and so on. Write each value into `out` as often as its count says, and give back how many bytes there are now.
+
+`out` has space for `room` bytes. The packed data may come from a stranger, who can write any count he likes. If it does not fit, stop and give back -1.
+'''
+start = '''
+int unpack(unsigned char *in, int n, unsigned char *out, int room) {
+    int used = 0;
+    for (int i = 0; i + 1 < n; i += 2) {
+
+    }
+    return used;
+}
+'''
+solution = '''
+int unpack(unsigned char *in, int n, unsigned char *out, int room) {
+    int used = 0;
+    for (int i = 0; i + 1 < n; i += 2) {
+        int count = in[i];
+        if (count > room - used) {
+            return -1;
+        }
+        for (int k = 0; k < count; k++) {
+            out[used] = in[i + 1];
+            used++;
+        }
+    }
+    return used;
+}
+'''
+hints = [
+    "`in[i]` is the count and `in[i + 1]` is the value.",
+    "Compare before you write anything. `room - used` is how much space is left.",
+]
+note = "A few bytes from outside can ask for thousands of bytes of memory. Programs that open pictures and archives have been attacked in exactly this way for decades, and the cure is always the comparison that you just wrote."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "Three runs", kind = "leaves", call = { name = "unpack", args = [[7, 9, 2, 2, 3, 4], 6, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 12] }, arg = 2, want = [9, 9, 9, 9, 9, 9, 9, 2, 2, 4, 4, 4] },
+    { name = "It says how many there are", kind = "returns", call = { name = "unpack", args = [[2, 8, 1, 5], 4, [0, 0, 0, 0], 4] }, value = 3 },
+    { name = "Exactly full is fine", kind = "returns", call = { name = "unpack", args = [[4, 8], 2, [0, 0, 0, 0], 4] }, value = 4 },
+    { name = "Too many for the room", kind = "returns", call = { name = "unpack", args = [[2, 8, 200, 5], 4, [0, 0, 0, 0], 4] }, value = -1 },
+    { name = "Never outside of the array", kind = "clean" },
+]
+
+[[source]]
+fact = "Fax machines, early picture formats and JPEG all use it somewhere."
+from = "Wikipedia, Run-length encoding"
+url = "https://en.wikipedia.org/wiki/Run-length_encoding"
