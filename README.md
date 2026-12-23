@@ -1,62 +1,103 @@
-# Lowstack prototype
+# Lowstack
 
-The prototype for Lowstack, a team project for CPSC 598 at the University of Calgary (Group 3).
+You write C or RISC-V assembly. Lowstack runs it, shows what every line does to the machine, and then asks you about your own program.
 
-Open `index.html` in a browser. It is one file, with nothing to install and no server.
+![A lesson. A wrong prediction about swap is answered with the idea behind it, and a drawing shows the values of x and y being copied into a and b.](docs/lesson.png)
 
-Lowstack teaches C, Rust, ARM assembly and hardware. Your program runs on a small emulated
-microcontroller inside the page. You step through it forward and backward and watch the
-registers, memory and pins change.
+We are four students at the University of Calgary, and this is our project in CPSC 598. It has not been used in a course yet.
 
-## What works
+## What it does
 
-- Eight lessons: 1.3 why swap does not swap, 1.4 one write past the end of an array, 1.5 what a
-  crash is, 1.6 the return address, 2.2 walking an array in assembly, 3.1 driving a pin on a
-  virtual Raspberry Pi Pico, 4.1 borrowing in Rust, 4.2 Rust's bounds check.
-- You can edit the code in every lesson. The assembly updates as you type and errors name the line.
-- Each lesson asks for a prediction, gives a task and hints, and checks the result against what
-  the machine did.
-- Sign-up, a course map, assignments, an instructor view, plans and preferences.
-- Dark and light themes, keyboard use, high contrast, reduced motion, three text sizes, and layouts
-  from phone to desktop.
+- **Lessons.** Thirty of them, from the first variable to a program on a board with lights and a button. Most ask for an answer before the program runs.
+- **Practice.** 47 kinds of question, with new names and numbers every time. When an answer is wrong in a way that many people are wrong, Lowstack says which idea is behind it and asks again some days later.
+- **Your own code.** Paste a program and run it forwards and backwards. A write past the end of an array, which a normal run would hide, stops with an explanation.
+- **Classes.** An instructor sets a task and students hand in. In the lab, a short check asks every student about the program they handed in themselves. The results leave as a file for Brightspace or Canvas.
+- **Roadmaps** into four kinds of job, with the skills that employers asked for in 316 job postings we counted on December 22, 2026.
 
-## What is not real yet
+## Try it
 
-- The compiler and the machine were written for this prototype. They cover what the lessons use:
-  `int`, pointers and arrays in C, and `i32`, `usize`, references and fixed arrays in Rust. There
-  is no `char`, struct, division, heap or `printf`, and Rust's borrow checks are partial. The
-  product is planned to compile with GCC and rustc on a server.
-- Accounts, payments and gradebook sync are not connected to anything. The instructor view shows
-  sample data. Progress is saved in this browser only.
+With Docker:
 
-## Files
+```bash
+docker build -t lowstack .
+docker run -p 8080:8080 -v lowstack:/data lowstack serve --local --site /site --listen 0.0.0.0:8080
+```
 
-| Path | What it is |
+Then open http://localhost:8080. The first build takes a few minutes.
+
+Without Docker you need [Rust](https://rustup.rs) 1.90 or later and [Node.js](https://nodejs.org) 22 or later. On Windows, use Git Bash.
+
+```bash
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.130 --locked
+scripts/build-engine.sh
+(cd web && npm ci)
+scripts/build-site.sh
+cargo run --profile server -p lowstack-server -- serve --local --site web/out
+```
+
+To see the classes from both sides, make an account as an instructor, and join with a second account in a private window.
+
+While you work on the site, `cd web && npm run dev` is quicker. It has everything except classes.
+
+## How it is put together
+
+| Folder | What is in it |
 | --- | --- |
-| `index.html` | The prototype. Open this one. |
-| `src/engine.js` | Assembler, machine, and the step log that lets you go backward |
-| `src/compiler.js` | C and Rust to assembly |
-| `src/lessons.js` | Lesson text, programs, predictions and checks |
-| `src/ui-core.js` | Every screen except the lesson workspace |
-| `src/ui-lesson.js` | The lesson workspace |
-| `src/styles.css` | Styles |
-| `src/page.template.html` | Page shell that the build fills in. It is blank if opened directly. |
-| `src/fonts/` | The fonts and their licences |
-| `src/build.mjs` | Builds `index.html` from the files above |
-| `tests/` | Programs and scripts that compare this compiler with gcc and rustc |
+| `engine/` | The C compiler, the assembler, the machine, the checks for memory errors and the questions |
+| `engine-wasm/` | The same engine for the browser |
+| `course/` | Lessons, practice and roadmaps as text, and the program that checks them |
+| `server/` | Accounts, classes, handing in and lab checks. All of it is in one SQLite file. |
+| `web/` | The site, built with Next.js into plain files |
+| `load/` | A load test |
 
-To rebuild after a change, run `node src/build.mjs` (Node 18 or later).
+Lessons, practice and your own code run in the browser and send nothing anywhere. When a program is handed in, the server runs it again with the same engine, so a grade does not depend on what a browser said.
+
+The questions about a program come from running it. The wrong answers do too. For "a function can change the variables I pass to it", the engine runs the program on a machine where that is true, and what comes out is the answer that somebody with this idea would give.
+
+## The machine
+
+It is a 32-bit RISC-V machine (RV32IM) with 64 KB of memory, eight lights, buttons, a clock, a serial port and a sensor. The compiler produces the kind of code that `gcc -O0` does, so that every line of C has its own instructions.
+
+It differs from the compiler on your computer in a few ways:
+
+- There is no `float`, `double` or 64-bit `long long`, no `goto`, and there are no files and no threads.
+- `char` is signed, as it is on a PC. GCC for RISC-V makes it unsigned unless it is told otherwise.
+- The library has the functions a first course uses: printing and reading, strings, characters, `malloc`, `calloc`, `realloc` and `free`.
+- Reading a value that was never set, using memory after `free`, or going past the end of an array is an error here. On a real machine it may look as if nothing happened.
 
 ## Tests
 
-`tests/compare.sh` compiles each program in `tests/c` with gcc and in `tests/rs` with rustc, then
-compiles the same source with `src/compiler.js` and runs it on `src/engine.js`. On November 15,
-2026, with gcc 13.3.0 and rustc 1.97.0, all ten C programs and all four Rust programs gave the
-same result, including the text of Rust's out-of-bounds panic. `tests/e` holds programs the
-compiler must refuse.
+```bash
+cargo test                      # the engine, the course and the server
+cargo build --profile server -p lowstack-server && scripts/build-site.sh
+cd web
+npm run check                   # types and formatting
+npx playwright install chromium
+npm test                        # every lesson and a whole lab, in a browser, with accessibility checks
+```
 
-## Fonts
+With `riscv64-unknown-elf-gcc`, picolibc and `qemu-riscv32` installed, `cargo test` also compiles the same programs with GCC, runs them in QEMU and compares what they print. Some of those programs are written by hand and the rest are random. `FUZZ=2000 cargo test --release --test gcc` tries more of them. Without these tools the comparison is skipped.
 
-Atkinson Hyperlegible Next and Atkinson Hyperlegible Mono, SIL Open Font License 1.1, from the
-`@fontsource` packages. Their 0 and O, and their 1, l and I, are easy to tell apart, which matters
-when you read addresses. The licence for each family is in `src/fonts/`.
+`scripts/build-engine.sh` refuses to build a course with a mistake in it. Every question in a lesson is answered by the machine, every sample solution has to pass its own checks, and the code a student starts from has to fail them.
+
+## Writing a lesson
+
+A lesson is one file in `course/lessons`. It has a few small programs and a list of steps: something to read, something to predict, something to watch, something to write, and questions about what was written. You never type in the right answer to a question. You say what to ask about, for example `ask = { kind = "prints", line = 8 }`, and the machine works out the answer and the wrong ones.
+
+```bash
+cargo run -p lowstack-course -- --show swap     # the questions of one lesson, with every answer
+```
+
+## Putting it on a server
+
+The [compose file](compose.yaml) runs it behind HTTPS on any machine with Docker and a domain name:
+
+```bash
+echo DOMAIN=lowstack.example.ca > .env
+docker compose up -d --build
+```
+
+A site without classes needs no server. `BASE_PATH=/lowstack npx next build` in `web` makes one for a folder such as GitHub Pages gives you.
+
+On one processor core the server took 60 students a second beginning a check or handing in, for a minute, with 99 of 100 answers inside 31 ms. When far more than that arrive at once it turns some away for a moment, and their browsers ask again. `load/` has the test.
