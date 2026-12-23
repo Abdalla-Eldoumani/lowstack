@@ -41,24 +41,15 @@ pub enum Test {
         text: String,
     },
     /// A function gives this back.
-    Returns {
-        call: Call,
-        value: Arg,
-    },
+    Returns { call: Call, value: Arg },
     /// A function leaves an argument like this.
-    Leaves {
-        call: Call,
-        arg: usize,
-        want: Arg,
-    },
+    Leaves { call: Call, arg: usize, want: Arg },
     /// Nothing the machine calls an error, in any of the other runs either.
     Clean,
-    Uses {
-        word: String,
-    },
-    Avoids {
-        word: String,
-    },
+    /// A name, a keyword or a sign such as `+` that has to be there.
+    Uses { word: String },
+    /// Several of them, with spaces in between, that must not be there.
+    Avoids { word: String },
     /// What the LEDs show at these moments, in milliseconds. With `events`, somebody presses other
     /// buttons than in the rest of the checks.
     Leds {
@@ -86,16 +77,11 @@ pub enum Test {
         misses: Option<u32>,
     },
     /// What the sensor measures stays between two values, from one moment to another.
-    Keeps {
-        from: u32,
-        to: u32,
-        low: i32,
-        high: i32,
-    },
+    Keeps { from: u32, to: u32, low: i32, high: i32 },
     /// The LEDs change no more often than this.
-    Switches {
-        most: usize,
-    },
+    Switches { most: usize },
+    /// All of these calls take the same number of instructions, so a stopwatch learns nothing.
+    Even { calls: Vec<Call> },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -294,11 +280,36 @@ pub fn grade(source: &str, ex: &Exercise) -> Report {
                 if words.contains(word) { String::new() } else { format!("Your code does not use {word}.") },
                 None,
             ),
-            Test::Avoids { word } => (
-                !words.contains(word),
-                if words.contains(word) { format!("Your code uses {word}.") } else { String::new() },
-                None,
-            ),
+            Test::Avoids { word } => {
+                let found = word.split(' ').find(|w| words.iter().any(|x| x == w));
+                (found.is_none(), found.map(|w| format!("Your code uses {w}.")).unwrap_or_default(), None)
+            }
+            Test::Even { calls } => {
+                let took: Vec<_> = calls
+                    .iter()
+                    .map(|call| go(&mut runs, Inputs { call: Some(call.clone()), ..given.clone() }))
+                    .collect();
+                let n = |i: usize| runs[took[i]].1.work.instructions;
+                let hung = took.iter().find_map(|i| Some((*i, stopped(&runs[*i].1)?)));
+                let other = (1..took.len()).find(|i| n(*i) != n(0));
+                match (hung, other) {
+                    (Some((i, why)), _) => (false, why, Some(i)),
+                    (None, Some(i)) => (
+                        false,
+                        format!(
+                            "{} takes {} instructions, and {} takes {}.",
+                            show_call(&calls[0]),
+                            grouped(n(0)),
+                            show_call(&calls[i]),
+                            grouped(n(i))
+                        ),
+                        Some(took[i]),
+                    ),
+                    (None, None) => {
+                        (true, format!("Each of them takes {} instructions.", grouped(n(0))), took.last().copied())
+                    }
+                }
+            }
             Test::Clean => {
                 clean.push(results.len());
                 (true, String::new(), None)
@@ -344,6 +355,7 @@ impl Exercise {
             Test::Returns { call, .. } | Test::Leaves { call, .. } | Test::Work { call: Some(call), .. } => {
                 Some(call.clone())
             }
+            Test::Even { calls } => calls.first().cloned(),
             _ => None,
         })
     }
@@ -529,7 +541,12 @@ fn show_leds(v: u32) -> String {
 fn words(source: &str, lang: Lang) -> Vec<String> {
     match lang {
         Lang::C => lex(source).map_or(vec![], |l| {
-            l.tokens.into_iter().filter_map(|t| if let Tok::Ident(w) = t.tok { Some(w) } else { None }).collect()
+            let word = |t: Tok| match t {
+                Tok::Ident(w) => Some(w),
+                Tok::Punct(p) => Some(p.to_string()),
+                _ => None,
+            };
+            l.tokens.into_iter().filter_map(|t| word(t.tok)).collect()
         }),
         Lang::Asm => source
             .lines()
