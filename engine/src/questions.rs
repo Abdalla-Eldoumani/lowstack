@@ -6,7 +6,7 @@ use crate::codegen::generate_as;
 use crate::findings::{count, ordinal, Level};
 use crate::float::show_real;
 use crate::ideas::{idea, Idea};
-use crate::isa::{Fmt, Op, F, REGS};
+use crate::isa::{Fmt, Op, A0, F, FA0, REGS};
 use crate::machine::{End, Limits, Obj, Run};
 use crate::parser::{is_constant, loses};
 use crate::program::*;
@@ -44,6 +44,8 @@ pub enum Kind {
     Depth,
     /// Which line gave a variable its value.
     Culprit,
+    /// What a function gives back.
+    Returns,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
@@ -185,6 +187,32 @@ impl Options {
     }
 }
 
+/// Whether an expression can only be 0 or 1.
+fn yes_or_no(e: &Expr) -> bool {
+    matches!(
+        strip_cast(e).k,
+        EK::LogNot(_)
+            | EK::LogAnd(..)
+            | EK::LogOr(..)
+            | EK::Bin(BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge | BinOp::Eq | BinOp::Ne, ..)
+    )
+}
+
+/// Fills up the options with numbers close to the right one.
+fn near(o: &mut Options, answer: &str, ty: &Ty, yes_or_no: bool) {
+    if yes_or_no {
+        o.add(if answer == "0" { "1" } else { "0" }, "");
+    } else if let Ok(v) = answer.parse::<i64>() {
+        for d in [1, -1, 2] {
+            o.add((v + d).to_string(), "");
+        }
+    } else if let (true, Ok(v)) = (ty.is_real(), answer.parse::<f64>()) {
+        for v in [v.trunc(), v * 2.0, v + 1.0, v - 0.5] {
+            o.add(show_real(v, *ty == Ty::Float), "");
+        }
+    }
+}
+
 impl Run {
     // ---- choosing
 
@@ -207,7 +235,7 @@ impl Run {
         let mut dice = Dice(seed);
         let last = self.steps.len() - 1;
         let mut found: Vec<(u64, Question)> = vec![];
-        let kinds = [Value, Target, Changes, Caller, Next, Times, Prints, Address, Byte, Size, Depth, Culprit];
+        let kinds = [Value, Target, Changes, Caller, Next, Times, Prints, Address, Byte, Size, Depth, Culprit, Returns];
         // One candidate per kind and statement, at a time picked by the dice.
         let mut by_point: Vec<(u32, Vec<usize>)> = vec![];
         for k in 0..last.min(5000) {
@@ -231,7 +259,7 @@ impl Run {
                     let rare = match kind {
                         Caller | Culprit | Changes => 5,
                         Target | Address | Depth | Byte => 4,
-                        Value | Prints => 2,
+                        Value | Prints | Returns => 2,
                         Times | Size => 1,
                         Next => 0,
                     };
@@ -331,6 +359,7 @@ impl Run {
             Kind::Size => self.size_of(k, name),
             Kind::Depth => self.depth(k),
             Kind::Culprit => self.culprit(k, name),
+            Kind::Returns => self.given_back(k),
         }
     }
 
@@ -360,56 +389,15 @@ impl Run {
             _ => self.p.text(sp).to_string(),
         };
         let was = self.is_set(at, ty.size(&self.p.structs)).then(|| self.show(&ty, at));
-        // What each wrong idea would store here.
-        let mut guesses: Vec<(String, &str)> = vec![];
         let counts = matches!(whole.k, EK::IncDec { .. });
-        for id in [
-            "stays-linked",
-            "one-byte-step",
-            "counts-from-one",
-            "new-value-first",
-            "keeps-fraction",
-            "tenth-is-exact",
-            "cast-rounds",
-            "left-to-right",
-            "address-for-value",
-            "value-for-address",
-            "minus-is-small",
-            "bits-are-logic",
-            "hat-is-power",
-            "and-gives-value",
-            "digit-is-number",
-            "remainder-is-quotient",
-            "shift-multiplies",
-            "bytes-are-positive",
-        ] {
-            let source = rhs.as_ref().unwrap_or(&whole);
-            if ty.is_real() {
-                let v = self.eval_real(source, Some(id)).filter(|v| v.abs() < 1e6 && !counts);
-                guesses.extend(v.map(|v| (show_real(v, ty == Ty::Float), id)));
-                continue;
-            }
-            // A stray read can give any number at all, and an absurd one is no temptation.
-            if let Some(v) = self.eval(source, Some(id)).filter(|v| v.abs() < 100_000 && !counts) {
-                let text = if id == "address-for-value" && self.eval(source, None) != Some(v) && v > 0x5fff {
-                    format!("{v:#06x}")
-                } else {
-                    show_value(&ty, v as u32)
-                };
-                guesses.push((text, id));
-            }
-        }
-        let grouped = self.p.unit.as_ref().map_or(vec![], |u| u.grouped.clone());
-        for id in ["between", "bits-come-first", "columns-first"] {
-            let seen = reread(rhs.as_ref().unwrap_or(&whole), id, &grouped).filter(|_| ty.is_int());
-            guesses.extend(seen.and_then(|e| self.eval(&e, None)).map(|v| (show_value(&ty, v as u32), id)));
-        }
+        let source = rhs.as_ref().unwrap_or(&whole);
+        let mut guesses = self.guesses(source, &ty, counts);
         if let (EK::AssignOp { rhs, .. }, None) = (&whole.k, &rhs) {
             guesses.extend(self.written(rhs, &ty).map(|t| (t, "adds-is-sets")));
         }
         if ty.is_int() && (ty.size(&self.p.structs) < 4 || ty == Ty::UInt) {
             let step = if let EK::IncDec { delta, post: true, .. } = whole.k { delta as i64 } else { 0 };
-            if let Some(v) = self.eval(rhs.as_ref().unwrap_or(&whole), Some("never-wraps")) {
+            if let Some(v) = self.eval(source, Some("never-wraps")) {
                 guesses.push(((v + step).to_string(), "never-wraps"));
             }
         }
@@ -438,24 +426,7 @@ impl Run {
         }
         let blank = o.wrong.is_empty();
         o.add(was.unwrap_or_default(), "");
-        let yes_or_no = matches!(
-            strip_cast(rhs.as_ref().unwrap_or(&whole)).k,
-            EK::LogNot(_)
-                | EK::LogAnd(..)
-                | EK::LogOr(..)
-                | EK::Bin(BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge | BinOp::Eq | BinOp::Ne, ..)
-        );
-        if yes_or_no {
-            o.add(if answer == "0" { "1" } else { "0" }, "");
-        } else if let Ok(v) = answer.parse::<i64>() {
-            for d in [1, -1, 2] {
-                o.add((v + d).to_string(), "");
-            }
-        } else if let (true, Ok(v)) = (ty.is_real(), answer.parse::<f64>()) {
-            for v in [v.trunc(), v * 2.0, v + 1.0, v - 0.5] {
-                o.add(show_real(v, ty == Ty::Float), "");
-            }
-        }
+        near(&mut o, &answer, &ty, yes_or_no(rhs.as_ref().unwrap_or(&whole)));
         if blank
             && rhs.as_ref().is_some_and(|r| matches!(r.k, EK::Local(_) | EK::Global(_)))
             && self.point(k)?.kind == PointKind::Decl
@@ -476,6 +447,105 @@ impl Run {
                 Some(call) => format!("`{call}` gives back {answer}, and that goes into `{name}`."),
                 None => format!("`{text}`{facts}. That leaves {answer} in `{name}`."),
             },
+            answer,
+            wrong: o.done(),
+        })
+    }
+
+    /// What each wrong idea would make of an expression. A single variable that is counted up or
+    /// down leaves most of them nothing to be wrong about.
+    fn guesses(&self, source: &Expr, ty: &Ty, counts: bool) -> Vec<(String, &'static str)> {
+        let mut out: Vec<(String, &str)> = vec![];
+        for id in [
+            "stays-linked",
+            "one-byte-step",
+            "counts-from-one",
+            "new-value-first",
+            "keeps-fraction",
+            "tenth-is-exact",
+            "cast-rounds",
+            "left-to-right",
+            "address-for-value",
+            "value-for-address",
+            "minus-is-small",
+            "bits-are-logic",
+            "hat-is-power",
+            "and-gives-value",
+            "digit-is-number",
+            "remainder-is-quotient",
+            "shift-multiplies",
+            "bytes-are-positive",
+        ] {
+            if ty.is_real() {
+                let v = self.eval_real(source, Some(id)).filter(|v| v.abs() < 1e6 && !counts);
+                out.extend(v.map(|v| (show_real(v, *ty == Ty::Float), id)));
+                continue;
+            }
+            // A stray read can give any number at all, and an absurd one is no temptation.
+            if let Some(v) = self.eval(source, Some(id)).filter(|v| v.abs() < 100_000 && !counts) {
+                let text = if id == "address-for-value" && self.eval(source, None) != Some(v) && v > 0x5fff {
+                    format!("{v:#06x}")
+                } else {
+                    show_value(ty, v as u32)
+                };
+                out.push((text, id));
+            }
+        }
+        let grouped = self.p.unit.as_ref().map_or(vec![], |u| u.grouped.clone());
+        for id in ["between", "bits-come-first", "columns-first"] {
+            let seen = reread(source, id, &grouped).filter(|_| ty.is_int());
+            out.extend(seen.and_then(|e| self.eval(&e, None)).map(|v| (show_value(ty, v as u32), id)));
+        }
+        out
+    }
+
+    /// Asked where a function is about to leave with something it still has to work out.
+    fn given_back(&mut self, k: usize) -> Option<Question> {
+        let e = self.p.exprs.get(&(self.steps[k].point as usize))?.clone();
+        let p = self.point(k)?;
+        let func = &self.p.funcs[p.func];
+        let bare = strip_cast(&e);
+        let plain_read = is_constant(bare) || matches!(bare.k, EK::Local(_) | EK::Global(_));
+        if p.kind != PointKind::Return || func.name == "main" || !func.ret.is_num() || plain_read {
+            return None;
+        }
+        let (name, ty) = (func.name.clone(), func.ret.clone());
+        // The step after its last one, when what it gives back is on its way. The outermost
+        // function never leaves, and what it gives back is there at the end.
+        let last = self.steps.len() - 1;
+        let left = match self.frames.get(self.steps[k].frame as usize)?.left {
+            Some(l) => l as usize + 1,
+            None if matches!(self.end, End::Exit { .. }) => last,
+            None => return None,
+        };
+        let guesses = self.guesses(&e, &ty, false);
+        let (facts, plain) = (self.facts(&e), self.written(&e, &ty));
+        let begun = self.about(k);
+        self.seek(left);
+        let answer = match self.real(FA0) {
+            (v, float) if ty.is_real() => show_real(v, float),
+            _ => show_value(&ty, self.reg(A0)),
+        };
+        // Nobody works out nine digits by hand.
+        if ty.is_real() && !short(&answer) || number(&answer).is_some_and(|v| v.abs() >= 100_000.0) {
+            return None;
+        }
+        let mut o = Options::new(answer.clone());
+        for (text, id) in guesses.into_iter().filter(|g| plain.as_ref() == Some(&answer) && g.0 != answer) {
+            o.add(text, id);
+        }
+        near(&mut o, &answer, &ty, yes_or_no(&e));
+        let line = self.span_at(k).line;
+        let text = self.p.text(self.span_at(k)).trim_end_matches(';').to_string();
+        Some(Question {
+            kind: Kind::Returns,
+            form: if number(&answer).is_some() { Form::Number } else { Form::Choice },
+            blind: false,
+            prompt: format!("{begun} What does `{name}` give back?"),
+            line,
+            step: k,
+            shows: left,
+            why: format!("`{text}`{facts}. So `{name}` gives back {answer}."),
             answer,
             wrong: o.done(),
         })
