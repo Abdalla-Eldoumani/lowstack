@@ -15,7 +15,7 @@ lowstack-server serve [--data FILE] [--site DIR] [--listen ADDRESS] [--local] [-
 lowstack-server backup [--data FILE] TO
 lowstack-server reset-password [--data FILE] EMAIL
 
-  --data FILE      where everything is kept (lowstack.db)
+  --data FILE      where everything is kept. Without it LOWSTACK_DATA counts, and then lowstack.db
   --site DIR       the exported website, served next to the API
   --listen ADDRESS 127.0.0.1:8080 by default
   --local          let cookies travel without HTTPS, for a test on this machine
@@ -33,7 +33,7 @@ struct Options {
 
 fn options(args: impl Iterator<Item = String>) -> Result<Options, String> {
     let mut o = Options {
-        data: "lowstack.db".into(),
+        data: std::env::var_os("LOWSTACK_DATA").map_or("lowstack.db".into(), PathBuf::from),
         site: None,
         listen: SocketAddr::from(([127, 0, 0, 1], 8080)),
         local: false,
@@ -85,7 +85,7 @@ async fn main() {
     };
     if let Err(e) = done {
         match e {
-            Error::Bad(text) => eprintln!("{text}"),
+            Error::Bad(text) | Error::Broken(text) => eprintln!("{text}"),
             e => eprintln!("{e:?}"),
         }
         std::process::exit(1);
@@ -95,7 +95,7 @@ async fn main() {
 async fn serve(o: Options) -> Result<(), Error> {
     if let Some(dir) = o.site.as_ref().filter(|d| !d.join("index.html").exists()) {
         return Err(Error::bad(format!(
-            "There is no website in {}. Build it with: cd web && npm run build",
+            "There is no website in {}. Build it with scripts/build-site.sh",
             dir.display()
         )));
     }
@@ -125,9 +125,18 @@ async fn asked_to_stop() {
     }
 }
 
+/// Opening a file that is not there would make a new one, and then the copy of it looks fine and is empty.
+fn must_exist(o: &Options) -> Result<(), Error> {
+    if o.data.exists() {
+        return Ok(());
+    }
+    Err(Error::bad(format!("There is nothing in {}. Say with --data where the data is.", o.data.display())))
+}
+
 /// A copy that is whole, also while the server is writing.
 fn backup(o: Options) -> Result<(), Error> {
     let [to] = o.rest.as_slice() else { return Err(Error::bad("backup needs the name of one file to write")) };
+    must_exist(&o)?;
     if std::path::Path::new(to).exists() {
         return Err(Error::bad(format!("{to} is there already")));
     }
@@ -143,6 +152,7 @@ fn backup(o: Options) -> Result<(), Error> {
 /// For somebody who has forgotten a password, until the server can send email.
 async fn reset(o: Options) -> Result<(), Error> {
     let [email] = o.rest.as_slice() else { return Err(Error::bad("reset-password needs one email address")) };
+    must_exist(&o)?;
     let app = app(&o).await?;
     let new = name(16)?;
     let sealed = auth::seal(&app, new.clone()).await?;
