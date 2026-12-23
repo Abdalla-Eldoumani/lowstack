@@ -2,6 +2,7 @@ id = "pointers"
 title = "Following an address"
 minutes = 8
 can = "read and change a variable through a pointer, and say which variable a line really touches."
+terms = ["dereferencing", "pointer variables", "indirection"]
 ideas = ["address-for-value", "moves-pointer", "arrow-copies-value"]
 after = ["addresses"]
 
