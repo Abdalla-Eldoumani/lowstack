@@ -1,7 +1,9 @@
 //! `cargo run -p lowstack-course -- web/content` checks the course and writes it as JSON.
-//! With `--show lesson` it prints that lesson's questions and answers for a person to read.
+//! With `--show lesson` it prints that lesson's questions and answers for a person to read, and
+//! with `--notes` whatever the compiler remarks on in the programs of the course.
 
 use lowstack_course::{find, load, run, Lesson, Step, Stop};
+use lowstack_engine::build;
 use lowstack_engine::machine::Inputs;
 use std::path::Path;
 
@@ -45,6 +47,23 @@ fn main() {
                     let start = from.unwrap_or(Stop { line: until.line, time: 0 });
                     watch(l, program, start, *until, inputs, *millis);
                 }
+            }
+        }
+    }
+    if args.iter().any(|a| a == "--notes") {
+        let write = |s: &Step| if let Step::Write { solution, .. } = s { Some(solution.clone()) } else { None };
+        let lessons = course.lessons.iter().flat_map(|l| {
+            l.programs.values().cloned().chain(l.steps.iter().filter_map(write)).map(|c| (l.id.as_str(), l.lang, c))
+        });
+        let drills = course.drills.iter().flat_map(|d| d.all().into_iter().map(|c| (d.id.as_str(), d.lang, c)));
+        for (id, lang, code) in lessons.chain(drills) {
+            for w in build(&code, lang).map_or(vec![], |p| p.warnings) {
+                println!(
+                    "{id}, line {}: {}\n    {}",
+                    w.line,
+                    w.message,
+                    code.lines().nth(w.line as usize - 1).unwrap_or("")
+                );
             }
         }
     }
