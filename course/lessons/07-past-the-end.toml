@@ -2,6 +2,7 @@ id = "past-the-end"
 title = "One step too far"
 minutes = 9
 can = "explain how writing past an array damages a variable you never mentioned, and find the line that did it."
+ideas = ["only-what-it-names"]
 after = ["pointer-steps"]
 
 [programs]
