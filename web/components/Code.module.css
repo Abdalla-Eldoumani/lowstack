@@ -57,7 +57,9 @@
 
 .comment {
   color: var(--soft);
-  font-variation-settings: 'MONO' 0.6, 'CASL' 1;
+  font-variation-settings:
+    'MONO' 0.6,
+    'CASL' 1;
 }
 .setup {
   color: var(--soft);
