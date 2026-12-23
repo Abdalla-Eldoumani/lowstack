@@ -1,0 +1,375 @@
+# Programs to load on the page for your own code. Some come from the lessons, and the others are here.
+
+[[example]]
+name = "A loop that goes one too far"
+group = "Small programs with a surprise"
+from = "past-the-end/ledger"
+
+[[example]]
+name = "A pointer to memory that was given back"
+group = "Small programs with a surprise"
+from = "dangling/taken"
+
+[[example]]
+name = "Signed meets unsigned"
+group = "Small programs with a surprise"
+from = "small-numbers/mixed"
+
+[[example]]
+name = "A mean that loses its half"
+group = "Small programs with a surprise"
+from = "fractions/mean"
+
+[[example]]
+name = "A string with its last byte"
+group = "Small programs with a surprise"
+from = "strings/letters"
+
+[[example]]
+name = "realloc moves a block"
+group = "Small programs with a surprise"
+from = "heap/grow"
+
+[[example]]
+name = "A linked list"
+group = "Whole programs"
+from = "lists/three"
+
+[[example]]
+name = "A function that calls itself"
+group = "Whole programs"
+from = "recursion/sum"
+
+[[example]]
+name = "Six queens on a board of six by six"
+group = "Whole programs"
+code = '''
+#include <stdio.h>
+
+#define N 6
+
+int column_of[N];
+
+int fits(int row, int column) {
+    for (int r = 0; r < row; r++) {
+        int c = column_of[r];
+        if (c == column || c - column == row - r || column - c == row - r) return 0;
+    }
+    return 1;
+}
+
+int place(int row) {
+    if (row == N) return 1;
+    for (int c = 0; c < N; c++) {
+        if (!fits(row, c)) continue;
+        column_of[row] = c;
+        if (place(row + 1)) return 1;
+        // No room further down, so this queen has to move.
+    }
+    return 0;
+}
+
+int main(void) {
+    place(0);
+    for (int r = 0; r < N; r++) {
+        for (int c = 0; c < N; c++) {
+            putchar(column_of[r] == c ? 'Q' : '.');
+        }
+        putchar('\n');
+    }
+    return 0;
+}
+'''
+
+[[example]]
+name = "A tree that keeps things sorted"
+group = "Whole programs"
+from = "tree/grow"
+
+[[example]]
+name = "A processor in a few lines"
+group = "Whole programs"
+from = "small-processor/add"
+
+[[example]]
+name = "Snake"
+group = "For the board and its screen"
+code = '''
+#include "board.h"
+#include <stdlib.h>
+
+#define LONGEST 200
+
+int rows[LONGEST], columns[LONGEST];
+int length, down, right, food_row, food_column;
+
+void drop_food(void) {
+    do {
+        food_row = rand() % 32;
+        food_column = rand() % 32;
+    } while (SCREEN[food_row][food_column] != 0);
+    SCREEN[food_row][food_column] = 12;
+}
+
+void start(void) {
+    for (int r = 0; r < 32; r++) {
+        for (int c = 0; c < 32; c++) SCREEN[r][c] = 0;
+    }
+    length = 4;
+    for (int i = 0; i < length; i++) {
+        rows[i] = 16;
+        columns[i] = 10 - i;
+    }
+    down = 0;
+    right = 1;
+    drop_food();
+}
+
+void steer(void) {
+    int b = BUTTONS;
+    if ((b & 1) && right == 0) { right = 1; down = 0; }
+    else if ((b & 8) && right == 0) { right = -1; down = 0; }
+    else if ((b & 2) && down == 0) { down = 1; right = 0; }
+    else if ((b & 4) && down == 0) { down = -1; right = 0; }
+}
+
+int main(void) {
+    start();
+    while (1) {
+        steer();
+        int row = (rows[0] + down) & 31;
+        int column = (columns[0] + right) & 31;
+        int ahead = SCREEN[row][column];
+        if (ahead == 10 || ahead == 2) {
+            // It has bitten itself.
+            sleep_ms(1000);
+            start();
+            continue;
+        }
+        int last = length - 1;
+        if (ahead == 12 && length < LONGEST) {
+            length = length + 1;
+            last = length - 1;
+            drop_food();
+        } else {
+            SCREEN[rows[last]][columns[last]] = 0;
+        }
+        // Every piece takes the place of the one in front of it.
+        for (int i = last; i > 0; i--) {
+            rows[i] = rows[i - 1];
+            columns[i] = columns[i - 1];
+        }
+        SCREEN[rows[0]][columns[0]] = 2;
+        rows[0] = row;
+        columns[0] = column;
+        SCREEN[row][column] = 10;
+        LEDS = length;
+        sleep_ms(110);
+    }
+}
+'''
+
+[[example]]
+name = "Sorting, one bar at a time"
+group = "For the board and its screen"
+code = '''
+#include "board.h"
+#include <stdlib.h>
+
+int a[32];
+
+void draw(int column, int colour) {
+    for (int row = 0; row < 32; row++) {
+        SCREEN[row][column] = 31 - row <= a[column] ? colour : 0;
+    }
+}
+
+int main(void) {
+    while (1) {
+        for (int i = 0; i < 32; i++) {
+            a[i] = i;
+        }
+        for (int i = 31; i > 0; i--) {
+            int k = rand() % (i + 1);
+            int t = a[i];
+            a[i] = a[k];
+            a[k] = t;
+        }
+        for (int i = 0; i < 32; i++) {
+            draw(i, 9);
+        }
+        // Take the next bar, and move it left until it fits.
+        for (int i = 1; i < 32; i++) {
+            for (int k = i; k > 0 && a[k - 1] > a[k]; k--) {
+                int t = a[k];
+                a[k] = a[k - 1];
+                a[k - 1] = t;
+                draw(k, 9);
+                draw(k - 1, 14);
+                sleep_ms(8);
+            }
+            for (int k = 0; k <= i; k++) {
+                draw(k, 10);
+            }
+        }
+        sleep_ms(1500);
+    }
+}
+'''
+
+[[example]]
+name = "A maze that digs itself"
+group = "For the board and its screen"
+code = '''
+#include "board.h"
+#include <stdlib.h>
+
+int down[4] = {0, 1, 0, -1};
+int right[4] = {1, 0, -1, 0};
+
+// Walk on into any wall that has not been opened yet. When there is none left, go back.
+void dig(int row, int column) {
+    SCREEN[row][column] = 15;
+    int first = rand() % 4;
+    for (int i = 0; i < 4; i++) {
+        int d = (first + i) % 4;
+        int r = row + 2 * down[d];
+        int c = column + 2 * right[d];
+        if (r < 1 || r > 30 || c < 1 || c > 30 || SCREEN[r][c] != 8) continue;
+        SCREEN[row + down[d]][column + right[d]] = 15;
+        sleep_ms(12);
+        dig(r, c);
+    }
+}
+
+int main(void) {
+    while (1) {
+        for (int r = 0; r < 31; r++) {
+            for (int c = 0; c < 31; c++) SCREEN[r][c] = 8;
+        }
+        dig(1, 1);
+        SCREEN[1][0] = 10;
+        SCREEN[29][30] = 12;
+        sleep_ms(3000);
+    }
+}
+'''
+
+[[example]]
+name = "Flying through the stars"
+group = "For the board and its screen"
+code = '''
+#include "board.h"
+#include <stdlib.h>
+
+struct star {
+    int x, y, z;
+};
+
+struct star sky[40];
+
+void renew(struct star *s) {
+    s->x = rand() % 1024 - 512;
+    s->y = rand() % 1024 - 512;
+    s->z = 64;
+}
+
+int main(void) {
+    for (int i = 0; i < 40; i++) {
+        renew(&sky[i]);
+        sky[i].z = 1 + rand() % 64;
+    }
+    while (1) {
+        for (int i = 0; i < 40; i++) {
+            struct star *s = &sky[i];
+            int column = 16 + s->x / s->z;
+            int row = 16 + s->y / s->z;
+            if (row >= 0 && row < 32 && column >= 0 && column < 32) SCREEN[row][column] = 0;
+            s->z = s->z - 1;
+            if (s->z == 0) renew(s);
+            // The further away, the closer to the middle, and the darker.
+            column = 16 + s->x / s->z;
+            row = 16 + s->y / s->z;
+            if (row >= 0 && row < 32 && column >= 0 && column < 32) {
+                SCREEN[row][column] = s->z < 20 ? 15 : s->z < 40 ? 7 : 8;
+            } else {
+                renew(s);
+            }
+        }
+        sleep_ms(20);
+    }
+}
+'''
+
+[[example]]
+name = "Fire"
+group = "For the board and its screen"
+code = '''
+#include "board.h"
+#include <stdlib.h>
+
+unsigned char heat[33][32];
+
+int main(void) {
+    int colours[10] = {0, 4, 4, 12, 12, 6, 14, 14, 15, 15};
+    while (1) {
+        for (int c = 0; c < 32; c++) {
+            heat[32][c] = rand() % 3 ? 99 : 20;
+        }
+        // Heat rises, spreads a little, and cools down on the way.
+        for (int r = 0; r < 32; r++) {
+            for (int c = 0; c < 32; c++) {
+                int left = heat[r + 1][(c + 31) & 31];
+                int right = heat[r + 1][(c + 1) & 31];
+                int h = (left + 2 * heat[r + 1][c] + right) / 4 - rand() % 5;
+                heat[r][c] = h > 0 ? h : 0;
+                SCREEN[r][c] = colours[heat[r][c] / 10];
+            }
+        }
+        sleep_ms(10);
+    }
+}
+'''
+
+[[example]]
+name = "A picture made of one formula"
+group = "For the board and its screen"
+code = '''
+#include "board.h"
+
+// How long does z = z * z + c stay small? Every dot is another c.
+int main(void) {
+    int colours[8] = {1, 9, 3, 11, 10, 14, 12, 4};
+    for (int row = 0; row < 32; row++) {
+        for (int column = 0; column < 32; column++) {
+            float x0 = (column - 22) / 12.0f;
+            float y0 = (row - 15.5f) / 13.0f;
+            float x = 0, y = 0;
+            int n = 0;
+            while (n < 40 && x * x + y * y < 4) {
+                float next = x * x - y * y + x0;
+                y = 2 * x * y + y0;
+                x = next;
+                n++;
+            }
+            SCREEN[row][column] = n == 40 ? 0 : colours[n % 8];
+        }
+    }
+    return 0;
+}
+'''
+
+[[example]]
+name = "A light and a button"
+group = "For the board and its screen"
+from = "two-things/sleepy"
+
+[[example]]
+name = "A loop over an array"
+group = "In assembly"
+from = "walk-array/total"
+
+[[example]]
+name = "A call that keeps its promises"
+group = "In assembly"
+from = "keep-promises/kept"
