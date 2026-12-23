@@ -1,0 +1,317 @@
+[[drill]]
+id = "a-copy-is-a-copy"
+topic = "memory"
+idea = "stays-linked"
+ask = { kind = "prints", line = 7 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    int {{a}} = {{n}};
+    int {{b}} = {{a}};
+    {{a}} = {{a}} {{change}};
+    printf("%d\n", {{b}});
+    return 0;
+}
+'''
+fill = { a = ["price", "x"], b = ["old", "y"], n = ["12", "40"], change = ["+ 5", "* 2", "- 7"] }
+
+[[drill]]
+id = "two-lines-in-a-row"
+topic = "memory"
+idea = "all-at-once"
+ask = { kind = "prints", line = 8 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    int {{a}} = {{n}};
+    int {{b}} = {{m}};
+    {{a}} = {{b}};
+    {{b}} = {{a}};
+    printf("%d %d\n", {{a}}, {{b}});
+    return 0;
+}
+'''
+fill = { a = ["left", "x"], b = ["right", "y"], n = ["3", "18"], m = ["9", "50"] }
+
+[[drill]]
+id = "arrow-or-value"
+topic = "memory"
+idea = "arrow-copies-value"
+ask = { kind = "prints", line = 10 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    int x = {{n}};
+    int y = {{m}};
+    int *p = &x;
+    int *q = &y;
+    p = q;
+    *{{r}} = {{k}};
+    printf("%d %d\n", x, y);
+    return 0;
+}
+'''
+fill = { n = ["3", "20"], m = ["9", "50"], k = ["7", "0"], r = ["p", "q"] }
+
+[[drill]]
+id = "what-the-star-changes"
+topic = "memory"
+idea = "moves-pointer"
+ask = { kind = "changes", line = 5 }
+code = '''
+int main(void) {
+    int {{a}} = {{n}};
+    int {{b}} = {{m}};
+    int *p = &{{t}};
+    *p = {{e}};
+    return {{a}} + {{b}};
+}
+'''
+fill = { a = ["count"], b = ["total"], t = ["count", "total"], n = ["1", "30"], m = ["2", "44"], e = ["8", "*p + 1"] }
+
+[[drill]]
+id = "where-does-it-point"
+topic = "memory"
+idea = "address-for-value"
+ask = { kind = "target", line = 6 }
+code = '''
+int main(void) {
+    int {{a}} = 4;
+    int {{b}} = 6;
+    int *p = &{{a}};
+    int *q = &{{b}};
+    {{to}} = {{from}};
+    return *p + *q;
+}
+'''
+fill = { a = ["day", "x"], b = ["month", "y"], to = ["p"], from = ["q"] }
+
+[[drill]]
+id = "passing-a-value"
+topic = "memory"
+idea = "by-reference"
+ask = { kind = "prints", line = 11 }
+code = '''
+#include <stdio.h>
+
+void {{f}}(int n) {
+    n = n {{change}};
+    return;
+}
+
+int main(void) {
+    int n = {{v}};
+    {{f}}(n);
+    printf("%d\n", n);
+    return 0;
+}
+'''
+fill = { f = ["update", "raise"], change = ["+ 10", "* 3", "- 4"], v = ["5", "21"] }
+
+[[drill]]
+id = "passing-an-address"
+topic = "memory"
+idea = "never-reaches"
+ask = { kind = "prints", line = 10 }
+code = '''
+#include <stdio.h>
+
+void {{f}}(int *n) {
+    *n = *n {{change}};
+}
+
+int main(void) {
+    int {{v}} = {{start}};
+    {{f}}(&{{v}});
+    printf("%d\n", {{v}});
+    return 0;
+}
+'''
+fill = { f = ["update", "raise"], v = ["price", "n"], change = ["+ 10", "* 3", "- 4"], start = ["5", "21"] }
+
+[[drill]]
+id = "one-of-each"
+topic = "memory"
+idea = "never-reaches"
+ask = { kind = "prints", line = 12 }
+code = '''
+#include <stdio.h>
+
+void move(int {{s1}}a, int {{s2}}b) {
+    {{s1}}a = {{s1}}a - {{k}};
+    {{s2}}b = {{s2}}b + {{k}};
+}
+
+int main(void) {
+    int a = {{n}};
+    int b = {{m}};
+    move({{g1}}a, {{g2}}b);
+    printf("%d %d\n", a, b);
+    return 0;
+}
+'''
+fill = { s1 = ["*"], g1 = ["&"], s2 = [""], g2 = [""], k = ["5", "20"], n = ["100", "64"], m = ["1", "8"] }
+
+[[drill]]
+id = "which-element"
+topic = "memory"
+idea = "counts-from-one"
+ask = { kind = "prints", line = 5 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    int {{a}}[5] = {{v}};
+    printf("%d\n", {{a}}[{{i}}]);
+    return 0;
+}
+'''
+fill = { a = ["sales", "a"], v = ["{4, 8, 15, 16, 23}", "{90, 70, 50, 30, 10}"], i = ["1", "2", "3", "4"] }
+
+[[drill]]
+id = "how-far-is-plus-one"
+topic = "memory"
+idea = "one-byte-step"
+ask = { kind = "address", line = 4 }
+code = '''
+int main(void) {
+    {{t}} a[6] = {0};
+    {{t}} *p = a;
+    p = p + {{k}};
+    return *p;
+}
+'''
+fill = { t = ["int", "short", "unsigned int"], k = ["1", "2", "3"] }
+
+[[drill]]
+id = "after-plus-plus"
+topic = "memory"
+idea = "new-value-first"
+ask = { kind = "prints", line = 7 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    int a[4] = {{v}};
+    int *p = a;
+    int first = *p++;
+    printf("%d %d\n", first, *p);
+    return 0;
+}
+'''
+fill = { v = ["{5, 6, 7, 8}", "{10, 30, 20, 40}", "{2, 4, 8, 16}"] }
+
+[[drill]]
+id = "past-the-last-one"
+topic = "memory"
+idea = "only-what-it-names"
+ask = { kind = "prints", line = 9 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    int {{total}} = {{t}};
+    int a[{{n}}];
+    for (int i = 0; i <= {{n}}; i++) {
+        a[i] = {{v}};
+    }
+    printf("%d\n", {{total}});
+    return 0;
+}
+'''
+fill = { total = ["total", "lives"], t = ["100", "55"], n = ["2", "3", "4"], v = ["0", "7", "i"] }
+
+[[drill]]
+id = "a-word-too-long"
+topic = "memory"
+idea = "only-what-it-names"
+ask = { kind = "prints", line = 8 }
+code = '''
+#include <stdio.h>
+#include <string.h>
+
+int main(void) {
+    int {{flag}} = 0;
+    char word[{{n}}];
+    strcpy(word, "{{text}}");
+    printf("%s\n", {{flag}} == 0 ? "still 0" : "changed");
+    return 0;
+}
+'''
+fill = { flag = ["admin", "locked"], n = ["4", "8"], text = ["elephants", "crocodile"] }
+
+[[drill]]
+id = "no-room-for-the-zero"
+topic = "memory"
+idea = "stays-inside"
+ask = { kind = "prints", line = 13 }
+code = '''
+#include <stdio.h>
+#include <string.h>
+
+struct badge {
+    char code[4];
+    char name[8];
+};
+
+int main(void) {
+    struct badge b;
+    memcpy(b.code, "{{code}}", 4);
+    strcpy(b.name, "{{name}}");
+    printf("%s\n", b.code);
+    return 0;
+}
+'''
+fill = { code = ["A113", "BX42", "0007"], name = ["Ada", "Linus", "Grace"] }
+
+[[drill]]
+id = "a-digit-is-a-letter"
+topic = "memory"
+idea = "digit-is-number"
+ask = { kind = "value", line = 3 }
+code = '''
+int main(void) {
+    int step = {{k}};
+    int n = '{{d}}' {{op}} step;
+    return n;
+}
+'''
+fill = { d = ["3", "5", "7", "9"], op = ["+", "-"], k = ["1", "2"] }
+
+[[drill]]
+id = "is-there-a-gap"
+topic = "memory"
+idea = "no-padding"
+ask = { kind = "size", line = 1, name = "item" }
+code = '''
+struct item { {{a}}; {{b}}; {{c}}; };
+
+int main(void) {
+    struct item i = {0};
+    return sizeof i;
+}
+'''
+fill = { a = ["char kind", "short id"], b = ["int price", "int *next"], c = ["char size", "short left"] }
+
+[[drill]]
+id = "who-did-it"
+topic = "memory"
+idea = "only-what-it-names"
+ask = { kind = "culprit", line = 7 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    int {{victim}} = {{v}};
+    int a[{{n}}] = {0};
+    int last = {{n}};
+    a[last] = {{k}};
+    a[0] = 1;
+    printf("%d %d\n", {{victim}}, a[0]);
+    return 0;
+}
+'''
+fill = { victim = ["total"], v = ["10", "55"], n = ["3", "4"], k = ["1", "99"] }
