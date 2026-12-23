@@ -1,20 +1,26 @@
 [[unit]]
+id = "control"
+title = "Which line runs next"
+intro = "Conditions, `switch` and loops, and the places where C does something other than what it seems to say."
+lessons = ["conditions", "switch", "stop-early"]
+
+[[unit]]
 id = "memory"
 title = "Memory you can point at"
 intro = "Where variables live, what a pointer holds, and why a function sometimes cannot change what you gave it."
-lessons = ["one-line-at-a-time", "addresses", "pointers", "swap", "arrays", "pointer-steps", "past-the-end", "strings", "structs"]
+lessons = ["one-line-at-a-time", "addresses", "pointers", "swap", "arrays", "pointer-steps", "past-the-end", "strings", "same-text", "walk-text", "grid", "structs"]
 
 [[unit]]
 id = "lifetime"
 title = "How long things last"
 intro = "Variables that vanish when a function returns, memory that stays until you give it back, and the bugs in between."
-lessons = ["frames", "recursion", "heap", "dangling", "lists"]
+lessons = ["frames", "static", "recursion", "function-pointers", "heap", "dangling", "lists"]
 
 [[unit]]
 id = "numbers"
 title = "Numbers are bits"
 intro = "How to switch a single bit, what happens when a number does not fit, why 0.1 is not quite a tenth, and in which order bytes are kept."
-lessons = ["bits", "small-numbers", "fractions", "byte-order"]
+lessons = ["bits", "fields", "small-numbers", "fractions", "byte-order"]
 
 [[unit]]
 id = "assembly"
