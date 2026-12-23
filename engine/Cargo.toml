@@ -7,6 +7,8 @@ license.workspace = true
 description = "C compiler, RV32IM assembler, machine, memory checker and question generator behind Lowstack"
 
 [dependencies]
+# The same digits in the browser and on the server, which the maths of the platform would not give.
+libm = { version = "0.2.16", default-features = false }
 serde = { version = "1.0.230", features = ["derive"] }
 
 [dev-dependencies]
