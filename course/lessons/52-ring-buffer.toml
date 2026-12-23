@@ -2,6 +2,7 @@ id = "ring-buffer"
 title = "A queue that goes in circles"
 minutes = 12
 can = "build a queue in an array of fixed size, and tell a full one from an empty one."
+terms = ["circular buffer", "FIFO", "queue", "UART"]
 after = ["arrays", "static"]
 
 [programs]
