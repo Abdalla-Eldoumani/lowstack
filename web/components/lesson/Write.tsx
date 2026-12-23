@@ -1,14 +1,17 @@
 'use client'
 
-import { Board, Signals } from '@/components/Board'
+import { Board, Signals, usePicture } from '@/components/Board'
 import { Editor } from '@/components/Editor'
 import { noted } from '@/components/Findings'
 import { Icon } from '@/components/Icon'
+import { LiveBoard } from '@/components/LiveBoard'
 import { Rich } from '@/components/Rich'
+import { Screen } from '@/components/Screen'
 import { Moment, Timeline } from '@/components/Views'
 import type { Step } from '@/lib/course'
 import { type Check, grade, type Inputs, type Lang, type Report } from '@/lib/engine'
 import { save, useSaved } from '@/lib/progress'
+import { drawn } from '@/lib/screen'
 import { useRun } from '@/lib/useMachine'
 import { useEffect, useState } from 'react'
 import { Frame } from './Frame'
@@ -111,6 +114,12 @@ export function Write({ slot, step: s, lang, ready, focus, done }: Props) {
               </button>
             </div>
           )}
+          {passed && /\b(LEDS|SCREEN)\b/.test(source) && (
+            <>
+              <p>It works. Now try it yourself.</p>
+              <LiveBoard source={source} lang={lang} inputs={s.exercise.inputs} />
+            </>
+          )}
           {watching && <Replay source={source} lang={lang} inputs={watching} millis={s.exercise.millis ?? 0} checks={s.exercise.checks} />}
         </>
       }
@@ -160,6 +169,7 @@ export function Checks({ checks, report, watch }: { checks: Check[]; report: Rep
             )}
             <div>
               {c.name}
+              {c.rows && <Screen small picture={drawn(c.rows)} />}
               {r && !r.passed && (
                 <>
                   <p>{r.detail}</p>
@@ -185,23 +195,20 @@ function Replay({ source, lang, inputs, millis, checks }: { source: string; lang
   const board = machine?.overview.board === true && total > 5000
   const { step, go } = usePlay(0)
   const { at, start, running } = useClock(total)
+  const picture = usePicture(machine, at)
   useEffect(() => {
     if (board) start()
   }, [board, start])
   if (!machine) return null
   if (board) {
     const events = inputs.events ?? []
+    const moments = checks.flatMap((c) => c.at?.map(([ms]) => ms) ?? c.ms ?? [])
+    const signals = machine.overview.pins.length + machine.overview.levels.length + events.length > 0
     return (
       <>
-        <Board overview={machine.overview} events={events} at={at} />
-        <Signals
-          overview={machine.overview}
-          events={events}
-          at={at}
-          total={total}
-          checks={checks.flatMap((c) => c.at?.map(([ms]) => ms) ?? [])}
-        />
-        <p>The dashed lines are the moments at which the checks look at the lights.</p>
+        <Board pins={machine.overview.pins} events={events} at={at} picture={picture} />
+        {signals && <Signals overview={machine.overview} events={events} at={at} total={total} checks={moments} />}
+        {signals && moments.length > 0 && <p>The dashed lines are the moments at which the checks look.</p>}
         <div>
           <button type="button" className="key small second" onClick={start} disabled={running}>
             Run it again
