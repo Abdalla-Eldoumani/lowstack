@@ -2,6 +2,7 @@ id = "fixed-point"
 title = "Fractions on a chip that has none"
 minutes = 11
 can = "calculate with fractions using nothing but whole numbers."
+terms = ["fixed-point arithmetic", "Q format", "no FPU"]
 after = ["fractions", "bits"]
 
 [programs]
