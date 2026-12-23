@@ -1,11 +1,14 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { type Inputs, isProblem, type Lang, loadEngine, Machine, type Problem } from './engine'
+import { preload } from 'react-dom'
+import { ENGINE, type Inputs, isProblem, type Lang, loadEngine, Machine, type Problem } from './engine'
 import { type WireOf, wires } from './wires'
 
 /** Whether the engine has arrived. `failed` is true when it could not be fetched. */
 export function useEngine(): { ready: boolean; failed: boolean; retry: () => void } {
+  // The browser finds this in the page itself, so it need not wait until the page has woken up.
+  preload(ENGINE.toString(), { as: 'fetch', crossOrigin: 'anonymous', fetchPriority: 'low' })
   const [ready, setReady] = useState(false)
   const [failed, setFailed] = useState(false)
   const [tries, setTries] = useState(0)
