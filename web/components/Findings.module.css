@@ -9,8 +9,8 @@
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--s3);
   padding: var(--s3) var(--s4);
-  border-left: 5px solid var(--bad);
-  background: var(--shade);
+  border: 2px solid var(--bad);
+  border-radius: var(--r-key);
 }
 .findings .note {
   border-color: var(--ink);
