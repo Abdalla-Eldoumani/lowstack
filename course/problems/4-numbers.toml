@@ -1,0 +1,219 @@
+[[problem]]
+id = "how-many-ones"
+topic = "numbers"
+level = 1
+title = "How many are switched on?"
+text = '''
+Give back how many of the 32 bits of `n` are 1.
+'''
+start = '''
+int ones(unsigned int n) {
+    return 0;
+}
+'''
+solution = '''
+int ones(unsigned int n) {
+    int found = 0;
+    while (n != 0) {
+        found += n & 1;
+        n >>= 1;
+    }
+    return found;
+}
+'''
+hints = ["`n & 1` is the lowest bit. After `n >>= 1` the next one is in its place."]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "13 is 1101", kind = "returns", call = { name = "ones", args = [13] }, value = 3 },
+    { name = "A single one, far up", kind = "returns", call = { name = "ones", args = [1073741824] }, value = 1 },
+    { name = "All of them", kind = "returns", call = { name = "ones", args = [-1] }, value = 32 },
+    { name = "None", kind = "returns", call = { name = "ones", args = [0] }, value = 0 },
+]
+
+[[problem]]
+id = "a-power-of-two"
+topic = "numbers"
+level = 2
+title = "Exactly one bit"
+text = '''
+Give back 1 if `n` is a power of two, so 1, 2, 4, 8 and so on, and 0 if not. 0 is not one.
+
+It can be done without a loop. Look at what `n` and `n - 1` have in common.
+'''
+start = '''
+int power_of_two(unsigned int n) {
+    return n % 2 == 0;
+}
+'''
+solution = '''
+int power_of_two(unsigned int n) {
+    return n != 0 && (n & (n - 1)) == 0;
+}
+'''
+hints = [
+    "8 is 1000 and 7 is 0111. They have no bit in common. 12 is 1100 and 11 is 1011, and they do.",
+    "`==` comes before `&` in C, so put `n & (n - 1)` into parentheses.",
+]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "64 is one", kind = "returns", call = { name = "power_of_two", args = [64] }, value = 1 },
+    { name = "1 is one", kind = "returns", call = { name = "power_of_two", args = [1] }, value = 1 },
+    { name = "96 is not", kind = "returns", call = { name = "power_of_two", args = [96] }, value = 0 },
+    { name = "0 is not", kind = "returns", call = { name = "power_of_two", args = [0] }, value = 0 },
+    { name = "Without a loop", kind = "avoids", word = "for while do" },
+]
+
+[[problem]]
+id = "turn-the-bytes"
+topic = "numbers"
+level = 2
+title = "Turn the bytes around"
+text = '''
+A message from the network has its numbers the other way round. Give back `n` with its four bytes in the opposite order. `0x11223344` becomes `0x44332211`.
+'''
+start = '''
+unsigned int turned(unsigned int n) {
+    return n;
+}
+'''
+solution = '''
+unsigned int turned(unsigned int n) {
+    return n >> 24 | (n >> 8 & 0xff00) | (n << 8 & 0xff0000) | n << 24;
+}
+'''
+hints = [
+    "Take the bytes one at a time. The lowest one has to go up by 24 bits, and the highest one down by 24.",
+    "The two in the middle move by 8. Cut out each of them with a mask such as `0xff00`.",
+    "Put the four parts together with `|`.",
+]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "Four different bytes", kind = "returns", call = { name = "turned", args = [0x11223344] }, value = 0x44332211 },
+    { name = "A small number becomes a large one", kind = "returns", call = { name = "turned", args = [1] }, value = 0x01000000 },
+    { name = "Zeros stay in between", kind = "returns", call = { name = "turned", args = [0x00340012] }, value = 0x12003400 },
+]
+
+[[problem]]
+id = "colour-in-16-bits"
+topic = "numbers"
+level = 2
+title = "A colour in 16 bits"
+text = '''
+Small screens keep a colour in 16 bits: 5 for red at the top, then 6 for green, then 5 for blue.
+
+You get three numbers from 0 to 255. Keep the upper bits of each and put them together.
+'''
+start = '''
+int colour(int red, int green, int blue) {
+    return 0;
+}
+'''
+solution = '''
+int colour(int red, int green, int blue) {
+    return red >> 3 << 11 | green >> 2 << 5 | blue >> 3;
+}
+'''
+hints = [
+    "To get 5 of the 8 bits, throw away the lowest three: `red >> 3`. Green keeps 6, so it loses only two.",
+    "Blue is at the bottom. Green has to move up past the 5 bits of blue, and red past all 11.",
+]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "White", kind = "returns", call = { name = "colour", args = [255, 255, 255] }, value = 0xffff },
+    { name = "Red", kind = "returns", call = { name = "colour", args = [255, 0, 0] }, value = 0xf800 },
+    { name = "Green", kind = "returns", call = { name = "colour", args = [0, 255, 0] }, value = 0x07e0 },
+    { name = "Something in between", kind = "returns", call = { name = "colour", args = [100, 150, 200] }, value = 0x64b9 },
+]
+
+[[problem]]
+id = "what-the-clock-says"
+topic = "numbers"
+level = 2
+title = "The way a clock keeps the time"
+text = '''
+Many clock chips keep 59 seconds as `0x59`: the tens in the upper four bits and the ones in the lower four. It is easy to show, and hard to calculate with.
+
+`n` is such a number. Give back what it stands for.
+'''
+start = '''
+int decimal(int n) {
+    return n;
+}
+'''
+solution = '''
+int decimal(int n) {
+    return (n >> 4) * 10 + (n & 15);
+}
+'''
+hints = ["`n >> 4` are the tens, and `n & 15` are the ones."]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "59 seconds", kind = "returns", call = { name = "decimal", args = [0x59] }, value = 59 },
+    { name = "Less than ten", kind = "returns", call = { name = "decimal", args = [0x07] }, value = 7 },
+    { name = "Exactly thirty", kind = "returns", call = { name = "decimal", args = [0x30] }, value = 30 },
+]
+
+[[problem]]
+id = "the-middle-of-two"
+topic = "numbers"
+level = 3
+title = "The middle of two large numbers"
+text = '''
+Give back the middle of `a` and `b`, rounded down. Both are positive, and `a` is not larger than `b`.
+
+They can be so large that `a + b` does not fit into an `int`.
+'''
+start = '''
+int middle(int a, int b) {
+    return (a + b) / 2;
+}
+'''
+solution = '''
+int middle(int a, int b) {
+    return a + (b - a) / 2;
+}
+'''
+hints = ["The distance between the two always fits. Go half of it, starting from `a`."]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "4 and 9", kind = "returns", call = { name = "middle", args = [4, 9] }, value = 6 },
+    { name = "Two billion and a bit", kind = "returns", call = { name = "middle", args = [2000000000, 2100000000] }, value = 2050000000 },
+    { name = "The same number twice", kind = "returns", call = { name = "middle", args = [7, 7] }, value = 7 },
+    { name = "Nothing overflows", kind = "clean" },
+]
+
+[[problem]]
+id = "round-the-price"
+topic = "numbers"
+level = 2
+title = "Round to the nearest nickel"
+text = '''
+Canada has no more pennies. If you pay cash, the price is rounded to the nearest five cents. `cents` is the price. Give back what has to be paid.
+
+1 and 2 go down, 3 and 4 go up.
+'''
+start = '''
+int cash(int cents) {
+    return cents / 5 * 5;
+}
+'''
+solution = '''
+int cash(int cents) {
+    return (cents + 2) / 5 * 5;
+}
+'''
+hints = ["`cents / 5 * 5` always rounds down, because the division cuts off. What do you have to add before, so that 3 and 4 get over the edge and 2 does not?"]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "9.97 becomes 9.95", kind = "returns", call = { name = "cash", args = [997] }, value = 995 },
+    { name = "9.98 becomes 10.00", kind = "returns", call = { name = "cash", args = [998] }, value = 1000 },
+    { name = "2.51 becomes 2.50", kind = "returns", call = { name = "cash", args = [251] }, value = 250 },
+    { name = "4.05 stays", kind = "returns", call = { name = "cash", args = [405] }, value = 405 },
+]
