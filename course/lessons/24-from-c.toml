@@ -1,0 +1,141 @@
+id = "from-c"
+title = "Reading what a compiler wrote"
+minutes = 12
+can = "find your own C in the assembly a compiler made of it, and turn assembly back into C."
+after = ["keep-promises"]
+
+[programs]
+bigger = '''
+#include <stdio.h>
+
+int bigger(int a, int b) {
+    if (a > b) {
+        return a;
+    }
+    return b;
+}
+
+int main(void) {
+    printf("%d\n", bigger(4, 9));
+    return 0;
+}
+'''
+
+[[step]]
+kind = "watch"
+title = "Your C, line by line"
+text = '''
+Here is the assembly that this machine really runs, next to the C it came from. The instructions of the current line are marked.
+
+Step through `bigger`. See how each variable has a fixed place on the stack, and how every line fetches what it needs and puts it back.
+'''
+program = "bigger"
+from = { line = 11 }
+until = { line = 7 }
+panel = "assembly"
+notice = "It is slow and very regular. Everything lives in memory and visits the registers for a moment. A compiler that is told not to optimize writes like this on purpose, so that a debugger can find every variable at any time."
+
+[[step]]
+kind = "read"
+title = "And when it tries hard"
+text = '''
+This is what GCC makes of the same function when it is asked to optimize with `-O2`:
+
+```
+bigger:
+    bge  a0, a1, .L2
+    mv   a0, a1
+.L2:
+    ret
+```
+
+No stack, no loads and stores. And in a program where `main` returns `bigger(4, 9)`, all that is left of `main` is this:
+
+```
+main:
+    li   a0, 9
+    ret
+```
+
+The compiler worked out the answer itself, and the call is gone. Measuring how fast a piece of code runs, and finding that it takes no time at all, usually means that this has happened to you.
+'''
+
+[[step]]
+kind = "write"
+title = "Backwards"
+text = '''
+Somebody hands you this function without its source. It came out of GCC with `-O2`. `remu` is the remainder of an unsigned division.
+
+```
+mystery:
+    mv   a5, a0
+    beq  a1, zero, .L4
+.L3:
+    mv   a0, a1
+    remu a1, a5, a1
+    mv   a5, a0
+    bne  a1, zero, .L3
+    ret
+.L4:
+    ret
+```
+
+Write the same function in C. Follow it with small numbers first, for example 12 and 18.
+'''
+start = '''
+#include <stdio.h>
+
+unsigned int mystery(unsigned int a, unsigned int b) {
+
+    return 0;
+}
+
+int main(void) {
+    printf("%u\n", mystery(12, 18));
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+unsigned int mystery(unsigned int a, unsigned int b) {
+    while (b != 0) {
+        unsigned int rest = a % b;
+        a = b;
+        b = rest;
+    }
+    return a;
+}
+
+int main(void) {
+    printf("%u\n", mystery(12, 18));
+    return 0;
+}
+'''
+hints = [
+    "a0 is a and a1 is b. a5 is a copy of a0 from before it was overwritten, so in C you need one more variable.",
+    "The branch at the bottom goes back up as long as a1 is not zero. The one at the top skips everything if it is zero from the start. Together they are `while (b != 0)`.",
+    "One round: the new b is a % b, and the new a is the old b.",
+]
+note = "It is more than two thousand years old. Euclid used it to find the largest number that divides both. People who look for weaknesses in software without its source do exactly what you just did, all day long."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "mystery(12, 18)", kind = "returns", call = { name = "mystery", args = [12, 18] }, value = 6 },
+    { name = "mystery(17, 5)", kind = "returns", call = { name = "mystery", args = [17, 5] }, value = 1 },
+    { name = "mystery(9, 0)", kind = "returns", call = { name = "mystery", args = [9, 0] }, value = 9 },
+    { name = "mystery(0, 4)", kind = "returns", call = { name = "mystery", args = [0, 4] }, value = 4 },
+    { name = "mystery(1071, 462)", kind = "returns", call = { name = "mystery", args = [1071, 462] }, value = 21 },
+]
+
+[[step]]
+kind = "own"
+title = "About your own program"
+text = "Three questions about your version."
+count = 3
+
+[[source]]
+fact = "Both listings are what GCC 13.2 for RISC-V prints with -O2 -march=rv32im."
+from = "Our own run of riscv64-unknown-elf-gcc"
+url = "https://gcc.gnu.org/onlinedocs/gcc/RISC-V-Options.html"
