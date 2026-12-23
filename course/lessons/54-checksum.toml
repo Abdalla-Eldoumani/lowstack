@@ -1,0 +1,120 @@
+id = "checksum"
+title = "Did it arrive in one piece?"
+minutes = 12
+can = "work out a CRC, and say why a simple sum is not enough."
+after = ["packing", "bits"]
+
+[programs]
+sum = '''
+#include <stdio.h>
+
+unsigned char sum(const unsigned char *p, int n) {
+    unsigned char s = 0;
+    for (int i = 0; i < n; i++) {
+        s += p[i];
+    }
+    return s;
+}
+
+int main(void) {
+    unsigned char sent[] = {10, 0, 2, 200, 90};
+    unsigned char got[] = {10, 2, 0, 200, 90};
+    printf("%d %d\n", sum(sent, 5), sum(got, 5));
+    return 0;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "Send a little more than you have to"
+text = '''
+A cable next to a motor, a scratch on a disc, a memory card that is getting old. Now and then a bit flips, and nothing in the byte itself tells you.
+
+So the sender works out one more number from all the bytes and sends it along. The receiver works it out again. If the two differ, something was damaged, and the message is thrown away or asked for once more.
+
+The simplest number of that kind is a sum.
+'''
+
+[[step]]
+kind = "watch"
+title = "The same sum"
+text = "The second row is what arrived. Two of its bytes have changed places. Does the sum notice?"
+program = "sum"
+until = { line = 0 }
+notice = "Both are 46. A sum does not care about the order, so it cannot see a swap. Nor does it see that one byte became larger by 1 and another smaller by 1. By the way, 10 + 2 + 200 + 90 is 302, and 46 is what is left of it in 8 bits."
+
+[[step]]
+kind = "read"
+title = "A remainder instead of a sum"
+text = '''
+What you want is a number in which every bit of the message has a say, and its place as well.
+
+A **CRC** gets there by dividing. It takes the whole message as one very long number and keeps the remainder. The division is done without carries, so that it needs nothing but shifting and `^`. For a remainder of 8 bits it goes like this:
+
+- mix the next byte in with `crc ^= byte`
+- then 8 times: shift `crc` to the left by one, and if a 1 fell out at the top, `^` it with 7
+
+The 7 is what is divided by, and it was chosen with care. With this one, every single flipped bit is found, and every two.
+
+Ethernet, ZIP files, PNG pictures and memory cards all use a CRC, most of them a longer one.
+'''
+
+[[step]]
+kind = "write"
+title = "Eight shifts for every byte"
+text = '''
+Write `crc8`. It starts at 0. For the nine letters `123456789` the result has to be 244, which is how everybody checks a new CRC.
+'''
+start = '''
+unsigned char crc8(const unsigned char *p, int n) {
+    unsigned char crc = 0;
+    for (int i = 0; i < n; i++) {
+        crc += p[i];
+    }
+    return crc;
+}
+'''
+solution = '''
+unsigned char crc8(const unsigned char *p, int n) {
+    unsigned char crc = 0;
+    for (int i = 0; i < n; i++) {
+        crc ^= p[i];
+        for (int k = 0; k < 8; k++) {
+            if (crc & 128) {
+                crc = crc << 1 ^ 7;
+            } else {
+                crc = crc << 1;
+            }
+        }
+    }
+    return crc;
+}
+'''
+hints = [
+    "Mix the byte in with `^=` and not with `+=`. Then a second loop runs 8 times for each byte.",
+    "Look at the top bit before you shift, `crc & 128`. Afterwards it is gone.",
+    "If it was 1, `crc = crc << 1 ^ 7`, and otherwise just `crc = crc << 1`. An `unsigned char` drops the ninth bit on its own.",
+]
+note = "In a real driver you would find a table with 256 numbers in place of the inner loop. Each entry is the result of the eight shifts for one byte, worked out in advance."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "The nine digits give 244", kind = "returns", call = { name = "crc8", args = [[49, 50, 51, 52, 53, 54, 55, 56, 57], 9] }, value = 244 },
+    { name = "A single 1", kind = "returns", call = { name = "crc8", args = [[1], 1] }, value = 7 },
+    { name = "Nothing at all", kind = "returns", call = { name = "crc8", args = [[], 0] }, value = 0 },
+    { name = "What was sent", kind = "returns", call = { name = "crc8", args = [[10, 0, 2, 200, 90], 5] }, value = 207 },
+    { name = "And with two bytes swapped", kind = "returns", call = { name = "crc8", args = [[10, 2, 0, 200, 90], 5] }, value = 53 },
+    { name = "Nothing is read past the end", kind = "clean" },
+]
+
+[[step]]
+kind = "own"
+title = "About your own function"
+text = "Two questions about the run with the nine digits."
+count = 2
+
+[[source]]
+fact = "CRC-8 with the polynomial 0x07 gives 0xf4 for the text 123456789."
+from = "G. Cook, Catalogue of parametrised CRC algorithms, CRC-8/SMBUS"
+url = "https://reveng.sourceforge.io/crc-catalogue/1-15.htm"
