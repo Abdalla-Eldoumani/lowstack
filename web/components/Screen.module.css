@@ -19,7 +19,7 @@
     'MONO' 1,
     'CASL' 0;
 }
-.small {
+.wanted {
   width: 9rem;
   height: 9rem;
   border: 2px solid var(--ink);
