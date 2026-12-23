@@ -154,3 +154,27 @@ int main(void) {
 }
 '''
 fill = { f = ["twice", "next"], op = ["* 2", "+ 1"], v = ["3", "8"] }
+
+[[drill]]
+id = "it-remembers"
+topic = "lifetime"
+idea = "starts-fresh"
+ask = { kind = "prints", line = 13 }
+code = '''
+#include <stdio.h>
+
+int ticket(void) {
+    static int n = {{a}};
+    n += {{k}};
+    return n;
+}
+
+int main(void) {
+    ticket();
+    ticket();
+    int third = ticket();
+    printf("%d\n", third);
+    return 0;
+}
+'''
+fill = { a = ["100", "10", "7"], k = ["1", "5", "2"] }
