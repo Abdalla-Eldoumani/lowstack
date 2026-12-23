@@ -126,8 +126,13 @@
 }
 
 html {
-  font: 400 106.25%/1.55 var(--recursive), 'Trebuchet MS', sans-serif;
-  font-variation-settings: 'MONO' 0, 'CASL' 0.35;
+  font:
+    400 106.25%/1.55 var(--recursive),
+    'Trebuchet MS',
+    sans-serif;
+  font-variation-settings:
+    'MONO' 0,
+    'CASL' 0.35;
   -webkit-text-size-adjust: 100%;
   scroll-padding-bottom: var(--bar);
   background: var(--paper);
@@ -143,7 +148,9 @@ h1,
 h2,
 h3 {
   margin: 0;
-  font-variation-settings: 'MONO' 0, 'CASL' 1;
+  font-variation-settings:
+    'MONO' 0,
+    'CASL' 1;
   line-height: 1.12;
   text-wrap: balance;
 }
@@ -179,7 +186,9 @@ samp,
 output,
 .machine {
   font-family: var(--recursive), ui-monospace, monospace;
-  font-variation-settings: 'MONO' 1, 'CASL' 0;
+  font-variation-settings:
+    'MONO' 1,
+    'CASL' 0;
   font-feature-settings: 'ss10', 'ss08';
   font-size: 0.94em;
 }
@@ -267,7 +276,10 @@ button:disabled {
   color: var(--on-ink);
   font-weight: 700;
   text-decoration: none;
-  transition: background-color var(--quick), color var(--quick), transform var(--quick) var(--out);
+  transition:
+    background-color var(--quick),
+    color var(--quick),
+    transform var(--quick) var(--out);
 }
 .key:hover {
   background: var(--link);
