@@ -27,7 +27,7 @@ int main(void) {
 kind = "predict"
 title = "Where does it stop?"
 text = '''
-`name` has room for eight characters. The second guest has a longer name than that. What does line 7 print for him?
+`name` has room for eight characters. The second guest has a longer name than that.
 '''
 program = "greet"
 ask = { kind = "prints", line = 7, time = 2 }
