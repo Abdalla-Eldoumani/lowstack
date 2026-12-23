@@ -24,6 +24,8 @@ export interface Inputs {
   args?: string[]
   wait?: boolean
   events?: { ms: number; buttons?: number; sensor?: number }[]
+  /** Something outside the board that the lights act on and the sensor measures. */
+  world?: { kind: 'room' | 'cart' } & Record<string, unknown>
   call?: Call | null
   trial?: Call | null
 }
@@ -57,8 +59,14 @@ export interface Overview {
   output: string
   /** Microseconds and what the LEDs show from then on. */
   pins: [number, number][]
+  /** What there was to measure, where a program can change it: milliseconds and the value from then on. */
+  levels: [number, number][]
   micros: number
   board: boolean
+  /** Whether the program draws. */
+  screen: boolean
+  /** What it cost. Misses are the reads and writes that had to go all the way to memory. */
+  work: { instructions: number; reads: number; writes: number; misses: number }
   scopes: Scope[]
   /** How the run began, such as `largest({3, 9}, 2)`, when it did not begin at main. */
   call: string | null
@@ -197,6 +205,9 @@ export interface Check {
   kind: string
   /** For lights: the moments a check looks at, and what it expects. */
   at?: [number, number][]
+  /** For the screen: the moment, and the picture, with a digit for every dot. */
+  ms?: number
+  rows?: string[]
 }
 
 export interface Exercise {
@@ -287,6 +298,10 @@ export class Machine implements Look {
   lanes(from: number, to: number): Lane[] {
     return JSON.parse(this.m.lanes(from, to))
   }
+  /** Every change on the screen: microseconds, dot, colour, and so on. */
+  dots(): Uint32Array {
+    return this.m.dots()
+  }
   stackBytes(step: number): StackBytes[] {
     return JSON.parse(this.m.stack_bytes(step))
   }
@@ -334,6 +349,33 @@ export const isProblem = (m: Machine | Problem): m is Problem => !(m instanceof 
 export const grade = (source: string, exercise: Exercise): Report => JSON.parse(wasm.grade(source, JSON.stringify(exercise)))
 export const mark = (q: Question, given: string): Verdict => JSON.parse(wasm.mark(JSON.stringify(q), given))
 export const options = (q: Question, seed: number): string[] => JSON.parse(wasm.options(JSON.stringify(q), seed))
-/** What the lights show in a run somebody is pressing buttons in, and when that run ended. */
-export const lights = (source: string, lang: Lang, inputs: Inputs, millis: number): [Overview['pins'], number, End] =>
-  JSON.parse(wasm.lights(source, lang, JSON.stringify(inputs), millis))
+
+/** A board that is switched on. It keeps nothing, so it can stay on. */
+export class Live {
+  private l: wasm.Live
+  constructor(source: string, lang: Lang, inputs: Inputs) {
+    this.l = new wasm.Live(source, lang, JSON.stringify(inputs))
+  }
+  /** Goes on until `micros` after the start, with these buttons down. False once the program has stopped. */
+  advance(micros: number, buttons: number): boolean {
+    return this.l.advance(micros, buttons)
+  }
+  /** How the lights changed since the last time: microseconds, lights, and so on. */
+  pins(): Float64Array {
+    return this.l.pins()
+  }
+  /** The dots that changed since the last time: dot, colour, and so on. */
+  dots(): Uint32Array {
+    return this.l.dots()
+  }
+  /** What there is to measure right now, if the program can change it. */
+  level(): number | undefined {
+    return this.l.level()
+  }
+  printed(): string {
+    return this.l.printed()
+  }
+  free() {
+    this.l.free()
+  }
+}
