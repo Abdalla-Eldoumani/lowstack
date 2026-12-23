@@ -141,7 +141,9 @@ function Form({ tasks, of }: { tasks: Task[]; of: string }) {
         {!task && (
           <fieldset>
             <legend>Tests</legend>
-            <small>Each one runs the program once, types the input, and compares what it prints. Spaces at the end of a line do not count.</small>
+            <small>
+              Each one runs the program once, types the input, and compares what it prints. Spaces at the end of a line do not count.
+            </small>
             {tests.map((t, i) => (
               <div key={i} className={css.test}>
                 <div>
@@ -150,7 +152,13 @@ function Form({ tasks, of }: { tasks: Task[]; of: string }) {
                 </div>
                 <div>
                   <label htmlFor={`${id}o${i}`}>What it should print</label>
-                  <textarea id={`${id}o${i}`} className="field" value={t.text} onChange={(e) => set(i, { text: e.target.value })} required />
+                  <textarea
+                    id={`${id}o${i}`}
+                    className="field"
+                    value={t.text}
+                    onChange={(e) => set(i, { text: e.target.value })}
+                    required
+                  />
                 </div>
                 <div>
                   <label className={css.tick}>
@@ -180,9 +188,24 @@ function Form({ tasks, of }: { tasks: Task[]; of: string }) {
         <div>
           <label>Try the checks on your own solution</label>
           <small>It is only used here, and never shown to students or sent anywhere.</small>
-          <Editor key={`solution ${lang}`} value={solution} change={(t) => { setSolution(t); setReport(null) }} lang={lang} label="Your solution" problem={report?.problem} />
+          <Editor
+            key={`solution ${lang}`}
+            value={solution}
+            change={(t) => {
+              setSolution(t)
+              setReport(null)
+            }}
+            lang={lang}
+            label="Your solution"
+            problem={report?.problem}
+          />
           <div className={css.row}>
-            <button type="button" className="key second small" onClick={() => ready && setReport(grade(solution, exercise()))} aria-disabled={!ready}>
+            <button
+              type="button"
+              className="key second small"
+              onClick={() => ready && setReport(grade(solution, exercise()))}
+              aria-disabled={!ready}
+            >
               Run the checks on it
             </button>
             <span role="status">{report && (report.passed ? 'All of them pass.' : 'Not all of them pass. See below.')}</span>
@@ -192,7 +215,14 @@ function Form({ tasks, of }: { tasks: Task[]; of: string }) {
 
         <div>
           <label htmlFor={`${id}u`}>Due (may be empty)</label>
-          <input id={`${id}u`} type="datetime-local" className="field" style={{ width: 'fit-content' }} value={due} onChange={(e) => setDue(e.target.value)} />
+          <input
+            id={`${id}u`}
+            type="datetime-local"
+            className="field"
+            style={{ width: 'fit-content' }}
+            value={due}
+            onChange={(e) => setDue(e.target.value)}
+          />
           <small>Programs that come later are still accepted, and marked as late.</small>
         </div>
         <p role="alert" className={css.error}>
