@@ -8,8 +8,7 @@ fn exercise(checks: &str) -> Exercise {
 }
 
 fn details(source: &str, checks: &str) -> Vec<(bool, String)> {
-    let main = if source.contains("main") { "" } else { "\nint main(void) { return 0; }" };
-    let r = grade(&format!("{source}{main}"), &exercise(checks));
+    let r = grade(source, &exercise(checks));
     assert!(r.problem.is_none(), "{:?}", r.problem);
     r.results.into_iter().map(|o| (o.passed, o.detail)).collect()
 }
@@ -24,6 +23,20 @@ fn a_variable_somebody_points_to_is_called_by_a_name() {
     assert_eq!(details(broken, SWAPPED), [(false, text.to_string())]);
     let right = "void swap(int *a, int *b) { int t = *a; *a = *b; *b = t; }";
     assert!(details(right, SWAPPED)[0].0);
+}
+
+/// A task about functions can be handed in without main, and one that prints cannot.
+#[test]
+fn functions_need_no_main() {
+    let twice = r#"[{"name":"twice","kind":"returns","call":{"name":"twice","args":[4]},"value":8},{"name":"clean","kind":"clean"}]"#;
+    let source = "int twice(int x) { return 2 * x; }\n";
+    assert_eq!(details(source, twice)[0], (true, "twice(4) gives 8.".into()));
+    let with_main = format!("{source}int main(void) {{ return twice(3); }}\n");
+    assert_eq!(details(&with_main, twice)[0], (true, "twice(4) gives 8.".into()));
+    let problem = |source: &str, checks: &str| grade(source, &exercise(checks)).problem.map(|p| p.message);
+    assert_eq!(problem("", twice).as_deref(), Some("There is no function here yet."));
+    let prints = r#"[{"name":"hi","kind":"prints","text":"hi"}]"#;
+    assert_eq!(problem(source, prints).as_deref(), Some("This program has no main function."));
 }
 
 #[test]
@@ -63,6 +76,38 @@ fn spaces_at_the_end_of_a_line_do_not_count_and_others_do() {
     assert!(details(&main("7 3  \\n"), checks)[0].0);
     assert!(details(&main("7 3"), checks)[0].0);
     assert!(!details(&main("7  3\\n"), checks)[0].0);
+}
+
+#[test]
+fn numbers_with_a_fraction_go_in_and_come_out() {
+    let checks = r#"[
+        {"name":"mean","kind":"returns","call":{"name":"mean","args":[[7,8,9,6],4]},"value":7.5},
+        {"name":"half","kind":"returns","call":{"name":"half","args":[3]},"value":1.5},
+        {"name":"scales","kind":"leaves","call":{"name":"scale","args":[[1.5,-2.0],2,2.0]},"arg":0,"want":[3.0,-4]}]"#;
+    let right = "double mean(int *a, int n) { double s = 0; for (int i = 0; i < n; i++) s += a[i]; return s / n; }
+        float half(float x) { return x / 2; }
+        void scale(double *a, int n, double by) { for (int i = 0; i < n; i++) a[i] *= by; }";
+    assert!(details(right, checks).iter().all(|r| r.0), "{:?}", details(right, checks));
+    let wrong = "int mean(int *a, int n) { int s = 0; for (int i = 0; i < n; i++) s += a[i]; return s / n; }
+        float half(int x) { return x / 2; }
+        void scale(double *a, int n, double by) { a[0] *= by; }";
+    let said: Vec<String> = details(wrong, checks).into_iter().map(|r| r.1).collect();
+    assert_eq!(
+        said,
+        [
+            "mean({7, 8, 9, 6}, 4) should give 7.5, and gives 7.",
+            "half(3) should give 1.5, and gives 1.0.",
+            "scale({1.5, -2.0}, 2, 2.0) should leave {3.0, -4.0}, and leaves {3.0, -2.0}.",
+        ]
+    );
+}
+
+#[test]
+fn a_note_from_the_compiler_costs_nothing_and_arrives() {
+    let checks = r#"[{"name":"f","kind":"returns","call":{"name":"f","args":[1]},"value":3}]"#;
+    let r = grade("int f(int x) { return x + (2 ^ 0); }\nint main(void) { return 0; }", &exercise(checks));
+    assert!(r.passed);
+    assert_eq!(r.warnings.len(), 1, "{:?}", r.warnings);
 }
 
 #[test]
