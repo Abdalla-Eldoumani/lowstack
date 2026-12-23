@@ -35,6 +35,7 @@
   --wire-8: #858d94;
   --wire-9: #ffffff;
   --wire-0: #1a1a1a;
+  --line-9: #adb5bc;
   --wire-edge: rgb(0 0 0 / 0.55);
 
   --s1: 0.25rem;
@@ -90,6 +91,8 @@
     --wire-8: #9aa3ab;
     --wire-9: #f2f4f5;
     --wire-0: #0c0e10;
+    --line-9: var(--wire-9);
+    --line-0: #6b7782;
     --wire-edge: rgb(255 255 255 / 0.4);
   }
 }
@@ -116,6 +119,8 @@
   --wire-8: #9aa3ab;
   --wire-9: #f2f4f5;
   --wire-0: #0c0e10;
+  --line-9: var(--wire-9);
+  --line-0: #6b7782;
   --wire-edge: rgb(255 255 255 / 0.4);
 }
 
