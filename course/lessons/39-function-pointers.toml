@@ -2,6 +2,7 @@ id = "function-pointers"
 title = "A function has an address too"
 minutes = 10
 can = "keep a function in a variable, and build a table of them."
+terms = ["function pointers", "callbacks", "dispatch table", "qsort"]
 after = ["frames", "pointers", "same-text"]
 
 [programs]
