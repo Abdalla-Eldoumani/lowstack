@@ -1,0 +1,129 @@
+id = "walk-array"
+title = "Walking along an array"
+minutes = 10
+can = "visit every element of an array in assembly, and say what goes wrong when you step by one instead of four."
+after = ["branches", "arrays"]
+lang = "asm"
+
+[programs]
+pick = '''
+    .data
+temps:
+    .word 12, -3, 25, 7
+
+    .text
+main:
+    la   t0, temps
+    li   t1, 2
+    slli t2, t1, 2
+    add  t0, t0, t2
+    lw   a0, 0(t0)
+    ret
+'''
+total = '''
+    .data
+temps:
+    .word 12, -3, 25, 7
+
+    .text
+main:
+    la   t0, temps
+    li   t1, 4
+    li   a0, 0
+loop:
+    beqz t1, done
+    lw   t2, 0(t0)
+    add  a0, a0, t2
+    addi t0, t0, 4
+    addi t1, t1, -1
+    j    loop
+done:
+    ret
+'''
+
+[[step]]
+kind = "read"
+title = "Where is element i?"
+text = '''
+`temps[i]` is at the start of the array plus i times 4, because each element takes four bytes. C does that sum every time you write a bracket. Now you do it.
+
+Multiplying by 4 is so common that nobody uses a multiplication for it. `slli t2, t1, 2` pushes the bits two places to the left. In decimal, two places to the left is times 100. In binary it is times 4.
+'''
+program = "pick"
+at = { line = 9 }
+
+[[step]]
+kind = "predict"
+title = "Push two places"
+text = "`t1` holds 2, the number of the element we want."
+program = "pick"
+ask = { kind = "value", line = 9 }
+
+[[step]]
+kind = "predict"
+title = "And which one is it?"
+text = "The address has been worked out. What does the load bring back?"
+program = "pick"
+ask = { kind = "value", line = 11 }
+note = "If the shift is left out, the program looks 2 bytes further on instead of 8. That is the middle of the first element, and the machine stops, because a word has to start at a multiple of 4."
+
+[[step]]
+kind = "watch"
+title = "A pointer on the move"
+text = '''
+For going through the whole array there is a simpler way. `t0` walks from element to element, and `t1` counts how many are left. Watch the two of them.
+'''
+program = "total"
+until = { line = 0 }
+notice = "`addi t0, t0, 4` is what `p++` turns into for an int pointer. When it is over, `t0` holds the address just past the last element, and nobody looks there."
+
+[[step]]
+kind = "write"
+title = "The largest"
+text = '''
+`largest` gets the address of an array in `a0` and the number of its elements in `a1`, which is at least 1. Return the biggest element.
+
+Careful: they may all be negative.
+'''
+start = '''
+largest:
+
+    ret
+'''
+solution = '''
+largest:
+    lw   t0, 0(a0)
+next:
+    addi a1, a1, -1
+    blez a1, done
+    addi a0, a0, 4
+    lw   t1, 0(a0)
+    ble  t1, t0, next
+    mv   t0, t1
+    j    next
+done:
+    mv   a0, t0
+    ret
+'''
+hints = [
+    "Do not start with 0 as the biggest so far. If everything is negative, 0 would win. Start with the first element.",
+    "For every other element: `lw` it, compare with a branch, and `mv` it over if it is bigger.",
+    "Two things have to move on each round: the address by 4, and the count by 1.",
+]
+note = "Starting from the first element instead of from 0 is right in every language. You find the wrong version in real code all the time, waiting for the first winter."
+
+[step.exercise]
+lang = "asm"
+checks = [
+    { name = "The largest is in the middle", kind = "returns", call = { name = "largest", args = [[12, -3, 25, 7], 4] }, value = 25 },
+    { name = "The largest is the last one", kind = "returns", call = { name = "largest", args = [[1, 2, 3], 3] }, value = 3 },
+    { name = "All of them negative", kind = "returns", call = { name = "largest", args = [[-8, -2, -30], 3] }, value = -2 },
+    { name = "Only one element", kind = "returns", call = { name = "largest", args = [[42], 1] }, value = 42 },
+    { name = "It never looks outside the array", kind = "clean" },
+]
+
+[[step]]
+kind = "own"
+title = "About your own program"
+text = "Three questions about your `largest`."
+count = 3
