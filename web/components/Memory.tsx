@@ -227,7 +227,7 @@ const register = (r: Register): Variable => ({
       path: '',
       addr: -1,
       size: 4,
-      value: r.points || r.name === 'sp' || r.name === 'ra' ? hex(r.value) : String(r.value | 0),
+      value: r.real ?? (r.points || r.name === 'sp' || r.name === 'ra' ? hex(r.value) : String(r.value | 0)),
       set: r.set,
       changed: r.changed,
       points: r.points,
@@ -243,7 +243,7 @@ const word = (c: Cell): Variable => ({
   name: c.path,
   ty: '',
   addr: c.addr,
-  size: 4,
+  size: c.size,
   cells: [{ ...c, path: '' }],
   more: 0,
   param: false,
@@ -255,12 +255,16 @@ export function Memory({ machine, step, wire, bits }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const { traces, size } = useTraces(box, state)
   const running = state.frames.length
+  const given = state.heap.filter((v) => v.line === undefined)
+  const made = state.heap.filter((v) => v.line !== undefined)
+  const handed = given.length > 0 && <Group title="Handed over" note="there before it began" vars={given} func="" wire={wire} />
   if (machine.lang === 'asm') {
     const used = state.regs.filter((r) => wire('', r.name) !== undefined)
     return (
       <div className={css.memory} ref={box} style={{ minWidth: size[0] }}>
         <Group title="Registers" note="inside the processor" vars={used.map(register)} func="" wire={wire} bits={bits} />
         {state.globals.length > 0 && <Group title="Data" note="in memory" vars={state.globals} func="" wire={wire} bits={bits} />}
+        {handed}
         {state.stack.length > 0 && (
           <Group title="Stack" note="in memory, from sp upwards" vars={[...state.stack].reverse().map(word)} func="" wire={wire} />
         )}
@@ -283,7 +287,8 @@ export function Memory({ machine, step, wire, bits }: Props) {
         />
       ))}
       {running === 0 && <p className={css.none}>The program is over, and its variables are gone.</p>}
-      {state.heap.length > 0 && <Group title="From malloc" note="there until it is freed" vars={state.heap} func="malloc" wire={wire} />}
+      {handed}
+      {made.length > 0 && <Group title="From malloc" note="there until it is freed" vars={made} func="malloc" wire={wire} />}
       <Traces traces={traces} size={size} />
     </div>
   )
