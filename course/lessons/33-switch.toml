@@ -157,6 +157,6 @@ checks = [
 ]
 
 [[source]]
-fact = "The Linux kernel marks every case that runs on with fallthrough, and has GCC check it."
-from = "Linux kernel documentation, Deprecated Interfaces, Implicit switch case fall-through"
-url = "https://www.kernel.org/doc/html/latest/process/deprecated.html#implicit-switch-case-fall-through"
+fact = "Every place in the Linux kernel where a case runs on had to be marked, so that GCC could warn about all the others."
+from = "J. Corbet, An end to implicit fall-throughs in the kernel, LWN.net, August 1, 2019"
+url = "https://lwn.net/Articles/794944"
