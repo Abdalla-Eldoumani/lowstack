@@ -7,5 +7,12 @@ export function bring(box: Element | null, what: Element, floor = Infinity) {
   else if (r.bottom > low - 40) box.scrollTop += Math.min(r.bottom - low + 60, r.top - b.top)
 }
 
+/** Whoever presses the button before there is an answer is taken to where the answer goes. */
+export function toAnswer() {
+  const ask = document.querySelector('[data-ask]')
+  ask?.scrollIntoView({ block: 'nearest' })
+  ask?.querySelector('input')?.focus({ preventScroll: true })
+}
+
 /** Where the bar with the next step begins, which covers the end of the page. */
 export const barTop = () => document.querySelector('[data-bar]')?.getBoundingClientRect().top
