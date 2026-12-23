@@ -87,15 +87,18 @@ export function Workshop({ examples }: { examples: Example[] }) {
     <main id="main" className={css.main}>
       <div className={css.write}>
         <h1>Your own code</h1>
-        <p>
-          Paste a program and look at every value it ever held. It is run here in the page, so it is never sent anywhere.
-        </p>
+        <p>Paste a program and look at every value it ever held. It is run here in the page, so it is never sent anywhere.</p>
         <div className={css.tools}>
           <fieldset className={css.lang}>
             <legend className="unseen">Language</legend>
             {(['c', 'asm'] as const).map((l) => (
               <label key={l}>
-                <input type="radio" name="lang" checked={lang === l} onChange={() => save((s) => ({ code: { ...s.code, 'own/lang': l } }))} />
+                <input
+                  type="radio"
+                  name="lang"
+                  checked={lang === l}
+                  onChange={() => save((s) => ({ code: { ...s.code, 'own/lang': l } }))}
+                />
                 {l === 'c' ? 'C' : 'RISC-V assembly'}
               </label>
             ))}
