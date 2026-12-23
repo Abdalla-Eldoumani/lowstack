@@ -1,0 +1,16 @@
+.given {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s2) var(--s3);
+  margin-top: var(--s4);
+}
+.given pre {
+  max-height: 8rem;
+  margin: 0;
+  padding: 0.25rem 0.7rem;
+  overflow: auto;
+  border: 1.5px solid var(--ink);
+  font-weight: 700;
+  line-height: 1.45;
+}
