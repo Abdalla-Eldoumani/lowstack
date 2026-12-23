@@ -1,0 +1,121 @@
+id = "return-address"
+title = "The address made of letters"
+minutes = 9
+can = "explain how a text that is too long takes over a program, and close the hole."
+after = ["strings", "frames"]
+
+[programs]
+greet = '''
+#include <stdio.h>
+#include <string.h>
+
+void greet(const char *from) {
+    char name[8];
+    strcpy(name, from);
+    printf("hi %s\n", name);
+}
+
+int main(void) {
+    greet("Bo");
+    greet("Bartholomew the Great");
+    printf("done\n");
+    return 0;
+}
+'''
+
+[[step]]
+kind = "predict"
+title = "Where does it stop?"
+text = '''
+`name` has room for eight characters. The second guest has a longer name than that. What does line 7 print for him?
+'''
+program = "greet"
+ask = { kind = "prints", line = 7, time = 2 }
+note = "All of it. The text is in memory, one byte after the other, and `printf` goes on until it finds a zero. It even looks right. A tester who tried this would tick the box."
+
+[[step]]
+kind = "watch"
+title = "One line later"
+text = '''
+Now let `greet` return. The last thing kept for it on the stack, just above its variables, is the address to go back to. Watch what is in that place.
+'''
+program = "greet"
+from = { line = 6, time = 2 }
+until = { line = 0 }
+panel = "bytes"
+notice = '''The program jumps to 0x20656874, where there is nothing. Take that number apart into bytes, small end first: 74, 68, 65, 20. In the code table these are the letters "t", "h", "e" and a space. The way back was overwritten by a piece of the name.'''
+
+[[step]]
+kind = "read"
+title = "Whoever writes the text picks the address"
+text = '''
+Bartholomew only crashed the program. But look at what he got to do. He chose four bytes, and the processor went where they said. Somebody who knows the program well could choose four bytes that lead somewhere useful.
+
+That is the oldest trick there is for taking over a computer from outside, and the worm of 1988 did it. Three defences have been added since then. The compiler puts a random number between the arrays and the return address, and checks it before returning. The system refuses to run code that lies on the stack. And it puts everything at a different address each time.
+
+All three make the attack harder. None of them removes the mistake. That takes a programmer, and usually one line.
+'''
+
+[[step]]
+kind = "write"
+title = "Close it"
+text = '''
+Repair `greet`. A name that is too long should be cut off, so that seven letters of it are printed.
+'''
+start = '''
+#include <stdio.h>
+#include <string.h>
+
+void greet(const char *from) {
+    char name[8];
+    strcpy(name, from);
+    printf("hi %s\n", name);
+}
+
+int main(void) {
+    greet("Bo");
+    greet("Bartholomew the Great");
+    printf("done\n");
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+#include <string.h>
+
+void greet(const char *from) {
+    char name[8];
+    snprintf(name, sizeof name, "%s", from);
+    printf("hi %s\n", name);
+}
+
+int main(void) {
+    greet("Bo");
+    greet("Bartholomew the Great");
+    printf("done\n");
+    return 0;
+}
+'''
+hints = [
+    "`strcpy` cannot know how big `name` is. You need a function that you can tell.",
+    "`snprintf(to, size, \"%s\", from)` writes at most `size` bytes, and always ends with a zero.",
+]
+note = "`sizeof name` is better than writing 8 again. When somebody makes the array bigger one day, the limit moves with it. But it only works here, where `name` is an array. For a pointer, `sizeof` gives the size of the pointer."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "Both guests are greeted, and the program gets to its end", kind = "prints", text = "hi Bo\nhi Barthol\ndone" },
+    { name = "Nothing outside name is touched", kind = "clean" },
+]
+
+[[step]]
+kind = "own"
+title = "About your own program"
+text = "One question about the repaired program."
+count = 1
+
+[[source]]
+fact = "The worm of November 1988 overwrote the return address of a program that read a line of text without a limit."
+from = "E. H. Spafford, The Internet Worm Program: An Analysis, Purdue University, 1988"
+url = "https://spaf.cerias.purdue.edu/tech-reps/823.pdf"
