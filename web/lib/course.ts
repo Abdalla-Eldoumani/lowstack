@@ -8,7 +8,7 @@ export interface Stop {
   time: number
 }
 
-export type Panel = 'none' | 'assembly' | 'bits' | 'bytes'
+export type Panel = 'none' | 'assembly' | 'bits' | 'bytes' | 'work'
 
 export type Step =
   | { kind: 'read'; title: string; text: string; program?: string; at?: Stop; panel: Panel }
