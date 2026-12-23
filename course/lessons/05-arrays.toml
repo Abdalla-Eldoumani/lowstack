@@ -2,6 +2,7 @@ id = "arrays"
 title = "An array is one long box"
 minutes = 8
 can = "say where each element of an array is, and what happens when you pass an array to a function."
+ideas = ["counts-from-one"]
 after = ["swap"]
 
 [programs]
