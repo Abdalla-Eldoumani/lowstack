@@ -135,6 +135,8 @@ pub enum Panel {
     Bits,
     /// The bytes themselves.
     Bytes,
+    /// How much the whole run had to do.
+    Work,
 }
 
 /// The moment a line is about to run for the `time`th time. Line 0 is the end of the program.
