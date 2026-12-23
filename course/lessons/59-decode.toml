@@ -1,0 +1,132 @@
+id = "decode"
+title = "An instruction is a number"
+minutes = 12
+can = "take a RISC-V instruction apart with shifts and masks, the way the processor does."
+after = ["fields", "registers"]
+
+[programs]
+parts = '''
+int main(void) {
+    unsigned int ins = 0x00b50533;
+    unsigned int rd = ins >> 7 & 31;
+    unsigned int rs1 = ins >> 15 & 31;
+    unsigned int rs2 = ins >> 20 & 31;
+    return rd + rs1 + rs2;
+}
+'''
+sign = '''
+#include <stdio.h>
+
+int main(void) {
+    unsigned int ins = 0xffc10113;
+    int plain = ins >> 20;
+    int right = (int)ins >> 20;
+    printf("%d %d\n", plain, right);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "What does a processor read?"
+text = '''
+You write `add a0, a0, a1`. The processor never sees that. It sees `0x00b50533`, which is one number of 32 bits.
+
+Everything it needs to know is in there, in fixed places. For an addition of two registers it looks like this, from the right:
+
+- 7 bits say what kind of instruction it is
+- 5 bits for `rd`, the register that gets the result
+- 3 more bits for the kind
+- 5 bits for `rs1` and 5 for `rs2`, the two that are added
+- 7 last bits for the kind, which is how `add` and `sub` are told apart
+
+Five bits are enough because there are 32 registers.
+'''
+
+[[step]]
+kind = "watch"
+title = "Three registers in one number"
+text = "Shift the part you want to the bottom, and cut off the rest. Run it, and look for 10, 10 and 11."
+program = "parts"
+until = { line = 6 }
+panel = "bits"
+notice = "Register 10 is `a0` and register 11 is `a1`. So this is `a0 = a0 + a1`. In a real processor, nothing is shifted. Five wires lead from bits 7 to 11 to where the result is stored, and that is all."
+
+[[step]]
+kind = "watch"
+title = "Numbers below zero"
+text = '''
+`addi sp, sp, -4` has a number inside. It takes up the top 12 bits. The program gets it out in two ways.
+'''
+program = "sign"
+until = { line = 0 }
+notice = "4092 and -4 are the same 12 bits. An `unsigned int` is filled up with zeros from the left when it is shifted to the right. An `int` is filled up with copies of its sign, and so -4 stays -4. Processors call that sign extension."
+
+[[step]]
+kind = "write"
+title = "A small disassembler"
+text = '''
+Write `show`. It prints an instruction in the way you would write it, with registers called `x` and a number.
+
+Only two kinds have to work. If the lowest 7 bits are `0x33`, it is an addition of two registers, for example `add x10, x10, x11`. If they are `0x13`, it adds a number, for example `addi x2, x2, -4`. For anything else, print `?`.
+'''
+start = '''
+#include <stdio.h>
+
+void show(unsigned int ins) {
+    printf("?\n");
+}
+
+int main(void) {
+    show(0x00b50533);
+    show(0xffc10113);
+    show(0x00100513);
+    show(0x007302b3);
+    show(0x00000073);
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+void show(unsigned int ins) {
+    int kind = ins & 127;
+    int rd = ins >> 7 & 31;
+    int rs1 = ins >> 15 & 31;
+    int rs2 = ins >> 20 & 31;
+    int number = (int)ins >> 20;
+    if (kind == 0x33) {
+        printf("add x%d, x%d, x%d\n", rd, rs1, rs2);
+    } else if (kind == 0x13) {
+        printf("addi x%d, x%d, %d\n", rd, rs1, number);
+    } else {
+        printf("?\n");
+    }
+}
+
+int main(void) {
+    show(0x00b50533);
+    show(0xffc10113);
+    show(0x00100513);
+    show(0x007302b3);
+    show(0x00000073);
+    return 0;
+}
+'''
+hints = [
+    "Work out all the parts first, `kind`, `rd`, `rs1`, `rs2` and the number, and then decide what to print.",
+    "The kind is `ins & 127`, because 127 is seven ones.",
+    "For the number, turn `ins` into an `int` before you shift it, or -4 comes out as 4092.",
+]
+note = "`li a0, 1` is not a real instruction. The assembler turns it into `addi x10, x0, 1`, which is the third one here. x0 is always 0. There are a good number of such short forms, and with a disassembler you can see through them."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "All five", kind = "prints", text = "add x10, x10, x11\naddi x2, x2, -4\naddi x10, x0, 1\nadd x5, x6, x7\n?" },
+]
+
+[[source]]
+fact = "The formats of the instructions, and which bits mean what."
+from = "The RISC-V Instruction Set Manual, Volume I, chapter RV32I Base Integer Instruction Set"
+url = "https://docs.riscv.org/reference/isa/unpriv/rv32.html"
