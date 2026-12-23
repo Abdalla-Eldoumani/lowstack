@@ -1,12 +1,12 @@
 'use client'
 
-import type { Cell, Machine, Register, State, Variable } from '@/lib/engine'
+import type { Cell, Look, Register, State, Variable } from '@/lib/engine'
 import { colour, type WireOf } from '@/lib/wires'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import css from './Memory.module.css'
 
 interface Props {
-  machine: Machine
+  machine: Look
   step: number
   wire: WireOf
   bits?: boolean
