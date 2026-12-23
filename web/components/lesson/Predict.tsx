@@ -11,6 +11,7 @@ import { Frame } from './Frame'
 import { JobBar } from './JobBar'
 import css from './Lesson.module.css'
 import { usePlay } from '@/lib/usePlay'
+import { useWhenReady } from '@/lib/useWhenReady'
 
 interface Props {
   title: string
@@ -52,8 +53,7 @@ export function Predict({ title, text, given: input, source, lang, run, ready, q
   const picture = useRef<HTMLDivElement>(null)
   const { machine, wire } = run
 
-  const check = () => {
-    if (!ready) return
+  const check = useWhenReady(ready, () => {
     if (!given.trim()) return setNudge(true)
     const v = mark(q, given)
     setVerdict(v)
@@ -62,7 +62,7 @@ export function Predict({ title, text, given: input, source, lang, run, ready, q
       v.idea?.id,
       q.wrong.flatMap((w) => (w.idea ? [w.idea] : [])),
     )
-  }
+  })
   const showWhy = () => {
     setShown(true)
     playTo(q.shows)
