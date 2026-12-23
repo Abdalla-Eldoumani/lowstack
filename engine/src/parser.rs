@@ -1,8 +1,11 @@
 //! Parses C and checks types in one pass. Stops at the first problem and says what to do.
 
 use crate::ast::*;
+use crate::elsewhere;
+use crate::float::show_real;
 use crate::lexer::{lex, Tok, Token};
 use crate::libc;
+use crate::order;
 use crate::types::*;
 use crate::Problem;
 use std::collections::HashMap;
@@ -17,9 +20,20 @@ enum Sym {
     Func(usize),
     Typedef(Ty),
     Const(i64, bool),
+    Real(f64),
 }
 
-struct Parser {
+/// A name that goto can jump to.
+struct Label {
+    name: String,
+    /// Where it stands, or where it is used first as long as that is all there is.
+    at: Span,
+    placed: bool,
+    used: bool,
+}
+
+struct Parser<'a> {
+    src: &'a str,
     toks: Vec<Token>,
     pos: usize,
     unit: Unit,
@@ -37,13 +51,22 @@ struct Parser {
     switches: usize,
     /// Array parameters, whose sizeof surprises people.
     array_params: Vec<usize>,
+    labels: Vec<Label>,
+    /// Comparisons, also those whose answer is known already.
+    compared: Vec<Span>,
+    /// Constants that are written as variables: which local, and its value.
+    settled: HashMap<usize, i64>,
     /// Whether the last declarator had a `*`, and whether `const` followed the last one.
     star: (bool, bool),
+    /// Where a macro is used that ends in a semicolon, and its name.
+    ends: HashMap<(u32, u32), String>,
 }
 
-pub fn parse(src: &str) -> R<(Unit, Vec<Problem>)> {
+/// Reads a whole program, or some functions that somebody else will call.
+pub fn parse(src: &str, whole: bool) -> R<(Unit, Vec<Problem>)> {
     let lx = lex(src)?;
     let mut p = Parser {
+        src,
         toks: lx.tokens,
         pos: 0,
         unit: Unit::default(),
@@ -59,10 +82,18 @@ pub fn parse(src: &str) -> R<(Unit, Vec<Problem>)> {
         loops: 0,
         switches: 0,
         array_params: Vec::new(),
+        labels: Vec::new(),
+        compared: Vec::new(),
+        settled: HashMap::new(),
         star: (false, false),
+        ends: lx.ends,
     };
     p.install_headers();
-    p.program()?;
+    p.program(whole)?;
+    let (open, lines) = order::check(&p.unit);
+    p.unit.open = lines;
+    p.warnings.extend(open);
+    p.warnings.sort_by_key(|w| (w.line, w.col));
     Ok((p.unit, p.warnings))
 }
 
@@ -78,18 +109,28 @@ fn plural(n: usize, word: &str) -> String {
     }
 }
 
-impl Parser {
+impl Parser<'_> {
     fn install_headers(&mut self) {
         let hs = self.headers.clone();
+        // What a FILE holds is nobody's business, so it stays a struct without members.
+        let file = Ty::Struct(self.unit.structs.len());
+        if hs.iter().any(|h| h == "stdio.h") {
+            self.unit.structs.push(StructDef { name: "FILE".into(), ..Default::default() });
+            self.scopes[0].insert("FILE".into(), Sym::Typedef(file.clone()));
+        }
         for h in &hs {
             for (n, v, u) in libc::header_consts(h) {
                 self.scopes[0].insert(n.to_string(), Sym::Const(*v, *u));
+            }
+            for (n, v) in libc::header_reals(h) {
+                self.scopes[0].insert(n.to_string(), Sym::Real(*v));
             }
             for f in libc::LIB.iter().filter(|f| f.header == h) {
                 if self.unit.fns.iter().any(|x| x.name == f.name) {
                     continue;
                 }
-                self.unit.fns.push(FnSym { name: f.name.into(), ty: libc::ty(f), lib: true, defined: true, line: 0 });
+                let ty = libc::ty(f, &file);
+                self.unit.fns.push(FnSym { name: f.name.into(), ty, lib: true, defined: true, line: 0 });
                 self.scopes[0].insert(f.name.into(), Sym::Func(self.unit.fns.len() - 1));
             }
         }
@@ -97,7 +138,7 @@ impl Parser {
         for n in ["memcpy", "memset"] {
             if !self.unit.fns.iter().any(|f| f.name == n) {
                 let f = &libc::LIB[libc::index(n).expect("listed")];
-                self.unit.fns.push(FnSym { name: n.into(), ty: libc::ty(f), lib: true, defined: true, line: 0 });
+                self.unit.fns.push(FnSym { name: n.into(), ty: libc::ty(f, &file), lib: true, defined: true, line: 0 });
             }
         }
         for (n, t) in [
@@ -119,6 +160,11 @@ impl Parser {
         }
         if hs.iter().any(|h| h == "stdbool.h") {
             self.scopes[0].insert("bool".into(), Sym::Typedef(Ty::Bool));
+        }
+        if hs.iter().any(|h| h == "time.h") {
+            for n in ["time_t", "clock_t"] {
+                self.scopes[0].insert(n.into(), Sym::Typedef(Ty::Int));
+            }
         }
     }
 
@@ -170,6 +216,7 @@ impl Parser {
         match &self.t().tok {
             Tok::Ident(s) => s.clone(),
             Tok::Num(n, _) => n.to_string(),
+            Tok::Real(v, _) => format!("{v:?}"),
             Tok::Char(_) => "a character".into(),
             Tok::Str(_) => "a string".into(),
             Tok::Punct(p) => p.to_string(),
@@ -187,7 +234,16 @@ impl Parser {
             return self.errh(at, format!("A semicolon is missing {after}."), "Add ; at the end of this line.");
         }
         let found = self.show_tok();
-        self.err(self.sp(), format!("Expected {p} {after}, but found {found}."))
+        if let Some((message, hint)) = elsewhere::explain(&found) {
+            return self.errh(self.sp(), message, hint);
+        }
+        let mut problem = Problem::new(0, 0, 0, format!("Expected {p} {after}, but found {found}."));
+        (problem.line, problem.col, problem.len) = (self.t().line, self.t().col, self.t().len);
+        if let (";", Some(name)) = (found.as_str(), self.ends.get(&(problem.line, problem.col))) {
+            problem =
+                problem.hint(format!("{name} was defined with a semicolon at its end. Take it out of the #define."));
+        }
+        Err(problem)
     }
     fn ident(&mut self, what: &str) -> R<(String, Span)> {
         let sp = self.sp();
@@ -226,14 +282,53 @@ impl Parser {
         }
     }
 
+    /// Commas between the parts of a `for` would lead to a message about something else.
+    fn three_parts(&self, sp: Span) -> R<()> {
+        let mut depth = 0;
+        let mut breaks = 0;
+        for t in &self.toks[self.pos..] {
+            match t.tok {
+                Tok::Punct("(" | "[" | "{") => depth += 1,
+                Tok::Punct(")") if depth == 0 => break,
+                Tok::Punct(")" | "]" | "}") => depth -= 1,
+                Tok::Punct(";") => breaks += 1,
+                Tok::Eof => return Ok(()),
+                _ => {}
+            }
+        }
+        if breaks == 2 {
+            return Ok(());
+        }
+        self.errh(
+            sp,
+            "The three parts of a for have semicolons between them.",
+            "for (int i = 0; i < n; i++) has two. A part may be empty, and its semicolon stays.",
+        )
+    }
+
     fn specifiers(&mut self) -> R<(Ty, Storage)> {
         let mut st = Storage::default();
         let (mut signed, mut unsigned, mut short, mut long) = (false, false, false, 0);
         let mut base: Option<Ty> = None;
         let start = self.sp();
-        loop {
-            let sp = self.sp();
-            let Tok::Ident(w) = self.t().tok.clone() else { break };
+        while let Tok::Ident(w) = self.t().tok.clone() {
+            if let (Some(b), true) = (&base, BASE_TYPES.contains(&w.as_str())) {
+                let end = self.prev_sp();
+                if self.toks[self.pos - 1].tok == Tok::Punct("}") {
+                    let at = Span { col: end.col + end.len, ..end };
+                    return self.errh(
+                        at,
+                        "A semicolon is missing after this }.",
+                        "The last line of a struct ends in };",
+                    );
+                }
+                let b = self.show(b);
+                return self.errh(
+                    self.sp(),
+                    format!("{b} and {w} are two types."),
+                    "A variable has one. Drop the other.",
+                );
+            }
             match w.as_str() {
                 "const" => st.is_const = true,
                 "volatile" | "register" | "inline" | "restrict" => {}
@@ -244,21 +339,12 @@ impl Parser {
                 "unsigned" => unsigned = true,
                 "short" => short = true,
                 "long" => long += 1,
-                "int" => {
-                    if base.is_none() {
-                        base = Some(Ty::Int)
-                    }
-                }
+                "int" => base = Some(Ty::Int),
                 "char" => base = Some(Ty::Char),
                 "void" => base = Some(Ty::Void),
                 "_Bool" => base = Some(Ty::Bool),
-                "float" | "double" => {
-                    return self.errh(
-                        sp,
-                        format!("This machine has no floating-point numbers, so {w} is not available."),
-                        "Use int. To keep two decimals of a price, store it in cents.",
-                    )
-                }
+                "float" => base = Some(Ty::Float),
+                "double" => base = Some(Ty::Double),
                 "struct" | "union" => {
                     self.pos += 1;
                     base = Some(self.struct_spec(w == "union")?);
@@ -282,6 +368,9 @@ impl Parser {
                 }
             }
             self.pos += 1;
+        }
+        if long > 0 && base == Some(Ty::Double) {
+            return self.errh(start, "long double is not available here.", "Use double, which has about 16 digits.");
         }
         if long > 1 {
             return self.errh(
@@ -355,6 +444,13 @@ impl Parser {
                         break;
                     }
                 }
+                if self.is(":") {
+                    return self.errh(
+                        self.sp(),
+                        "Members with a number of bits are not available here.",
+                        "Use a whole unsigned int, and reach its bits with & and |.",
+                    );
+                }
                 self.expect(";", "after this member")?;
             }
             let d = &mut self.unit.structs[id];
@@ -406,9 +502,25 @@ impl Parser {
         match n {
             Some(n) => Ok((n, t, s)),
             None => {
+                self.no_brackets_before_the_name(&t, s)?;
                 let found = self.show_tok();
                 self.err(self.sp(), format!("Expected a name here, but found {found}."))
             }
+        }
+    }
+
+    /// `int[] a` is how other languages write it.
+    fn no_brackets_before_the_name(&self, ty: &Ty, sp: Span) -> R<()> {
+        match (&self.t().tok, ty) {
+            (Tok::Ident(_), Ty::Array(..)) if self.toks[self.pos + 1].tok == Tok::Punct("(") => self.errh(
+                sp,
+                "A function cannot return an array.",
+                "Let the caller pass an array in, or return a pointer to memory from malloc.",
+            ),
+            (Tok::Ident(n), Ty::Array(..)) => {
+                self.errh(sp, "In C the brackets go behind the name.", format!("Write it like this: int {n}[5]"))
+            }
+            _ => Ok(()),
         }
     }
 
@@ -455,7 +567,7 @@ impl Parser {
                 UNSIZED
             } else {
                 let e = self.conditional()?;
-                match fold(&e) {
+                match self.settle(&e) {
                     Some(v) if v > 0 && v <= 60000 => v as u32,
                     Some(v) if v <= 0 => return self.err(sp, format!("An array cannot have {v} elements.")),
                     Some(_) => {
@@ -490,6 +602,22 @@ impl Parser {
         Ok(base)
     }
 
+    /// The value of an expression that cannot change while the program runs. C does not count
+    /// `const int n = 5;` among those, but arrays are declared with it all the time.
+    fn settle(&self, e: &Expr) -> Option<i64> {
+        let known = |e: &Expr| match &e.k {
+            EK::Local(i) => self.settled.get(i).copied(),
+            EK::Global(i) => {
+                let g = &self.unit.globals[*i];
+                let whole = g.is_const && g.defined && g.ty.is_int() && g.relocs.is_empty();
+                let v = g.data.iter().rev().fold(0i64, |v, b| v << 8 | *b as i64);
+                whole.then(|| wrap(v, &g.ty))
+            }
+            _ => None,
+        };
+        fold_with(e, &known)
+    }
+
     /// Parameters up to and including `)`.
     fn params(&mut self) -> R<(Vec<Param>, bool)> {
         let mut out = Vec::new();
@@ -518,6 +646,7 @@ impl Parser {
             }
             let (base, st) = self.specifiers()?;
             let (name, t, sp) = self.declarator_opt(base)?;
+            self.no_brackets_before_the_name(&t, sp)?;
             let mut consts = self.constness(st);
             let (ty, array) = match t {
                 Ty::Array(e, _) => {
@@ -550,7 +679,7 @@ impl Parser {
 
     // ---- top level
 
-    fn program(&mut self) -> R<()> {
+    fn program(&mut self, whole: bool) -> R<()> {
         while self.t().tok != Tok::Eof {
             if self.eat(";") {
                 continue;
@@ -559,13 +688,30 @@ impl Parser {
         }
         match self.unit.fns.iter().position(|f| f.name == "main") {
             Some(i) if self.unit.fns[i].defined => {}
-            _ => {
+            _ if !whole && !self.unit.funcs.is_empty() => {}
+            _ if !whole => {
                 return self.errh(
                     Span { line: 1, col: 1, len: 1 },
-                    "This program has no main function.",
-                    "A C program starts at int main(void) { ... }.",
+                    "There is no function here yet.",
+                    "Write the one that the task asks for.",
                 );
             }
+            _ => {
+                let near = self.unit.fns.iter().find(|f| f.defined && !f.lib && near(&f.name, "main"));
+                let hint = near.map(|f| format!("Did you mean main instead of {}?", f.name));
+                return self.errh(
+                    Span { line: near.map_or(1, |f| f.line), col: 1, len: 1 },
+                    "This program has no main function.",
+                    hint.unwrap_or("A C program starts at int main(void) { ... }.".into()),
+                );
+            }
+        }
+        if let Some(g) = self.unit.globals.iter().find(|g| matches!(g.ty, Ty::Array(_, UNSIZED))) {
+            return self.errh(
+                Span { line: g.line, col: 1, len: 1 },
+                format!("Nothing says how long the array {} is.", g.name),
+                "extern promises a definition further down, and there is none.",
+            );
         }
         Ok(())
     }
@@ -574,10 +720,19 @@ impl Parser {
         let start = self.sp();
         if !self.starts_type() {
             let f = self.show_tok();
+            if let Some((message, hint)) = elsewhere::explain(&f) {
+                return self.errh(start, message, hint);
+            }
             let hint = match &self.t().tok {
                 Tok::Ident(s) if s == "bool" => "Add #include <stdbool.h> at the top.".to_string(),
                 Tok::Ident(s) if s.ends_with("_t") => "Add #include <stdint.h> at the top.".to_string(),
+                Tok::Ident(s) if self.has_body(self.pos + 1) && !KEYWORDS.contains(&s.as_str()) => {
+                    format!("A function starts with the type of what it returns, as in int {s}(...)")
+                }
                 Tok::Punct("}") => "There is one } too many above this line.".to_string(),
+                Tok::Ident(s) if KEYWORDS.contains(&s.as_str()) => {
+                    "This is outside of every function. Perhaps a } above it closes the function too early.".to_string()
+                }
                 _ => "Outside a function there can only be functions, variables, structs and typedefs.".to_string(),
             };
             return self.errh(start, format!("Expected a type here, but found {f}."), hint);
@@ -608,6 +763,15 @@ impl Parser {
             let (name, ty, sp) = self.declarator(base.clone())?;
             if st.is_typedef {
                 self.scopes.last_mut().unwrap().insert(name, Sym::Typedef(ty));
+            } else if let (Ty::Func(f), true) = (&ty, self.is("{")) {
+                // One that returns a pointer to a function. Its parameters stand behind its name.
+                let body = self.pos;
+                let at =
+                    self.toks.iter().position(|t| (t.line, t.col) == (sp.line, sp.col)).expect("the name is there");
+                self.pos = at + 2;
+                let (params, _) = self.params()?;
+                self.pos = body;
+                return self.function(name, sp, f.ret.clone(), params);
             } else if let Ty::Func(_) = ty {
                 self.declare_fn(&name, ty, sp, false)?;
             } else {
@@ -683,6 +847,8 @@ impl Parser {
         let sym = self.declare_fn(&name, ty, nsp, true)?;
         self.locals = Vec::new();
         self.array_params.clear();
+        self.labels.clear();
+        self.settled.clear();
         self.ret = ret.clone();
         self.fname = name.clone();
         self.blocks = vec![0];
@@ -706,6 +872,7 @@ impl Parser {
         let end = self.prev_sp();
         self.scopes.pop();
         self.tags.pop();
+        self.check_labels()?;
         if ret != Ty::Void && name != "main" && !always_returns(&body) {
             let s = self.prev_sp();
             self.warn(
@@ -718,10 +885,41 @@ impl Parser {
             sym,
             params: ps,
             locals: std::mem::take(&mut self.locals),
+            labels: self.labels.len(),
             body,
             line: nsp.line,
             end,
         });
+        Ok(())
+    }
+
+    fn label(&mut self, name: &str, at: Span) -> usize {
+        self.labels.iter().position(|l| l.name == name).unwrap_or_else(|| {
+            self.labels.push(Label { name: name.into(), at, placed: false, used: false });
+            self.labels.len() - 1
+        })
+    }
+
+    fn check_labels(&mut self) -> R<()> {
+        let labels = std::mem::take(&mut self.labels);
+        for l in &labels {
+            if !l.placed {
+                let hint = match labels.iter().find(|o| o.placed && near(&o.name, &l.name)) {
+                    Some(o) => format!("Did you mean {}?", o.name),
+                    None => format!("Put {}: in front of the line to go on from.", l.name),
+                };
+                return self.errh(l.at, format!("There is no label called {} in this function.", l.name), hint);
+            }
+            if !l.used {
+                let hint = if near(&l.name, "default") {
+                    "Did you mean default?"
+                } else {
+                    "A label does nothing until a goto names it."
+                };
+                self.warn(l.at, format!("This is a label, and nothing jumps to {}.", l.name), hint);
+            }
+        }
+        self.labels = labels;
         Ok(())
     }
 
@@ -749,6 +947,10 @@ impl Parser {
         self.scopes[0].insert(name.clone(), Sym::Global(i));
         let init = if self.eat("=") { Some(self.initializer(&mut ty)?) } else { None };
         if matches!(ty, Ty::Array(_, UNSIZED)) {
+            if st.is_extern {
+                // The definition that says how long it is comes later.
+                return Ok(());
+            }
             return self.errh(
                 sp,
                 format!("The array {name} needs a size."),
@@ -766,8 +968,8 @@ impl Parser {
         for it in init.iter().flatten() {
             let n = self.size(&it.ty) as usize;
             let at = it.off as usize;
-            if let Some(v) = fold(&it.e) {
-                data[at..at + n].copy_from_slice(&(v as u32).to_le_bytes()[..n]);
+            if let Some(v) = image(&it.e) {
+                data[at..at + n].copy_from_slice(&v.to_le_bytes()[..n]);
             } else if let Some(r) = address_const(&it.e) {
                 relocs.push((it.off, r));
             } else {
@@ -887,6 +1089,15 @@ impl Parser {
                 self.scopes.last_mut().unwrap().insert(name, Sym::Typedef(ty));
             } else if let Ty::Func(_) = ty {
                 self.declare_fn(&name, ty, sp, false)?;
+                if self.is("{") {
+                    return self.errh(
+                        sp,
+                        format!("{name} starts here, inside {}.", self.fname),
+                        format!("Perhaps the }} that ends {} is missing above this line.", self.fname),
+                    );
+                }
+            } else if st.is_extern {
+                self.global(name, ty, sp, st)?;
             } else if st.is_static {
                 let (is_const, to_const) = self.constness(st);
                 self.unit.globals.push(Global {
@@ -929,7 +1140,12 @@ impl Parser {
                     );
                 }
                 self.locals[i].ty = ty.clone();
-                let zero = !init.is_empty() && matches!(ty, Ty::Array(..) | Ty::Struct(_)) && !whole_copy(&init, &ty);
+                if let (true, true, [InitItem { e: Expr { k: EK::Num(v), .. }, .. }]) =
+                    (consts.0, ty.is_int(), init.as_slice())
+                {
+                    self.settled.insert(i, *v);
+                }
+                let zero = needs_zeros(&init, &ty);
                 out.push(Stmt { k: SK::Decl { var: i, init, zero }, sp: join(from, self.prev_sp()) });
             }
             if !self.eat(",") {
@@ -945,6 +1161,111 @@ impl Parser {
         let mut out = Vec::new();
         self.init_into(ty, 0, &mut out)?;
         Ok(out)
+    }
+
+    /// One value of a list in braces. An array or a struct in there may leave its own braces out,
+    /// as in `int m[2][2] = {1, 2, 3, 4};`, and then takes as many values from the list as it holds.
+    fn init_part(&mut self, ty: &mut Ty, off: u32, out: &mut Vec<InitItem>) -> R<()> {
+        let text = matches!(self.t().tok, Tok::Str(_));
+        if self.is("{") || ty.is_scalar() || text && self.holds_text(ty) {
+            return self.init_into(ty, off, out);
+        }
+        if let (Ty::Struct(_), false) = (&*ty, text && self.starts_with_text(ty)) {
+            // Either a whole struct stands here or the value of its first member.
+            let (at, warned, named) = (self.pos, self.warnings.len(), self.unit.grouped.len());
+            let e = self.assignment()?;
+            let e = self.rv(e)?;
+            if e.ty == *ty {
+                out.push(InitItem { off, ty: ty.clone(), e });
+                return Ok(());
+            }
+            self.pos = at;
+            self.warnings.truncate(warned);
+            self.unit.grouped.truncate(named);
+        }
+        self.fill(ty, off, 0, out)
+    }
+
+    /// What a struct or an array is made of, and where. A union gets its value through the first member.
+    fn pieces(&self, ty: &Ty) -> Vec<(Ty, u32)> {
+        match ty {
+            Ty::Array(el, n) => (0..*n).map(|k| ((**el).clone(), k * self.size(el))).collect(),
+            Ty::Struct(id) => {
+                let s = &self.unit.structs[*id];
+                let n = if s.is_union { 1 } else { s.fields.len() };
+                s.fields[..n].iter().map(|f| (f.ty.clone(), f.off)).collect()
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// Gives the pieces of `ty` from number `from` on the next values of the list, until either ends.
+    fn fill(&mut self, ty: &Ty, off: u32, from: usize, out: &mut Vec<InitItem>) -> R<()> {
+        for (k, (mut piece, at)) in self.pieces(ty).into_iter().enumerate().skip(from) {
+            if k > 0 {
+                let after = self.toks.get(self.pos + 1).map(|t| &t.tok);
+                if !self.is(",") || matches!(after, Some(Tok::Punct("}" | "[" | "."))) {
+                    break;
+                }
+                self.pos += 1;
+            }
+            self.init_part(&mut piece, off + at, out)?;
+        }
+        Ok(())
+    }
+
+    /// The rest of `[2].name[0] = value` after its first piece, which has been found to be this one.
+    fn designated(&mut self, ty: &Ty, off: u32, out: &mut Vec<InitItem>) -> R<()> {
+        let k = match ty {
+            Ty::Array(_, n) if self.is("[") => self.designated_index(*n)? as usize,
+            Ty::Struct(id) if self.is(".") => self.designated_member(*id)?,
+            _ => {
+                self.expect("=", "after this name")?;
+                return self.init_part(&mut ty.clone(), off, out);
+            }
+        };
+        // A union has one piece at a time, and it need not be the first.
+        let piece = match ty {
+            Ty::Struct(id) => self.unit.structs[*id].fields.get(k).map(|f| (f.ty.clone(), f.off)),
+            _ => self.pieces(ty).get(k).cloned(),
+        };
+        if let Some((piece, at)) = piece {
+            self.designated(&piece, off + at, out)?;
+        }
+        self.fill(ty, off, k + 1, out)
+    }
+
+    fn designated_index(&mut self, n: u32) -> R<u32> {
+        self.pos += 1;
+        let sp = self.sp();
+        let i = self.const_expr("an index")? as u32;
+        self.expect("]", "after this index")?;
+        if n != UNSIZED && i >= n {
+            return self.err(sp, format!("This array has {n} elements, numbered 0 to {}.", n - 1));
+        }
+        Ok(i)
+    }
+
+    fn designated_member(&mut self, id: usize) -> R<usize> {
+        self.pos += 1;
+        let (name, sp) = self.ident("a member name")?;
+        match self.unit.structs[id].fields.iter().position(|f| f.name == name) {
+            Some(i) => Ok(i),
+            None => self.no_member(id, &name, sp),
+        }
+    }
+
+    /// An array of characters, which a string can fill.
+    fn holds_text(&self, ty: &Ty) -> bool {
+        matches!(ty, Ty::Array(el, _) if el.is_int() && self.size(el) == 1)
+    }
+
+    fn starts_with_text(&self, ty: &Ty) -> bool {
+        match ty {
+            Ty::Struct(id) => self.unit.structs[*id].fields.first().is_some_and(|f| self.starts_with_text(&f.ty)),
+            Ty::Array(el, _) => self.holds_text(ty) || self.starts_with_text(el),
+            _ => false,
+        }
     }
 
     fn init_into(&mut self, ty: &mut Ty, off: u32, out: &mut Vec<InitItem>) -> R<()> {
@@ -987,14 +1308,9 @@ impl Parser {
                 let es = self.size(&el);
                 let (mut i, mut max) = (0u32, 0u32);
                 while !self.eat("}") {
-                    if self.eat("[") {
-                        let isp = self.sp();
-                        i = self.const_expr("an index")? as u32;
-                        self.expect("]", "after this index")?;
-                        self.expect("=", "after this index")?;
-                        if n != UNSIZED && i >= n {
-                            return self.err(isp, format!("This array has {n} elements, numbered 0 to {}.", n - 1));
-                        }
+                    let named = self.is("[");
+                    if named {
+                        i = self.designated_index(n)?;
                     }
                     if n != UNSIZED && i >= n {
                         return self.errh(
@@ -1003,8 +1319,11 @@ impl Parser {
                             "Remove some, or make the array bigger.",
                         );
                     }
-                    let mut et = (*el).clone();
-                    self.init_into(&mut et, off + i * es, out)?;
+                    if named {
+                        self.designated(&el, off + i * es, out)?;
+                    } else {
+                        self.init_part(&mut (*el).clone(), off + i * es, out)?;
+                    }
                     i += 1;
                     max = max.max(i);
                     if !self.eat(",") && !self.is("}") {
@@ -1027,13 +1346,9 @@ impl Parser {
                 let fields = self.unit.structs[id].fields.clone();
                 let mut i = 0;
                 while !self.eat("}") {
-                    if self.eat(".") {
-                        let (fname, fsp) = self.ident("a member name")?;
-                        i = match fields.iter().position(|f| f.name == fname) {
-                            Some(i) => i,
-                            None => return self.no_member(id, &fname, fsp),
-                        };
-                        self.expect("=", "after this member")?;
+                    let named = self.is(".");
+                    if named {
+                        i = self.designated_member(id)?;
                     }
                     let Some(f) = fields.get(i) else {
                         return self.err(
@@ -1045,8 +1360,11 @@ impl Parser {
                             ),
                         );
                     };
-                    let mut ft = f.ty.clone();
-                    self.init_into(&mut ft, off + f.off, out)?;
+                    if named {
+                        self.designated(&f.ty, off + f.off, out)?;
+                    } else {
+                        self.init_part(&mut f.ty.clone(), off + f.off, out)?;
+                    }
                     i += 1;
                     if !self.eat(",") && !self.is("}") {
                         let f = self.show_tok();
@@ -1076,7 +1394,8 @@ impl Parser {
         self.expect("(", &format!("after {word}"))?;
         let e = self.expr()?;
         self.expect(")", &format!("to close the condition of this {word}"))?;
-        if let EK::Assign(l, _) = &e.k {
+        // A second pair of parentheses says that it is meant this way.
+        if let (EK::Assign(l, _), false) = (&e.k, self.unit.grouped.contains(&e.sp)) {
             if let EK::Local(_) | EK::Global(_) = l.k {
                 self.warn(
                     e.sp,
@@ -1094,12 +1413,13 @@ impl Parser {
             let t = self.show(&e.ty);
             return self.err(e.sp, format!("This needs a number or a pointer, and this is {t}."));
         }
-        Ok(e)
+        Ok(is_true(e))
     }
 
-    fn body(&mut self, word: &str) -> R<Stmt> {
+    /// What an if or a loop controls. `busy` says that the loop does something without it.
+    fn body(&mut self, word: &str, busy: bool) -> R<Stmt> {
         let sp = self.sp();
-        if self.is(";") && self.sp().line == self.prev_sp().line {
+        if self.is(";") && self.sp().line == self.prev_sp().line && (!busy || self.looks_controlled()) {
             self.warn(
                 sp,
                 format!("This semicolon is the whole body of the {word}."),
@@ -1116,6 +1436,13 @@ impl Parser {
         self.statement()
     }
 
+    /// Whether what follows this semicolon is written as if it belonged to the line it is on.
+    fn looks_controlled(&self) -> bool {
+        let line = self.sp().line;
+        let start = self.toks.iter().find(|t| t.line == line).map_or(0, |t| t.col);
+        self.toks.get(self.pos + 1).is_some_and(|t| t.tok == Tok::Punct("{") || t.line > line && t.col > start)
+    }
+
     fn statement(&mut self) -> R<Stmt> {
         let sp = self.sp();
         let mk = |k| Ok(Stmt { k, sp });
@@ -1130,8 +1457,8 @@ impl Parser {
         }
         if self.eat_kw("if") {
             let c = self.condition("if")?;
-            let then = self.body("if")?;
-            let other = if self.eat_kw("else") { Some(Box::new(self.body("else")?)) } else { None };
+            let then = self.body("if", false)?;
+            let other = if self.eat_kw("else") { Some(Box::new(self.body("else", false)?)) } else { None };
             return mk(SK::If(c, Box::new(then), other));
         }
         if self.is_kw("else") {
@@ -1140,7 +1467,7 @@ impl Parser {
         if self.eat_kw("while") {
             let c = self.condition("while")?;
             self.loops += 1;
-            let body = self.body("while")?;
+            let body = self.body("while", acts(&c))?;
             self.loops -= 1;
             return mk(SK::While(c, Box::new(body)));
         }
@@ -1157,6 +1484,7 @@ impl Parser {
         }
         if self.eat_kw("for") {
             self.expect("(", "after for")?;
+            self.three_parts(sp)?;
             let id = self.open();
             let mut init = Vec::new();
             if !self.eat(";") {
@@ -1178,7 +1506,7 @@ impl Parser {
             let inc = if self.is(")") { None } else { Some(self.expr()?) };
             self.expect(")", "to close this for")?;
             self.loops += 1;
-            let body = self.body("for")?;
+            let body = self.body("for", inc.is_some())?;
             self.loops -= 1;
             self.close();
             return mk(SK::Block(vec![Stmt { k: SK::For(init, cond, inc, Box::new(body)), sp }], id));
@@ -1263,8 +1591,30 @@ impl Parser {
             self.expect(";", "after continue")?;
             return mk(SK::Continue);
         }
-        if self.is_kw("goto") {
-            return self.errh(sp, "goto is not available in Lowstack.", "Use a loop, break or a function.");
+        if self.eat_kw("goto") {
+            let (name, nsp) = self.ident("a label")?;
+            let i = self.label(&name, nsp);
+            self.labels[i].used = true;
+            self.expect(";", "after this goto")?;
+            return Ok(Stmt { k: SK::Goto(i), sp: join(sp, nsp) });
+        }
+        if let (Tok::Ident(n), Some(Tok::Punct(":"))) =
+            (self.t().tok.clone(), self.toks.get(self.pos + 1).map(|t| t.tok.clone()))
+        {
+            let i = self.label(&n, sp);
+            if std::mem::replace(&mut self.labels[i].placed, true) {
+                let l = self.labels[i].at.line;
+                return self.err(sp, format!("There is already a label called {n}, on line {l}."));
+            }
+            self.labels[i].at = sp;
+            self.pos += 2;
+            let label = Stmt { k: SK::Label(i), sp };
+            // A label belongs to the statement after it, as in `if (x) again: n++;`.
+            if self.is("}") || self.starts_type() {
+                return Ok(label);
+            }
+            let next = self.statement()?;
+            return Ok(Stmt { sp: next.sp, k: SK::Block(vec![label, next], *self.blocks.last().unwrap_or(&0)) });
         }
         let e = self.expr()?;
         match &e.k {
@@ -1273,7 +1623,7 @@ impl Parser {
                 "This compares two values and throws the answer away.",
                 "To store a value, use a single equals sign: =",
             ),
-            EK::Num(_) | EK::Local(_) | EK::Global(_) | EK::Bin(..) | EK::Deref(_) => self.warn(
+            EK::Num(_) | EK::Real(_) | EK::Local(_) | EK::Global(_) | EK::Bin(..) | EK::Deref(_) => self.warn(
                 e.sp,
                 "This line works something out and then throws it away.",
                 "Store the result in a variable, or remove the line.",
@@ -1314,7 +1664,10 @@ impl Parser {
     fn rv(&mut self, e: Expr) -> R<Expr> {
         let sp = e.sp;
         match e.ty.clone() {
-            Ty::Array(t, _) => Ok(Expr { k: EK::Decay(b(e)), ty: Ty::Ptr(t), sp }),
+            Ty::Array(t, _) => {
+                self.show_literal(&e);
+                Ok(Expr { k: EK::Decay(b(e)), ty: Ty::Ptr(t), sp })
+            }
             Ty::Func(_) => {
                 let ty = e.ty.clone().ptr();
                 Ok(Expr { k: e.k, ty, sp })
@@ -1332,7 +1685,7 @@ impl Parser {
 
     fn usual(&self, l: Expr, r: Expr) -> (Expr, Expr, Ty) {
         let (l, r) = (self.promote(l), self.promote(r));
-        let t = if l.ty == Ty::UInt || r.ty == Ty::UInt { Ty::UInt } else { Ty::Int };
+        let t = common(&l.ty, &r.ty);
         (cast(l, t.clone()), cast(r, t.clone()), t)
     }
 
@@ -1346,7 +1699,17 @@ impl Parser {
         if e.ty == *to {
             return Ok(e);
         }
-        if e.ty.is_int() && to.is_int() {
+        if e.ty.is_num() && to.is_num() {
+            if let (true, EK::Real(v)) = (to.is_int() && *to != Ty::Bool, &e.k) {
+                if v.fract() != 0.0 {
+                    let kept = show_real(v.trunc(), false).trim_end_matches(".0").to_string();
+                    self.warn(
+                        e.sp,
+                        format!("This is {t}, which has no room for a fraction, so it becomes {kept}."),
+                        "Use a double to keep what comes after the point.",
+                    );
+                }
+            }
             return Ok(cast(e, to.clone()));
         }
         if to.is_ptr() {
@@ -1386,6 +1749,17 @@ impl Parser {
         if e.ty.is_ptr() && to.is_int() {
             if *to == Ty::Bool {
                 return Ok(cast(e, Ty::Bool));
+            }
+            if let Tok::Str(s) = &self.toks[self.pos - 1].tok {
+                let one = s.first().filter(|_| s.len() == 1).map(|c| *c as char);
+                return self.errh(
+                    e.sp,
+                    format!("This is a text, and one {t} is needed here."),
+                    match one {
+                        Some(c) => format!("A single character goes in single quotes: '{c}'."),
+                        None => "A single character goes in single quotes, and a text needs an array.".into(),
+                    },
+                );
             }
             return self.errh(
                 e.sp,
@@ -1496,20 +1870,11 @@ impl Parser {
             let r = self.promote(r);
             return Ok(Expr { k: EK::AssignOp { op: bop, lhs: b(l), rhs: b(r), calc: Ty::UInt, scale }, ty, sp });
         }
-        if !l.ty.is_int() || !r.ty.is_int() {
+        if !l.ty.is_num() || !r.ty.is_num() {
             return self.err(sp0, format!("{op} works on numbers only."));
         }
-        let calc = if matches!(bop, BinOp::Shl | BinOp::Shr) {
-            if l.ty == Ty::UInt {
-                Ty::UInt
-            } else {
-                Ty::Int
-            }
-        } else if l.ty == Ty::UInt || r.ty == Ty::UInt {
-            Ty::UInt
-        } else {
-            Ty::Int
-        };
+        self.whole_only(bop, op, sp0, &l, &r)?;
+        let calc = if matches!(bop, BinOp::Shl | BinOp::Shr) { common(&l.ty, &Ty::Int) } else { common(&l.ty, &r.ty) };
         let r = cast(self.promote(r), calc.clone());
         Ok(Expr { k: EK::AssignOp { op: bop, lhs: b(l), rhs: b(r), calc, scale: 1 }, ty, sp })
     }
@@ -1526,7 +1891,7 @@ impl Parser {
         let y = self.conditional()?;
         let y = self.rv(y)?;
         let sp = join(c.sp, y.sp);
-        let (x, y, ty) = if x.ty.is_int() && y.ty.is_int() {
+        let (x, y, ty) = if x.ty.is_num() && y.ty.is_num() {
             self.usual(x, y)
         } else if x.ty == y.ty {
             let t = x.ty.clone();
@@ -1580,17 +1945,44 @@ impl Parser {
 
     fn make_binary(&mut self, op: &'static str, osp: Span, l: Expr, r: Expr) -> R<Expr> {
         let sp = join(l.sp, r.sp);
+        let order = |op: &str| matches!(op, "<" | "<=" | ">" | ">=");
+        if order(op)
+            && matches!(l.k, EK::Bin(BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge, ..))
+            && !self.unit.grouped.contains(&l.sp)
+        {
+            self.warn(
+                sp,
+                "The first comparison gives 1 or 0, and that is what the second one compares.",
+                "To ask both, join them with &&, as in a < b && b < c.",
+            );
+        }
+        if matches!(op, "==" | "!=") && [&l, &r].iter().any(|e| matches!(e.k, EK::Str(_))) {
+            self.warn(
+                sp,
+                "This compares where two texts are in memory, and not their letters.",
+                "strcmp from string.h compares the letters. It gives 0 when they are the same.",
+            );
+        }
+        if let ("^", EK::Num(base @ (2 | 10)), EK::Num(n @ 0..=31)) = (op, &l.k, &r.k) {
+            self.warn(
+                sp,
+                format!("^ is not a power. It works on single bits, so {base} ^ {n} is {}.", base ^ n),
+                if *base == 2 {
+                    format!("2 to the power of {n} is 1 << {n}.")
+                } else {
+                    "Write the number out, or use pow from math.h.".into()
+                },
+            );
+        }
         // `a & b == c` reads as `a & (b == c)`.
         if matches!(op, "&" | "|" | "^") {
             for side in [&l, &r] {
-                if let EK::Bin(BinOp::Eq | BinOp::Ne, ..) = side.k {
-                    if side.sp != sp && !self.in_parens(side.sp) {
-                        self.warn(
-                            side.sp,
-                            format!("C compares before it applies {op}."),
-                            "Put parentheses around the part you want done first.",
-                        );
-                    }
+                if self.compared.contains(&side.sp) {
+                    self.warn(
+                        side.sp,
+                        format!("C compares before it applies {op}."),
+                        "Put parentheses around the part you want done first.",
+                    );
                 }
             }
         }
@@ -1625,6 +2017,9 @@ impl Parser {
             _ => BinOp::Ne,
         };
         let cmp = matches!(bop, BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge | BinOp::Eq | BinOp::Ne);
+        if cmp {
+            self.compared.push(sp);
+        }
         if l.ty.is_ptr() || r.ty.is_ptr() {
             if cmp {
                 let ok = l.ty == r.ty
@@ -1659,17 +2054,23 @@ impl Parser {
                 let l = self.promote(l);
                 return Ok(Expr { k: EK::PtrAdd { p: b(r), i: b(l), scale, sub: false }, ty, sp });
             }
+            let texts = bop == BinOp::Add && l.ty == Ty::Char.ptr() && r.ty == l.ty;
             return self.errh(
                 osp,
                 format!("{op} does not work on {} and {}.", self.show(&l.ty), self.show(&r.ty)),
-                "To use the value a pointer points to, put * in front of it.",
+                if texts {
+                    "To join two texts, copy both into an array that is big enough, with sprintf or strcat."
+                } else {
+                    "To use the value a pointer points to, put * in front of it."
+                },
             );
         }
-        if !l.ty.is_int() || !r.ty.is_int() {
-            let bad = if l.ty.is_int() { &r } else { &l };
+        if !l.ty.is_num() || !r.ty.is_num() {
+            let bad = if l.ty.is_num() { &r } else { &l };
             return self.err(bad.sp, format!("{op} works on numbers, and this is {}.", self.show(&bad.ty)));
         }
-        if matches!(bop, BinOp::Div | BinOp::Rem) && matches!(r.k, EK::Num(0)) {
+        self.whole_only(bop, op, osp, &l, &r)?;
+        if matches!(bop, BinOp::Div | BinOp::Rem) && matches!(r.k, EK::Num(0)) && l.ty.is_int() {
             return self.err(r.sp, "This divides by zero.");
         }
         if matches!(bop, BinOp::Shl | BinOp::Shr) {
@@ -1701,8 +2102,16 @@ impl Parser {
         Ok(simplify(Expr { k: EK::Bin(bop, b(l), b(r)), ty: if cmp { Ty::Int } else { t }, sp }))
     }
 
-    fn in_parens(&self, sp: Span) -> bool {
-        self.toks.iter().any(|t| t.line == sp.line && t.col < sp.col && t.tok == Tok::Punct("(") && t.col + 1 == sp.col)
+    /// Remainders, bits and shifts are for whole numbers.
+    fn whole_only(&self, op: BinOp, text: &str, sp: Span, l: &Expr, r: &Expr) -> R<()> {
+        let any = matches!(op, BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div) || is_cmp(op);
+        let Some(bad) = [l, r].into_iter().find(|e| e.ty.is_real()).filter(|_| !any) else { return Ok(()) };
+        let hint = if op == BinOp::Rem {
+            "The remainder of two doubles comes from fmod, in math.h."
+        } else {
+            "Turn it into an int first, if that is what you mean."
+        };
+        self.errh(sp, format!("{text} works on whole numbers only, and this has a {}.", self.show(&bad.ty)), hint)
     }
 
     fn unary(&mut self) -> R<Expr> {
@@ -1719,7 +2128,7 @@ impl Parser {
                 self.pos += 1;
                 let e = self.unary()?;
                 let e = self.rv(e)?;
-                if !e.ty.is_int() {
+                if !e.ty.is_num() || op == "~" && e.ty.is_real() {
                     return self.err(e.sp, format!("{op} works on numbers, and this is {}.", self.show(&e.ty)));
                 }
                 let e = self.promote(e);
@@ -1745,7 +2154,11 @@ impl Parser {
                     let ty = e.ty.clone().ptr();
                     return Ok(Expr { k: e.k, ty, sp: s });
                 }
-                let ok = matches!(e.k, EK::Local(_) | EK::Global(_) | EK::Deref(_) | EK::Member(..) | EK::Str(_));
+                self.show_literal(&e);
+                let ok = matches!(
+                    e.k,
+                    EK::Local(_) | EK::Global(_) | EK::Deref(_) | EK::Member(..) | EK::Str(_) | EK::Literal { .. }
+                );
                 if !ok {
                     return self.errh(
                         e.sp,
@@ -1779,13 +2192,18 @@ impl Parser {
                         return self.err(self.sp(), "A cast holds only a type, not a name.");
                     }
                     self.expect(")", "to close this cast")?;
+                    if self.is("{") {
+                        let e = self.literal(ty, sp)?;
+                        return self.postfix_of(e);
+                    }
                     let e = self.unary()?;
                     let e = self.rv(e)?;
                     if ty == Ty::Void {
                         let s = join(sp, e.sp);
                         return Ok(Expr { k: EK::Cast(b(e)), ty, sp: s });
                     }
-                    if !e.ty.is_scalar() || !ty.is_scalar() {
+                    let odd = e.ty.is_real() && ty.is_ptr() || e.ty.is_ptr() && ty.is_real();
+                    if !e.ty.is_scalar() || !ty.is_scalar() || odd {
                         return self.err(
                             join(sp, e.sp),
                             format!("{} cannot be cast to {}.", cap(&self.show(&e.ty)), self.show(&ty)),
@@ -1799,6 +2217,30 @@ impl Parser {
                 self.postfix()
             }
             _ => self.postfix(),
+        }
+    }
+
+    /// The braces of `(struct point){1, 2}`.
+    fn literal(&mut self, mut ty: Ty, sp: Span) -> R<Expr> {
+        if self.fname.is_empty() {
+            return self.err(sp, "A value like this can only be written inside a function here.");
+        }
+        self.complete(&ty, sp)?;
+        let init = self.initializer(&mut ty)?;
+        let sp = join(sp, self.prev_sp());
+        let var = self.hidden_local(ty.clone(), sp);
+        let line = self.src.lines().nth(sp.line as usize - 1).unwrap_or_default();
+        let text = line.get(sp.col as usize - 1..(sp.col + sp.len) as usize - 1).unwrap_or_default();
+        self.locals[var].name = text.into();
+        self.locals[var].block = *self.blocks.last().unwrap_or(&0);
+        let zero = needs_zeros(&init, &ty);
+        Ok(Expr { k: EK::Literal { var, init, zero }, ty, sp })
+    }
+
+    /// A pointer leads to this literal, so it is drawn like any other variable.
+    fn show_literal(&mut self, e: &Expr) {
+        if let EK::Literal { var, .. } = e.k {
+            self.locals[var].hidden = false;
         }
     }
 
@@ -1829,6 +2271,15 @@ impl Parser {
         Ok(num(self.size(&e.ty) as i64, Ty::UInt, join(sp, e.sp)))
     }
 
+    /// Whether the * at this place is the second one of `a ** b`.
+    fn is_power(&self, star: Span) -> bool {
+        let at = self.toks.iter().position(|t| (t.line, t.col) == (star.line, star.col));
+        at.filter(|i| *i > 1).is_some_and(|i| {
+            self.toks[i - 1].tok == Tok::Punct("*")
+                && matches!(self.toks[i - 2].tok, Tok::Ident(_) | Tok::Num(..) | Tok::Punct(")" | "]"))
+        })
+    }
+
     fn deref(&self, e: Expr, sp: Span) -> R<Expr> {
         let s = join(sp, e.sp);
         match e.ty.clone() {
@@ -1848,6 +2299,9 @@ impl Parser {
                     return Ok(*x);
                 }
                 Ok(Expr { k: EK::Deref(b(e)), ty: (*t).clone(), sp: s })
+            }
+            _ if self.is_power(sp) => {
+                self.errh(sp, "C has no ** for powers.", "Multiply, or use pow from math.h: pow(2, 10) is 1024.")
             }
             t => self.errh(
                 s,
@@ -1870,7 +2324,11 @@ impl Parser {
     }
 
     fn postfix(&mut self) -> R<Expr> {
-        let mut e = self.primary()?;
+        let e = self.primary()?;
+        self.postfix_of(e)
+    }
+
+    fn postfix_of(&mut self, mut e: Expr) -> R<Expr> {
         loop {
             let sp = self.sp();
             if self.eat("[") {
@@ -2021,6 +2479,15 @@ impl Parser {
         if fty.variadic {
             self.check_format(&name, &args)?;
         }
+        if let ("abs", true, Some(a)) = (name.as_str(), matches!(f.k, EK::Func(_)), args.first()) {
+            if a.ty.is_real() {
+                self.warn(
+                    a.sp,
+                    "abs works on whole numbers, so this loses its fraction first.",
+                    "Use fabs, from math.h.",
+                );
+            }
+        }
         let mut out = Vec::new();
         for (i, a) in args.into_iter().enumerate() {
             out.push(match fty.params.get(i) {
@@ -2030,7 +2497,13 @@ impl Parser {
                     if !a.ty.is_scalar() {
                         return self.err(a.sp, format!("{} cannot be passed to {name}.", cap(&self.show(&a.ty))));
                     }
-                    self.promote(a)
+                    // printf and its relatives take every float as a double.
+                    let a = self.promote(a);
+                    if a.ty == Ty::Float {
+                        cast(a, Ty::Double)
+                    } else {
+                        a
+                    }
                 }
             });
         }
@@ -2041,13 +2514,13 @@ impl Parser {
     /// Checks the arguments of printf and scanf against the format string.
     fn check_format(&mut self, name: &str, args: &[Expr]) -> R<()> {
         let at = match name {
-            "sprintf" => 1,
+            "sprintf" | "fprintf" | "sscanf" | "fscanf" => 1,
             "snprintf" => 2,
             _ => 0,
         };
         let Some(Expr { k: EK::Str(si), sp: fsp, .. }) = args.get(at) else { return Ok(()) };
         let (fmt, fsp) = (self.unit.strings[*si].clone(), *fsp);
-        let is_scan = name == "scanf";
+        let is_scan = name.ends_with("scanf");
         let mut k = at + 1;
         let mut i = 0;
         while i < fmt.len() {
@@ -2057,6 +2530,8 @@ impl Parser {
             }
             let from = i;
             i += 1;
+            let skipped = is_scan && fmt.get(i) == Some(&b'*');
+            let (mut long, mut short) = (0, 0usize);
             while i < fmt.len()
                 && matches!(fmt[i], b'-' | b'+' | b' ' | b'#' | b'0'..=b'9' | b'.' | b'*' | b'l' | b'h' | b'z')
             {
@@ -2067,24 +2542,26 @@ impl Parser {
                     }
                     k += 1;
                 }
+                long += (fmt[i] == b'l') as u32;
+                short += (fmt[i] == b'h') as usize;
                 i += 1;
             }
             let Some(&c) = fmt.get(i) else {
                 return self.err(fsp, "This format string ends in the middle of a %.");
             };
             i += 1;
-            if c == b'%' {
+            if c == b'[' && is_scan {
+                // Up to the closing bracket, which stands for itself when it comes first.
+                i += (fmt.get(i) == Some(&b'^')) as usize;
+                i += 2 + fmt.iter().skip(i + 1).take_while(|c| **c != b']').count();
+            }
+            if c == b'%' || skipped {
                 continue;
             }
-            let spec = String::from_utf8_lossy(&fmt[from..i]).to_string();
-            if matches!(c, b'f' | b'g' | b'e') {
-                return self.errh(
-                    fsp,
-                    format!("{spec} prints a floating-point number, and this machine has none."),
-                    "Use %d with an int.",
-                );
-            }
-            if !matches!(c, b'd' | b'i' | b'u' | b'x' | b'X' | b'c' | b's' | b'p' | b'o') {
+            let spec = String::from_utf8_lossy(&fmt[from..i.min(fmt.len())]).to_string();
+            let real = matches!(c, b'f' | b'F' | b'e' | b'E' | b'g' | b'G');
+            let whole = matches!(c, b'd' | b'i' | b'u' | b'x' | b'X' | b'o');
+            if !real && !whole && !matches!(c, b'c' | b's' | b'p') && !(c == b'[' && is_scan) {
                 return self.err(fsp, format!("{spec} is not a format {name} knows."));
             }
             let Some(a) = args.get(k) else {
@@ -2098,26 +2575,43 @@ impl Parser {
             let shown = self.show(&a.ty);
             let is_text = |t: &Ty| matches!(t.pointee(), Some(Ty::Char | Ty::UChar));
             if is_scan {
-                let want_text = c == b's';
-                if a.ty.is_int() {
+                if a.ty.is_num() {
                     return self.errh(
                         a.sp,
                         format!("{name} needs the address of the variable to fill in."),
                         "Put & in front of it.",
                     );
                 }
-                if want_text && !is_text(&a.ty) {
-                    self.warn(
-                        a.sp,
-                        format!("{spec} reads text into a char array, and this is {shown}."),
-                        "Match the format to the variable.",
-                    );
+                let to = a.ty.pointee().cloned().unwrap_or(Ty::Void);
+                let fits = match c {
+                    b's' | b'[' | b'c' => is_text(&a.ty),
+                    b'p' => to.is_ptr(),
+                    _ if real => to == if long > 0 { Ty::Double } else { Ty::Float },
+                    _ => to.is_int() && self.size(&to) == 4 >> short.min(2),
+                };
+                if !fits && to != Ty::Void {
+                    let want = match c {
+                        b's' | b'[' => "text in a char array",
+                        b'c' => "a char",
+                        b'p' => "a pointer",
+                        _ if real && long > 0 => "a double",
+                        _ if real => "a float",
+                        _ => ["an int", "a short", "a char"][short.min(2)],
+                    };
+                    let hint = match to {
+                        Ty::Double => "Use %lf for a double.",
+                        Ty::Float => "Use %f for a float.",
+                        Ty::Int | Ty::UInt => "Use %d for an int.",
+                        _ => "Match the format to the variable.",
+                    };
+                    self.warn(a.sp, format!("{spec} fills in {want}, and this is {shown}."), hint);
                 }
                 continue;
             }
             let bad = match c {
                 b's' => !is_text(&a.ty),
                 b'p' => !matches!(a.ty, Ty::Ptr(_) | Ty::Array(..) | Ty::Func(_)),
+                _ if real => !a.ty.is_real(),
                 _ => !a.ty.is_int(),
             };
             if bad {
@@ -2125,11 +2619,13 @@ impl Parser {
                     b's' => "text (char *)",
                     b'p' => "an address",
                     b'c' => "a character",
+                    _ if real => "a double",
                     _ => "a whole number",
                 };
                 let hint = match (c, &a.ty) {
                     (b's', Ty::Char | Ty::UChar) => "Use %c for a single character.".into(),
-                    (b's', t) if t.is_int() => "Use %d for a number.".into(),
+                    (_, t) if t.is_real() => "Use %f for a double.".into(),
+                    (_, t) if t.is_int() => "Use %d for a number.".into(),
                     (_, t) if is_text(t) => "Use %s for text.".into(),
                     (_, Ty::Ptr(_) | Ty::Array(..)) => {
                         "Use %p for an address, or put * in front to print the value it points to.".to_string()
@@ -2157,24 +2653,24 @@ impl Parser {
                 self.pos += 1;
                 Ok(num(v, if u { Ty::UInt } else { Ty::Int }, sp))
             }
+            Tok::Real(v, single) => {
+                self.pos += 1;
+                Ok(Expr { k: EK::Real(v), ty: if single { Ty::Float } else { Ty::Double }, sp })
+            }
             Tok::Char(v) => {
                 self.pos += 1;
                 Ok(num(v, Ty::Int, sp))
             }
             Tok::Str(s) => {
                 self.pos += 1;
-                let n = s.len() as u32 + 1;
-                let i = self.unit.strings.iter().position(|x| *x == s).unwrap_or_else(|| {
-                    self.unit.strings.push(s);
-                    self.unit.strings.len() - 1
-                });
-                Ok(Expr { k: EK::Str(i), ty: Ty::Char.array(n), sp })
+                Ok(self.string(s, sp))
             }
             Tok::Punct("(") => {
                 self.pos += 1;
                 let mut e = self.expr()?;
                 self.expect(")", "to match the ( before it")?;
                 e.sp = join(sp, self.prev_sp());
+                self.unit.grouped.push(e.sp);
                 Ok(e)
             }
             Tok::Ident(n) => {
@@ -2185,8 +2681,15 @@ impl Parser {
                 match self.find(&n).cloned() {
                     Some(Sym::Local(i)) => Ok(Expr { k: EK::Local(i), ty: self.locals[i].ty.clone(), sp }),
                     Some(Sym::Global(i)) => Ok(Expr { k: EK::Global(i), ty: self.unit.globals[i].ty.clone(), sp }),
-                    Some(Sym::Func(i)) => Ok(Expr { k: EK::Func(i), ty: self.unit.fns[i].ty.clone(), sp }),
+                    Some(Sym::Func(i)) => {
+                        // It hands out texts, so they have to be in memory from the start.
+                        if n == "strerror" && self.unit.fns[i].lib {
+                            libc::ERRORS.iter().for_each(|e| drop(self.string(e.1.into(), sp)));
+                        }
+                        Ok(Expr { k: EK::Func(i), ty: self.unit.fns[i].ty.clone(), sp })
+                    }
                     Some(Sym::Const(v, u)) => Ok(num(v, if u { Ty::UInt } else { Ty::Int }, sp)),
+                    Some(Sym::Real(v)) => Ok(Expr { k: EK::Real(v), ty: Ty::Double, sp }),
                     Some(Sym::Typedef(_)) => self.err(sp, format!("{n} is a type, and a value is needed here.")),
                     None => self.unknown(&n, sp),
                 }
@@ -2198,11 +2701,41 @@ impl Parser {
         }
     }
 
+    /// A string literal. The same text is stored once.
+    fn string(&mut self, s: Vec<u8>, sp: Span) -> Expr {
+        let ty = Ty::Char.array(s.len() as u32 + 1);
+        let i = self.unit.strings.iter().position(|x| *x == s).unwrap_or_else(|| {
+            self.unit.strings.push(s);
+            self.unit.strings.len() - 1
+        });
+        Expr { k: EK::Str(i), ty, sp }
+    }
+
     fn unknown(&mut self, n: &str, sp: Span) -> R<Expr> {
-        if n == "NULL"
-            && self.headers.iter().any(|h| matches!(h.as_str(), "stdio.h" | "stdlib.h" | "string.h" | "stddef.h"))
-        {
+        let null = |h: &String| matches!(h.as_str(), "stdio.h" | "stdlib.h" | "string.h" | "stddef.h" | "time.h");
+        if n == "NULL" && self.headers.iter().any(null) {
             return Ok(cast(num(0, Ty::Int, sp), Ty::Void.ptr()));
+        }
+        if let (Some(k), Some(Sym::Typedef(t))) = (libc::STREAMS.iter().position(|s| *s == n), self.find("FILE")) {
+            return Ok(cast(num(k as i64 + 1, Ty::Int, sp), t.clone().ptr()));
+        }
+        if n == "errno" && self.headers.iter().any(|h| h == "errno.h") {
+            self.unit.globals.push(Global {
+                name: n.into(),
+                ty: Ty::Int,
+                data: vec![0; 4],
+                relocs: vec![],
+                is_const: false,
+                to_const: false,
+                line: 0,
+                defined: true,
+            });
+            let i = self.unit.globals.len() - 1;
+            self.scopes[0].insert(n.into(), Sym::Global(i));
+            return Ok(Expr { k: EK::Global(i), ty: Ty::Int, sp });
+        }
+        if n == "__func__" && !self.fname.is_empty() {
+            return Ok(self.string(self.fname.clone().into_bytes(), sp));
         }
         if let (Some(at), true) = (libc::device(n), self.headers.iter().any(|h| h == "board.h")) {
             let p = Expr { k: EK::Cast(b(num(at as i64, Ty::UInt, sp))), ty: Ty::UInt.ptr(), sp };
@@ -2215,12 +2748,15 @@ impl Parser {
                 format!("Add #include <{h}> at the top."),
             );
         }
-        if n == "FILE" {
+        if let Some(line) = self.defined_below(n) {
             return self.errh(
                 sp,
-                "This machine has no files.",
-                "A program can read what somebody types, with scanf, getchar or fgets.",
+                format!("{n} is defined on line {line}, and C reads from top to bottom."),
+                format!("Move {n} above this function, or copy its first line up there and end it with a semicolon."),
             );
+        }
+        if let Some((message, hint)) = elsewhere::explain(n) {
+            return self.errh(sp, message, hint);
         }
         let is_call = self.is("(");
         let mut names: Vec<String> = self.scopes.iter().flat_map(|s| s.keys().cloned()).collect();
@@ -2233,11 +2769,34 @@ impl Parser {
         };
         match near {
             Some(c) => self.errh(sp, msg, format!("Did you mean {c}?")),
-            None if is_call => {
-                self.errh(sp, msg, "C reads from top to bottom: define the function above, or declare it there.")
-            }
-            None => self.errh(sp, msg, "Declare it first, for example int x;"),
+            None if is_call => self.errh(sp, msg, "Write it, or check how its name is spelled."),
+            None => self.errh(sp, msg, format!("Declare it first, for example int {n};")),
         }
+    }
+
+    /// The line on which a function starts that stands below the place being read.
+    fn defined_below(&self, name: &str) -> Option<u32> {
+        (self.pos..self.toks.len().saturating_sub(1)).find_map(|i| {
+            let named = matches!(&self.toks[i].tok, Tok::Ident(s) if s == name);
+            (named && self.has_body(i + 1)).then(|| self.toks[i].line)
+        })
+    }
+
+    /// Whether a ( at this token closes right before a {.
+    fn has_body(&self, open: usize) -> bool {
+        let mut depth = 0;
+        for (i, t) in self.toks.iter().enumerate().skip(open) {
+            match t.tok {
+                Tok::Punct("(") => depth += 1,
+                Tok::Punct(")") => depth -= 1,
+                _ if depth > 0 => {}
+                _ => return false,
+            }
+            if depth == 0 {
+                return matches!(self.toks.get(i + 1).map(|t| &t.tok), Some(Tok::Punct("{")));
+            }
+        }
+        false
     }
 }
 
@@ -2268,7 +2827,10 @@ const KEYWORDS: &[&str] = &[
     "for", "switch", "case", "default", "return", "break", "continue", "goto", "sizeof",
 ];
 
-fn prec(op: &str) -> Option<u8> {
+/// Types that stand on their own. `unsigned` and `long` go together with another word.
+const BASE_TYPES: [&str; 9] = ["int", "char", "void", "_Bool", "float", "double", "struct", "union", "enum"];
+
+pub(crate) fn prec(op: &str) -> Option<u8> {
     Some(match op {
         "||" => 1,
         "&&" => 2,
@@ -2332,8 +2894,41 @@ fn cast(e: Expr, ty: Ty) -> Expr {
     if let (EK::Num(v), true) = (&e.k, ty.is_int()) {
         return Expr { k: EK::Num(wrap(*v, &ty)), ty, sp: e.sp };
     }
-    let sp = e.sp;
-    Expr { k: EK::Cast(b(e)), ty, sp }
+    let (sp, plain) = (e.sp, matches!(e.k, EK::Num(_) | EK::Real(_)));
+    let e = Expr { k: EK::Cast(b(e)), ty, sp };
+    if plain && e.ty.is_num() {
+        simplify(e)
+    } else {
+        e
+    }
+}
+
+/// The type in which two numbers meet.
+fn common(l: &Ty, r: &Ty) -> Ty {
+    let any = |t: Ty| *l == t || *r == t;
+    if any(Ty::Double) {
+        Ty::Double
+    } else if any(Ty::Float) {
+        Ty::Float
+    } else if any(Ty::UInt) {
+        Ty::UInt
+    } else {
+        Ty::Int
+    }
+}
+
+/// Whether a number with a fraction counts as true, written out as the comparison it is.
+fn is_true(e: Expr) -> Expr {
+    if !e.ty.is_real() {
+        return e;
+    }
+    let (sp, ty) = (e.sp, e.ty.clone());
+    let zero = Expr { k: EK::Real(0.0), ty, sp };
+    Expr { k: EK::Bin(BinOp::Ne, b(e), b(zero)), ty: Ty::Int, sp }
+}
+
+fn is_cmp(op: BinOp) -> bool {
+    matches!(op, BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge | BinOp::Eq | BinOp::Ne)
 }
 
 fn wrap(v: i64, ty: &Ty) -> i64 {
@@ -2349,59 +2944,155 @@ fn wrap(v: i64, ty: &Ty) -> i64 {
     }
 }
 
+/// Whether a division of whole numbers in it has a remainder that gets lost.
+pub fn loses(e: &Expr) -> bool {
+    match &e.k {
+        EK::Bin(BinOp::Div, a, b) if e.ty.is_int() => {
+            matches!((fold(a), fold(b)), (Some(a), Some(b)) if b != 0 && a % b != 0) || loses(a) || loses(b)
+        }
+        EK::Bin(_, a, b) => loses(a) || loses(b),
+        EK::Neg(x) | EK::Cast(x) => loses(x),
+        _ => false,
+    }
+}
+
+/// Works out what is constant, except for a loss that a reader should be asked about.
 fn simplify(e: Expr) -> Expr {
-    match fold(&e) {
-        Some(v) => Expr { k: EK::Num(v), ty: e.ty, sp: e.sp },
+    if loses(&e) {
+        return e;
+    }
+    match constant(&e, &|_| None) {
+        Some(Known::Int(v)) => Expr { k: EK::Num(v), ty: e.ty, sp: e.sp },
+        Some(Known::Real(v)) => Expr { k: EK::Real(v), ty: e.ty, sp: e.sp },
         None => e,
     }
 }
 
-/// The value of a constant expression.
+/// A value that is known while compiling.
+#[derive(Clone, Copy)]
+enum Known {
+    Int(i64),
+    Real(f64),
+}
+
+/// The value of a constant expression that is a whole number.
 pub fn fold(e: &Expr) -> Option<i64> {
+    fold_with(e, &|_| None)
+}
+
+/// The same, with the values of some variables known.
+fn fold_with(e: &Expr, known: &dyn Fn(&Expr) -> Option<i64>) -> Option<i64> {
+    match constant(e, known)? {
+        Known::Int(v) => Some(v),
+        Known::Real(_) => None,
+    }
+}
+
+pub fn is_constant(e: &Expr) -> bool {
+    constant(e, &|_| None).is_some()
+}
+
+/// The bytes of a constant, as a variable of its type holds them.
+pub fn image(e: &Expr) -> Option<u64> {
+    Some(match (constant(e, &|_| None)?, &e.ty) {
+        (Known::Real(v), Ty::Float) => (v as f32).to_bits() as u64,
+        (Known::Real(v), _) => v.to_bits(),
+        (Known::Int(v), _) => v as u32 as u64,
+    })
+}
+
+fn constant(e: &Expr, known: &dyn Fn(&Expr) -> Option<i64>) -> Option<Known> {
+    use Known::{Int, Real};
+    let get = |e: &Expr| constant(e, known);
+    let yes = |v: Known| match v {
+        Int(v) => v != 0,
+        Real(v) => v != 0.0,
+    };
     let v = match &e.k {
-        EK::Num(v) => *v,
-        EK::Neg(x) => -fold(x)?,
-        EK::BitNot(x) => !fold(x)?,
-        EK::LogNot(x) => (fold(x)? == 0) as i64,
-        EK::Cast(x) if e.ty.is_int() => fold(x)?,
-        EK::LogAnd(a, c) => (fold(a)? != 0 && fold(c)? != 0) as i64,
-        EK::LogOr(a, c) => (fold(a)? != 0 || fold(c)? != 0) as i64,
+        EK::Num(v) => Int(*v),
+        EK::Real(v) => Real(*v),
+        EK::Local(_) | EK::Global(_) => Int(known(e)?),
+        EK::Neg(x) => match get(x)? {
+            Int(v) => Int(-v),
+            Real(v) => Real(-v),
+        },
+        EK::BitNot(x) => match get(x)? {
+            Int(v) => Int(!v),
+            Real(_) => return None,
+        },
+        EK::LogNot(x) => Int(!yes(get(x)?) as i64),
+        // A fixed address, such as NULL.
+        EK::Cast(x) if e.ty.is_ptr() => match get(x)? {
+            Int(v) => Int(v),
+            Real(_) => return None,
+        },
+        EK::Cast(x) if e.ty.is_num() => match (get(x)?, &e.ty) {
+            (Real(v), Ty::Bool) => Int((v != 0.0) as i64),
+            (Real(v), t) if t.is_int() => {
+                // Outside the range C gives no answer, so the machine works it out where it can be seen.
+                let v = v.trunc();
+                Int(Some(v).filter(|v| (-2147483648.0..=4294967295.0).contains(v))? as i64)
+            }
+            (Int(v), t) if t.is_real() => Real(v as f64),
+            (v, _) => v,
+        },
+        EK::LogAnd(a, c) => Int((yes(get(a)?) && yes(get(c)?)) as i64),
+        EK::LogOr(a, c) => Int((yes(get(a)?) || yes(get(c)?)) as i64),
         EK::Cond(c, x, y) => {
-            if fold(c)? != 0 {
-                fold(x)?
+            if yes(get(c)?) {
+                get(x)?
             } else {
-                fold(y)?
+                get(y)?
             }
         }
-        EK::Bin(op, l, r) => {
-            let un = l.ty == Ty::UInt;
-            let (a, c) = (fold(l)?, fold(r)?);
-            match op {
-                BinOp::Add => a + c,
-                BinOp::Sub => a - c,
-                BinOp::Mul => a.wrapping_mul(c),
-                BinOp::Div if c == 0 => return None,
-                BinOp::Rem if c == 0 => return None,
-                BinOp::Div => a / c,
-                BinOp::Rem => a % c,
-                BinOp::And => a & c,
-                BinOp::Or => a | c,
-                BinOp::Xor => a ^ c,
-                BinOp::Shl | BinOp::Shr if !(0..32).contains(&c) => return None,
-                BinOp::Shl => (a as u32 as i64) << c,
-                BinOp::Shr if un => ((a as u32) >> c) as i64,
-                BinOp::Shr => ((a as i32) >> c) as i64,
-                BinOp::Lt => (a < c) as i64,
-                BinOp::Le => (a <= c) as i64,
-                BinOp::Gt => (a > c) as i64,
-                BinOp::Ge => (a >= c) as i64,
-                BinOp::Eq => (a == c) as i64,
-                BinOp::Ne => (a != c) as i64,
-            }
-        }
+        EK::Bin(op, l, r) => match (get(l)?, get(r)?) {
+            (Int(a), Int(c)) => Int(whole(*op, a, c, l.ty == Ty::UInt)?),
+            (Real(a), Real(c)) => match op {
+                BinOp::Add => Real(a + c),
+                BinOp::Sub => Real(a - c),
+                BinOp::Mul => Real(a * c),
+                BinOp::Div => Real(a / c),
+                BinOp::Lt => Int((a < c) as i64),
+                BinOp::Le => Int((a <= c) as i64),
+                BinOp::Gt => Int((a > c) as i64),
+                BinOp::Ge => Int((a >= c) as i64),
+                BinOp::Eq => Int((a == c) as i64),
+                BinOp::Ne => Int((a != c) as i64),
+                _ => return None,
+            },
+            _ => return None,
+        },
         _ => return None,
     };
-    Some(wrap(v, &e.ty))
+    Some(match v {
+        Int(v) => Int(wrap(v, &e.ty)),
+        Real(v) if e.ty == Ty::Float => Real(v as f32 as f64),
+        v => v,
+    })
+}
+
+fn whole(op: BinOp, a: i64, c: i64, unsigned: bool) -> Option<i64> {
+    Some(match op {
+        BinOp::Add => a + c,
+        BinOp::Sub => a - c,
+        BinOp::Mul => a.wrapping_mul(c),
+        BinOp::Div | BinOp::Rem if c == 0 => return None,
+        BinOp::Div => a / c,
+        BinOp::Rem => a % c,
+        BinOp::And => a & c,
+        BinOp::Or => a | c,
+        BinOp::Xor => a ^ c,
+        BinOp::Shl | BinOp::Shr if !(0..32).contains(&c) => return None,
+        BinOp::Shl => (a as u32 as i64) << c,
+        BinOp::Shr if unsigned => ((a as u32) >> c) as i64,
+        BinOp::Shr => ((a as i32) >> c) as i64,
+        BinOp::Lt => (a < c) as i64,
+        BinOp::Le => (a <= c) as i64,
+        BinOp::Gt => (a > c) as i64,
+        BinOp::Ge => (a >= c) as i64,
+        BinOp::Eq => (a == c) as i64,
+        BinOp::Ne => (a != c) as i64,
+    })
 }
 
 fn address_const(e: &Expr) -> Option<Reloc> {
@@ -2428,13 +3119,28 @@ fn address_const(e: &Expr) -> Option<Reloc> {
     }
 }
 
-fn whole_copy(init: &[InitItem], ty: &Ty) -> bool {
-    init.len() == 1 && init[0].ty == *ty
+/// Whether working out this expression changes anything.
+fn acts(e: &Expr) -> bool {
+    match &e.k {
+        EK::Assign(..) | EK::AssignOp { .. } | EK::IncDec { .. } | EK::Call { .. } => true,
+        EK::Neg(x) | EK::BitNot(x) | EK::LogNot(x) | EK::Deref(x) | EK::Addr(x) | EK::Decay(x) | EK::Cast(x) => acts(x),
+        EK::Member(x, _) => acts(x),
+        EK::Bin(_, a, c) | EK::LogAnd(a, c) | EK::LogOr(a, c) | EK::Comma(a, c) => acts(a) || acts(c),
+        EK::PtrAdd { p: a, i: c, .. } | EK::PtrDiff { a, b: c, .. } => acts(a) || acts(c),
+        EK::Cond(c, x, y) => acts(c) || acts(x) || acts(y),
+        _ => false,
+    }
+}
+
+/// Whether what the initial value leaves out has to be set to zero.
+fn needs_zeros(init: &[InitItem], ty: &Ty) -> bool {
+    let whole = init.len() == 1 && init[0].ty == *ty;
+    !init.is_empty() && matches!(ty, Ty::Array(..) | Ty::Struct(_)) && !whole
 }
 
 fn always_returns(body: &[Stmt]) -> bool {
     body.iter().any(|s| match &s.k {
-        SK::Return(_) => true,
+        SK::Return(_) | SK::Goto(_) => true,
         SK::Block(b, _) => always_returns(b),
         SK::If(_, t, Some(e)) => always_returns(std::slice::from_ref(t)) && always_returns(std::slice::from_ref(e)),
         SK::While(c, _) => fold(c).is_some_and(|v| v != 0),
