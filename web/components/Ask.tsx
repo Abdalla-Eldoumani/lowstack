@@ -6,6 +6,7 @@ import { useId, useMemo } from 'react'
 import css from './Ask.module.css'
 import { Icon } from './Icon'
 import { Inline, Said } from './Rich'
+import { Says } from './Says'
 
 interface Props {
   q: Pick<Question, 'form' | 'prompt'> & Partial<Question>
@@ -95,9 +96,7 @@ export function Explain({ q, verdict, note }: { q: Question; verdict: Verdict; n
       {!verdict.right && verdict.idea && (
         <>
           <p>Your answer is what you get if this were true:</p>
-          <blockquote>
-            <Inline text={verdict.idea.says} />
-          </blockquote>
+          <Says idea={verdict.idea} />
           <p>
             <Inline text={verdict.idea.truth} />
           </p>
