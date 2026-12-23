@@ -82,10 +82,12 @@ const ending = (name: string, room: number) => {
   return name.length <= most ? name : `…${name.slice(1 - most)}`
 }
 
+const tagWidth = (text: string) => text.length * 8 + 9
+
 function Tag({ x, y, text, fresh }: { x: number; y: number; text: string; fresh?: boolean }) {
   return (
     <g>
-      <rect className={`${css.tag} ${fresh ? css.fresh : ''}`} x={x + 5} y={y - 10} width={text.length * 8 + 9} height={20} rx={3} />
+      <rect className={`${css.tag} ${fresh ? css.fresh : ''}`} x={x + 5} y={y - 10} width={tagWidth(text)} height={20} rx={3} />
       <text className={css.value} x={x + 9.5} y={y + 4.5}>
         {text}
       </text>
@@ -143,6 +145,16 @@ export function Wires({ machine, step, go, wire, wait }: Props) {
   const now = placed.filter((p) => p.lane.from <= step && (p.lane.to > step || (p.lane.to === step && step === end)))
   const byId = new Map(placed.map((p) => [p.lane.id, p]))
   const latest = (p: Placed) => p.lane.changes.findLast((c) => c[0] <= step)
+  /** The value that a wire got in this very step. */
+  const made = (p: Placed) => {
+    const last = latest(p)
+    return last?.[0] === step && last[2] && step > 0 ? last[1] : undefined
+  }
+  /** Where a wire ends right now: at the present, or behind its new value. */
+  const edge = (p: Placed) => {
+    const text = made(p)
+    return text ? cursor + tagWidth(text) + 5 : cursor
+  }
 
   const picture = (past: boolean) => (
     <svg className={past ? css.past : css.future} width={whole} height={tall + 8} aria-hidden="true">
@@ -241,17 +253,11 @@ export function Wires({ machine, step, go, wire, wait }: Props) {
           </div>
           <svg className={css.arrows} width={whole} height={tall + 8} aria-hidden="true">
             {now.map((p) => {
-              // What this step has just made is shown at once, not when the wire has grown past it.
-              const last = latest(p)
-              return last?.[0] === step && last[2] && step > 0 ? <Tag key={p.lane.id} x={cursor} y={p.y} text={last[1]} fresh /> : null
-            })}
-            {now.map((p) => {
-              const to = byId.get(latest(p)?.[4] ?? '')
+              // After the end, nothing points anywhere any more.
+              const to = step < total ? byId.get(latest(p)?.[4] ?? '') : undefined
               if (!to || !now.includes(to)) return null
-              const last = latest(p)
-              const from = last?.[0] === step ? cursor + last[1].length * 8 + 14 : cursor
+              const [from, tip] = [edge(p), edge(to) + 5]
               const bend = 26 + Math.abs(to.y - p.y) * 0.16
-              const tip = cursor + 5
               return (
                 <path
                   key={p.lane.id}
@@ -259,6 +265,11 @@ export function Wires({ machine, step, go, wire, wait }: Props) {
                   d={`M${from} ${p.y}C${from + bend} ${p.y} ${Math.max(from, tip) + bend} ${to.y} ${tip} ${to.y}m7 -5l-7 5l7 5`}
                 />
               )
+            })}
+            {now.map((p) => {
+              // What this step has just made is shown at once, not when the wire has grown past it.
+              const text = made(p)
+              return text && <Tag key={p.lane.id} x={cursor} y={p.y} text={text} fresh />
             })}
           </svg>
         </div>
