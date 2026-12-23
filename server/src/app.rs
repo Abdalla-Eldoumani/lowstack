@@ -12,7 +12,7 @@ use axum::response::Response;
 use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
 use serde_json::{json, Value};
-use std::net::SocketAddr;
+use std::net::{IpAddr, Ipv6Addr, SocketAddr};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -42,11 +42,18 @@ impl FromRequestParts<App> for From {
     type Rejection = Error;
     async fn from_request_parts(parts: &mut Parts, app: &App) -> Result<From, Error> {
         // The last entry was written by our own proxy. The ones before it are whatever the visitor sent.
-        let told =
-            || parts.headers.get("x-forwarded-for")?.to_str().ok()?.rsplit(',').next().map(|s| s.trim().to_string());
-        let peer = || parts.extensions.get::<ConnectInfo<SocketAddr>>().map(|c| c.0.ip().to_string());
+        let told = || parts.headers.get("x-forwarded-for")?.to_str().ok()?.rsplit(',').next()?.trim().parse().ok();
+        let peer = || parts.extensions.get::<ConnectInfo<SocketAddr>>().map(|c| c.0.ip());
         let from = if app.proxy { told().or_else(peer) } else { peer() };
-        Ok(From(from.unwrap_or_default()))
+        Ok(From(from.map(place).unwrap_or_default()))
+    }
+}
+
+/// With IPv6, every phone and every home has 2^64 addresses of its own, so all of those are one place.
+fn place(ip: IpAddr) -> String {
+    match ip.to_canonical() {
+        IpAddr::V6(ip) => Ipv6Addr::from_bits(ip.to_bits() >> 64 << 64).to_string(),
+        ip => ip.to_string(),
     }
 }
 
