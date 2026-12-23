@@ -1,0 +1,274 @@
+'use client'
+
+import css from '@/components/class/class.module.css'
+import { Review } from '@/components/class/Review'
+import { Code } from '@/components/Code'
+import { Given } from '@/components/Given'
+import { Checks } from '@/components/lesson/Write'
+import { Inline, Rich } from '@/components/Rich'
+import { api, type AssignmentView, type GivenView, type Reviewed, said, type Student, useFetched, when } from '@/lib/api'
+import type { Report } from '@/lib/engine'
+import Link from 'next/link'
+import { useEffect, useId, useRef, useState } from 'react'
+import own from './assignment.module.css'
+
+/** What an instructor sees: who has handed in, what the class believes, and the switch for the lab check. */
+export function ForInstructor({ a, again }: { a: AssignmentView; again: () => void }) {
+  const [error, setError] = useState('')
+  const [sure, setSure] = useState(false)
+  const [who, setWho] = useState<Student | null>(null)
+  const students = a.students ?? []
+  const handed = students.filter((s) => s.handedIn).length
+  const checked = students.filter((s) => s.check?.done).length
+
+  // While a check is open the numbers change every few seconds.
+  useEffect(() => {
+    if (!a.check?.open) return
+    const every = setInterval(again, 8000)
+    return () => clearInterval(every)
+  }, [a.check?.open, again])
+
+  const act = (p: Promise<unknown>, then = again) =>
+    p.then(
+      () => {
+        setError('')
+        then()
+      },
+      (e: unknown) => setError(said(e)),
+    )
+
+  return (
+    <main id="main" className={`page ${css.main}`}>
+      <header className={css.head}>
+        <div>
+          <p>
+            <Link href={`/class/?id=${a.class.id}`}>{a.class.name}</Link>
+          </p>
+          <h1>{a.title}</h1>
+          <p>
+            {a.due ? `Due ${when(a.due)}. ` : ''}
+            {handed} of {students.length} handed in, {checked} did the lab check.
+          </p>
+        </div>
+      </header>
+      <p role="alert" className={css.error}>
+        {error}
+      </p>
+
+      <CheckSwitch a={a} act={act} />
+
+      {(a.ideas?.length ?? 0) > 0 && (
+        <section className={css.part}>
+          <h2>What the class believes</h2>
+          <p className="prose">
+            Every wrong answer in the lab check that comes from a known wrong idea is counted here, once for each student. This is what to
+            talk about next time.
+          </p>
+          <ul className={css.ideas}>
+            {a.ideas?.map(({ idea, students: n }) => (
+              <li key={idea.id}>
+                <q>
+                  <Inline text={idea.says} />
+                </q>
+                <span className={css.boxes} role="img" aria-label={`${n} of ${checked} students`}>
+                  {Array.from({ length: checked }, (_, i) => (
+                    <i key={i} className={i < n ? css.on : undefined} />
+                  ))}
+                </span>
+                <span>
+                  {n} of {checked}. <Inline text={idea.truth} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className={css.part}>
+        <div className={css.head}>
+          <h2>Students</h2>
+          <p className={css.row}>
+            Download grades:
+            <a href={`${process.env.API}/assignments/${a.id}/grades.csv`}>as a table</a>
+            <a href={`${process.env.API}/assignments/${a.id}/grades.csv?for=brightspace`}>for Brightspace</a>
+            <a href={`${process.env.API}/assignments/${a.id}/grades.csv?for=canvas`}>for Canvas</a>
+          </p>
+        </div>
+        {students.length === 0 ? (
+          <p>Nobody has joined this class yet.</p>
+        ) : (
+          <div className={css.wide}>
+            <table className={css.table}>
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Handed in</th>
+                  <th scope="col">Checks passed</th>
+                  <th scope="col">Lab check</th>
+                </tr>
+              </thead>
+              <tbody>
+                {students.map((s) => (
+                  <tr key={s.id}>
+                    <th scope="row">
+                      {s.handedIn ? (
+                        <button type="button" className="quiet" onClick={() => setWho(s)}>
+                          {s.name}
+                        </button>
+                      ) : (
+                        s.name
+                      )}
+                    </th>
+                    <td>
+                      {s.handedIn ? when(s.handedIn) : 'not yet'}
+                      {s.handedIn && a.due && s.handedIn > a.due ? ', late' : ''}
+                    </td>
+                    <td>{s.handedIn ? `${s.passed} of ${s.total}` : ''}</td>
+                    <td>{s.check ? (s.check.done ? `${s.check.right} of ${s.check.asked}` : 'in the middle of it') : ''}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {who && <OneStudent key={who.id} a={a} s={who} act={act} />}
+
+      <section className={css.part}>
+        <h2>The task</h2>
+        <div className="prose">
+          <Rich text={a.text} lang={a.exercise.lang} />
+        </div>
+        <ul>
+          {a.exercise.checks.map((c, i) => (
+            <li key={i}>
+              {c.name}
+              {a.hidden?.includes(i) && <span className={css.soft}>, hidden from students</span>}
+            </li>
+          ))}
+        </ul>
+        <div className={css.row}>
+          {sure ? (
+            <>
+              <button
+                type="button"
+                className="key small"
+                onClick={() => act(api('DELETE', `/assignments/${a.id}`), () => window.location.assign(`${process.env.BASE_PATH}/class/?id=${a.class.id}`))}
+              >
+                Yes, delete it with everything handed in
+              </button>
+              <button type="button" className="quiet" onClick={() => setSure(false)}>
+                Keep it
+              </button>
+            </>
+          ) : (
+            <button type="button" className="quiet" onClick={() => setSure(true)}>
+              Delete this assignment
+            </button>
+          )}
+        </div>
+      </section>
+    </main>
+  )
+}
+
+function CheckSwitch({ a, act }: { a: AssignmentView; act: (p: Promise<unknown>) => void }) {
+  const id = useId()
+  const open = a.check?.open
+  return (
+    <section className={`${own.panel} ${open ? own.open : ''}`} aria-label="Lab check">
+      {open ? (
+        <div className={css.head}>
+          <div>
+            <h2>The lab check is open</h2>
+            <p style={{ color: 'inherit' }}>
+              Write this code on the board. {a.check?.questions} questions, {a.check?.minutes} minutes for each student from when they begin.
+            </p>
+          </div>
+          <p className={css.code}>{a.check?.code}</p>
+          <button type="button" className="key" onClick={() => act(api('DELETE', `/assignments/${a.id}/check`))}>
+            Close it
+          </button>
+        </div>
+      ) : (
+        <form
+          className={css.head}
+          onSubmit={(e) => {
+            e.preventDefault()
+            const f = new FormData(e.currentTarget)
+            act(api('POST', `/assignments/${a.id}/check`, { minutes: Number(f.get('minutes')), questions: Number(f.get('questions')) }))
+          }}
+        >
+          <div style={{ maxWidth: '34rem' }}>
+            <h2>Lab check</h2>
+            <p style={{ color: 'inherit' }}>
+              Every student gets a few questions about the program they handed in themselves. Open it when you are in the room with them, and
+              close it when the last one is done. They see the answers after that.
+            </p>
+          </div>
+          <div className={css.inline}>
+            <div>
+              <label htmlFor={`${id}q`}>Questions</label>
+              <input id={`${id}q`} name="questions" type="number" className="field" min={1} max={8} defaultValue={a.check?.questions ?? 3} required />
+            </div>
+            <div>
+              <label htmlFor={`${id}m`}>Minutes</label>
+              <input id={`${id}m`} name="minutes" type="number" className="field" min={1} max={90} defaultValue={a.check?.minutes ?? 8} required />
+            </div>
+            <button type="submit" className={`key ${a.check ? 'second' : ''}`}>
+              {a.check ? 'Open it again' : 'Open it'}
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  )
+}
+
+function OneStudent({ a, s, act }: { a: AssignmentView; s: Student; act: (p: Promise<unknown>) => void }) {
+  const { data: work } = useFetched<{ source: string; report: Report; made: number }>(`/assignments/${a.id}/submissions/${s.id}`)
+  const { data: sat } = useFetched<{ source: string; given: GivenView; review: Reviewed[] }>(s.check ? `/assignments/${a.id}/sittings/${s.id}` : null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  // It opens below the table, so take the reader there once it has its size.
+  const here = work !== null && (sat !== null || !s.check)
+  useEffect(() => {
+    if (here) heading.current?.focus()
+  }, [here])
+  if (!here) return null
+  const later = sat && sat.source !== work.source
+  return (
+    <section className={css.part}>
+      <h2 ref={heading} tabIndex={-1}>
+        {s.name}
+      </h2>
+      <div className={own.desk}>
+        <div className={own.task}>
+          <Code source={work.source} lang={a.exercise.lang} label={`The program of ${s.name}`} />
+        </div>
+        <div className={own.task}>
+          {work.report.problem ? (
+            <p>
+              It does not build. Line {work.report.problem.line}: {work.report.problem.message}
+            </p>
+          ) : (
+            <Checks checks={a.exercise.checks} report={work.report} />
+          )}
+        </div>
+      </div>
+      {sat && (
+        <>
+          <h3>Lab check</h3>
+          {later && <p>These questions were about an earlier version, the last one before the check began.</p>}
+          <Given {...sat.given} />
+          <Review items={sat.review} />
+          <div>
+            <button type="button" className="quiet" onClick={() => act(api('DELETE', `/assignments/${a.id}/sittings/${s.id}`))}>
+              Let {s.name} take the check again
+            </button>
+          </div>
+        </>
+      )}
+    </section>
+  )
+}
