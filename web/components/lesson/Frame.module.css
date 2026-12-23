@@ -25,7 +25,9 @@
   padding: var(--s4);
   border: 2px solid var(--ink);
   border-radius: var(--r-key);
-  font-variation-settings: 'MONO' 0, 'CASL' 0.8;
+  font-variation-settings:
+    'MONO' 0,
+    'CASL' 0.8;
 }
 
 /* The program stays in view while the machine beside it is longer than the window. */
