@@ -48,7 +48,7 @@ export function Write({ slot, step: s, lang, ready, focus, lesson, done }: Props
     setReport(null)
     setWatching(null)
   }
-  const check = useWhenReady(ready, () => {
+  const [check, waiting] = useWhenReady(ready, () => {
     setWatching(null)
     setTried(tried + 1)
     setReport(grade(source, s.exercise))
@@ -66,8 +66,8 @@ export function Write({ slot, step: s, lang, ready, focus, lesson, done }: Props
         ? { name: 'Show me a solution', act: () => setSolution(true) }
         : undefined
 
-  const bar = !ready ? (
-    <JobBar job="Starting the machine." action="Run the checks" act={check} waiting />
+  const bar = waiting ? (
+    <JobBar job="Starting the machine." action="Run the checks" act={check} other={help} waiting />
   ) : passed ? (
     <JobBar mood="good" job="All checks pass." action="Continue" act={done} />
   ) : report?.problem ? (
