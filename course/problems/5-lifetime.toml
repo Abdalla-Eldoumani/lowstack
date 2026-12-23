@@ -1,0 +1,288 @@
+[[problem]]
+id = "a-copy-to-keep"
+topic = "lifetime"
+level = 2
+title = "A copy to keep"
+text = '''
+`keep` gives back a copy of the text that stays after the function has returned. Whoever calls it gives the memory back with `free`.
+
+This version returns the address of an array that is gone by then. Repair it.
+'''
+start = '''
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+char *keep(char *s) {
+    char copy[20];
+    strcpy(copy, s);
+    return copy;
+}
+
+int main(void) {
+    char *a = keep("tea");
+    char *b = keep("lemonade");
+    printf("%s and %s\n", a, b);
+    free(a);
+    free(b);
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+char *keep(char *s) {
+    char *copy = malloc(strlen(s) + 1);
+    if (copy != NULL) {
+        strcpy(copy, s);
+    }
+    return copy;
+}
+
+int main(void) {
+    char *a = keep("tea");
+    char *b = keep("lemonade");
+    printf("%s and %s\n", a, b);
+    free(a);
+    free(b);
+    return 0;
+}
+'''
+hints = [
+    "Memory that has to outlive the function comes from `malloc`.",
+    "`strlen` does not count the zero at the end, but the copy needs room for it.",
+]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "Both texts arrive", kind = "prints", text = "tea and lemonade" },
+    { name = "Nothing wrong with the memory", kind = "clean" },
+]
+
+[[problem]]
+id = "one-after-the-other"
+topic = "lifetime"
+level = 2
+title = "Two texts become one"
+text = '''
+Write `join`. It gives back new memory with `a`, directly followed by `b`. `main` gives it back.
+'''
+start = '''
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+char *join(char *a, char *b) {
+    return NULL;
+}
+
+int main(void) {
+    char *word = join("sun", "flower");
+    if (word != NULL) {
+        printf("%s\n", word);
+    }
+    free(word);
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+char *join(char *a, char *b) {
+    int n = strlen(a);
+    char *both = malloc(n + strlen(b) + 1);
+    if (both != NULL) {
+        strcpy(both, a);
+        strcpy(both + n, b);
+    }
+    return both;
+}
+
+int main(void) {
+    char *word = join("sun", "flower");
+    if (word != NULL) {
+        printf("%s\n", word);
+    }
+    free(word);
+    return 0;
+}
+'''
+hints = [
+    "Ask for room for both texts and for a single zero at the end.",
+    "The second text begins where the zero of the first one was, at `both + strlen(a)`.",
+]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "sunflower", kind = "prints", text = "sunflower" },
+    { name = "Nothing wrong with the memory", kind = "clean" },
+]
+
+[[problem]]
+id = "a-pile"
+topic = "lifetime"
+level = 2
+title = "A pile that knows its limits"
+text = '''
+A pile of numbers: `push` puts one on top, `pop` takes the top one off.
+
+`push` gives back 0 if the pile is full, and 1 otherwise. `pop` gives back -1 if there is nothing to take.
+'''
+start = '''
+#include <stdio.h>
+
+struct pile {
+    int items[3];
+    int height;
+};
+
+int push(struct pile *p, int v) {
+    return 0;
+}
+
+int pop(struct pile *p) {
+    return -1;
+}
+
+int main(void) {
+    struct pile p = { { 0 }, 0 };
+    printf("%d%d%d%d\n", push(&p, 5), push(&p, 6), push(&p, 7), push(&p, 8));
+    int a = pop(&p);
+    int b = pop(&p);
+    int c = pop(&p);
+    int d = pop(&p);
+    printf("%d %d %d %d\n", a, b, c, d);
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+struct pile {
+    int items[3];
+    int height;
+};
+
+int push(struct pile *p, int v) {
+    if (p->height == 3) {
+        return 0;
+    }
+    p->items[p->height] = v;
+    p->height++;
+    return 1;
+}
+
+int pop(struct pile *p) {
+    if (p->height == 0) {
+        return -1;
+    }
+    p->height--;
+    return p->items[p->height];
+}
+
+int main(void) {
+    struct pile p = { { 0 }, 0 };
+    int a = push(&p, 5);
+    int b = push(&p, 6);
+    int c = push(&p, 7);
+    int d = push(&p, 8);
+    printf("%d%d%d%d\n", a, b, c, d);
+    a = pop(&p);
+    b = pop(&p);
+    c = pop(&p);
+    d = pop(&p);
+    printf("%d %d %d %d\n", a, b, c, d);
+    return 0;
+}
+'''
+hints = [
+    "`height` is the number of things on the pile, and at the same time the index of the next free place.",
+    "`push` stores first and then adds one. `pop` does it the other way round.",
+]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "Three fit, and they come back in reverse", kind = "prints", text = "1110\n7 6 5 -1" },
+    { name = "Never outside of the pile", kind = "clean" },
+]
+
+[[problem]]
+id = "turn-the-list"
+topic = "lifetime"
+level = 3
+title = "Turn the arrows around"
+text = '''
+Every node of a list points to the next one. Turn all the arrows around, so that the last node becomes the first, and give back a pointer to it.
+
+Do not make any new nodes and do not copy any values.
+'''
+start = '''
+#include <stdio.h>
+#include <stdlib.h>
+
+struct node {
+    int value;
+    struct node *next;
+};
+
+struct node *turn(struct node *first) {
+    return first;
+}
+
+int main(void) {
+    struct node c = { 3, NULL };
+    struct node b = { 2, &c };
+    struct node a = { 1, &b };
+    for (struct node *p = turn(&a); p != NULL; p = p->next) {
+        printf("%d ", p->value);
+    }
+    printf("%s\n", turn(NULL) == NULL ? "empty" : "?");
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+#include <stdlib.h>
+
+struct node {
+    int value;
+    struct node *next;
+};
+
+struct node *turn(struct node *first) {
+    struct node *done = NULL;
+    while (first != NULL) {
+        struct node *rest = first->next;
+        first->next = done;
+        done = first;
+        first = rest;
+    }
+    return done;
+}
+
+int main(void) {
+    struct node c = { 3, NULL };
+    struct node b = { 2, &c };
+    struct node a = { 1, &b };
+    for (struct node *p = turn(&a); p != NULL; p = p->next) {
+        printf("%d ", p->value);
+    }
+    printf("%s\n", turn(NULL) == NULL ? "empty" : "?");
+    return 0;
+}
+'''
+hints = [
+    "Go through the list and keep two pointers: the part that is turned around already, and the part that still has to be.",
+    "Before you change `first->next`, keep it in a variable, or the rest of the list is lost.",
+]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "Three, two, one", kind = "prints", text = "3 2 1 empty" },
+    { name = "No new nodes", kind = "avoids", word = "malloc" },
+    { name = "Nothing wrong with the memory", kind = "clean" },
+]
