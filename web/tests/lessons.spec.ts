@@ -58,6 +58,22 @@ for (const lesson of course.lessons) {
   })
 }
 
+test('a press that comes too early leads to where the answer goes', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const [path, role] of [
+    ['/learn/swap/', 'textbox'],
+    ['/learn/addresses/#3', 'radio'],
+  ] as const) {
+    await page.goto(path)
+    const place = page.locator('main form').getByRole(role).first()
+    await page.getByRole('button', { name: 'Check my answer' }).click()
+    await expect(page.getByText('Write or pick an answer first.')).toBeVisible()
+    await expect(place).toBeFocused()
+    const [there, bar] = [await place.boundingBox(), await page.locator('[data-bar]').boundingBox()]
+    expect(there && bar && there.y + there.height < bar.y, path).toBe(true)
+  }
+})
+
 test('the marked line stays in view on a low screen', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 620 })
   const seen = () =>
