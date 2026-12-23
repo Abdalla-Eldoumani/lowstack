@@ -2,6 +2,7 @@ id = "walk-text"
 title = "Reading and moving on"
 minutes = 9
 can = "read `*p++` without hesitating, and change a text while you walk along it."
+terms = ["string traversal", "post-increment", "in-place editing"]
 ideas = ["star-plus"]
 after = ["pointer-steps", "strings"]
 
