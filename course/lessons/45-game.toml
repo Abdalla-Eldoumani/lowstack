@@ -2,6 +2,7 @@ id = "game"
 title = "Forty lines, and it is a game"
 minutes = 15
 can = "write a small game that reads buttons, moves things and counts points."
+terms = ["game loop", "collision detection", "paddle and ball"]
 after = ["moving", "button"]
 
 [[step]]
