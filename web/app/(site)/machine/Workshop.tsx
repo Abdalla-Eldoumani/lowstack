@@ -35,12 +35,20 @@ int main(void) {
 }
 `
 
+/** What a program is written in, going by how it looks. */
+const looks = (source: string): Lang | null =>
+  /^\s*#include|\bint\s+main\s*\(/m.test(source)
+    ? 'c'
+    : /^\s*(\.(text|data|globa?l)|li|la|mv|addi|lw|sw|ecall)\b/m.test(source)
+      ? 'asm'
+      : null
+
 /** Any program, on the machine. */
 export function Workshop({ examples }: { examples: Example[] }) {
   const { ready, failed, retry } = useEngine()
   const kept = useSaved().code
   const lang: Lang = kept['own/lang'] === 'asm' ? 'asm' : 'c'
-  const source = kept[`own/${lang}`] ?? (lang === 'c' ? FIRST : '')
+  const source = kept[`own/${lang}`] ?? (lang === 'c' ? FIRST : (examples.find((x) => x.lang === lang)?.source ?? ''))
   const [input, setInput] = useState('')
   const [ran, setRan] = useState<{ source: string; lang: Lang; input: string; asked: number } | null>(null)
   const [quiz, setQuiz] = useState(0)
@@ -64,11 +72,12 @@ export function Workshop({ examples }: { examples: Example[] }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const run = useWhenReady(ready, () => {
+  const start = (as: Lang) => {
     setQuiz(0)
     go(0)
-    setRan({ source, lang, input, asked: Date.now() })
-  })
+    setRan({ source, lang: as, input, asked: Date.now() })
+  }
+  const run = useWhenReady(ready, () => start(lang))
   const copy = async () => {
     const hash = await pack({ lang, source })
     const link = `${window.location.origin}${window.location.pathname}#${hash}`
@@ -83,6 +92,7 @@ export function Workshop({ examples }: { examples: Example[] }) {
 
   const o = machine?.overview
   const end = o && ran && ending(o.end, ran.lang)
+  const other = fresh && problem ? looks(source) : null
   return (
     <main id="main" className={css.main}>
       <div className={css.write}>
@@ -173,6 +183,18 @@ export function Workshop({ examples }: { examples: Example[] }) {
             </h2>
             <p>{problem.message}</p>
             {problem.hint && <p>{problem.hint}</p>}
+            {other && other !== lang && (
+              <button
+                type="button"
+                className="key second small"
+                onClick={() => {
+                  change(source, other)
+                  start(other)
+                }}
+              >
+                Run it as {other === 'c' ? 'C' : 'RISC-V assembly'}
+              </button>
+            )}
           </div>
         ) : machine && o ? (
           <>
@@ -192,7 +214,11 @@ export function Workshop({ examples }: { examples: Example[] }) {
             )}
           </>
         ) : (
-          <p className={css.empty}>Run the program, and this is where you see what it did.</p>
+          <p className={css.empty} role="status">
+            {ran && !ran.source.trim()
+              ? 'There is no program yet. Write one, or load an example.'
+              : 'Run the program, and this is where you see what it did.'}
+          </p>
         )}
       </div>
     </main>
