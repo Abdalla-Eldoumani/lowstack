@@ -1,6 +1,24 @@
 id = "embedded"
 title = "Firmware and embedded systems"
 short = "The program inside a thing: a thermostat, a camera, a satellite."
+picture = [
+    "................",
+    ".22222222222222.",
+    ".22c2c242c2c242.",
+    ".22222222222222.",
+    ".22228888882222.",
+    ".27778888887772.",
+    ".22228888882222.",
+    ".27778877887772.",
+    ".22228877882222.",
+    ".27778888887772.",
+    ".22228888882222.",
+    ".22222222222222.",
+    ".22ff2ff2ff2ff2.",
+    ".22ff2ff2ff2ff2.",
+    ".22222222222222.",
+    "................",
+]
 what = '''
 You write the code that runs inside a machine. There is often no screen, and sometimes no operating system. Your program reads sensors and drives motors by storing numbers at addresses, and once it is sold, it has to work for years without you.
 '''
@@ -11,19 +29,19 @@ day = [
     "Make sure that something happens every ten milliseconds, and not every ten on average.",
 ]
 honest = '''
-Our lessons cover the first two stages and the reading of assembly, on a simulated board. From there on you need real hardware and other people's material. We name what we would use ourselves.
+Our lessons cover the first three stages and the ideas behind the fourth, on a simulated board. From there on you need real hardware and other people's material. We name what we would use ourselves.
 '''
 
 [[stages]]
 title = "Memory without guessing"
-why = "78 of the 103 postings ask for C. Registers, data sheets and messages are all made of pointers, structs and bits, so this is where the work happens."
-lessons = ["one-line-at-a-time", "addresses", "pointers", "swap", "arrays", "pointer-steps", "past-the-end", "structs", "bits", "small-numbers", "fractions", "byte-order"]
+why = "102 of the 130 postings ask for C. Registers, data sheets and messages are all made of pointers, structs and bits, so this is where the work happens."
+lessons = ["one-line-at-a-time", "addresses", "pointers", "swap", "arrays", "pointer-steps", "past-the-end", "structs", "bits", "fields", "small-numbers", "byte-order"]
 build = "A ring buffer for bytes in C: put, get, empty, full, and tests for the moment when it wraps around. Nearly every driver has one inside. It fits on one page, and you can explain every line of it to an interviewer."
 
 [[stages]]
 title = "Talk to the hardware"
-why = "36 of the 103 name I2C, SPI, UART or CAN, the wires that chips use to talk to each other. You learn them by making two chips talk."
-lessons = ["blink", "button", "bounce", "two-things"]
+why = "45 of the 130 name I2C, SPI, UART or CAN, the wires that chips use to talk to each other. You learn them by making two chips talk."
+lessons = ["blink", "button", "bounce", "two-things", "state-machine", "noisy", "thermostat"]
 elsewhere = [
     { topic = "A real board with a RISC-V processor, for about five dollars", source = "Raspberry Pi Pico 2 and its chip, the RP2350", url = "https://www.raspberrypi.com/products/rp2350/" },
     { topic = "Example programs for every part of that chip", source = "raspberrypi/pico-examples", url = "https://github.com/raspberrypi/pico-examples" },
@@ -32,13 +50,14 @@ build = "Read a temperature sensor over I2C from its data sheet, without a libra
 
 [[stages]]
 title = "Read what the compiler wrote"
-why = "Only 3 of the 103 ask for assembly by name. But a debugger that stops inside a crash shows you assembly, and then it helps to be able to read."
+why = "Only 3 of the 130 ask for assembly by name. But a debugger that stops inside a crash shows you assembly, and then it helps to be able to read."
 lessons = ["registers", "load-store", "branches", "walk-array", "calls", "keep-promises", "from-c"]
 build = "Take one function from your sensor driver, look at its assembly with and without optimization, and write down in ten sentences what the compiler changed."
 
 [[stages]]
 title = "Several jobs, each on time"
-why = "33 of the 103 ask for a real-time operating system. It shares one processor between several jobs and promises that the urgent one goes first."
+why = "44 of the 130 ask for a real-time operating system. It shares one processor between several jobs and promises that the urgent one goes first."
+lessons = ["static", "function-pointers", "who-runs-next", "ring-buffer", "pool"]
 elsewhere = [
     { topic = "Tasks, queues and priorities, chapter by chapter", source = "Mastering the FreeRTOS Real Time Kernel, the kernel's own book", url = "https://github.com/FreeRTOS/FreeRTOS-Kernel-Book" },
     { topic = "A larger system with drivers and networking", source = "Zephyr, Getting Started Guide", url = "https://docs.zephyrproject.org/latest/develop/getting_started/index.html" },
@@ -48,20 +67,20 @@ build = "Move your sensor project to FreeRTOS or Zephyr. One task reads, one bli
 
 [[stages]]
 title = "Linux on a small computer"
-why = "63 of the 103 mention Linux. Cameras, cars and satellites often run it on a processor the size of a fingernail."
+why = "74 of the 130 mention Linux. Cameras, cars and satellites often run it on a processor the size of a fingernail."
 elsewhere = [
     { topic = "What an operating system does, for free and very readable", source = "Operating Systems: Three Easy Pieces", url = "https://pages.cs.wisc.edu/~remzi/OSTEP/" },
 ]
 build = "Let the same sensor appear as a file under Linux, on any small computer you can get. Then somebody else can read it with a line of Python."
 
 [asked]
-postings = 103
-companies = 40
+postings = 130
+companies = 45
 canada = 3
-counted = "2026-12-22"
+counted = "2026-12-23"
 reading = "C and C++ stand level, so expect to meet both. Python is there for tests and tools, not for the device. A fifth want you to hold an oscilloscope, which no website can teach you."
-skills = [["C", 78], ["C++", 78], ["Linux", 63], ["Python", 54], ["I2C, SPI, UART or CAN", 36], ["A real-time operating system", 33], ["Rust", 24], ["Reading schematics", 23], ["Oscilloscope or logic analyzer", 20], ["Assembly", 3]]
-common = [["C", 78], ["C++", 78], ["Python", 54], ["Rust", 24], ["Linux", 63], ["Assembly", 3]]
+skills = [["C++", 103], ["C", 102], ["Linux", 74], ["Python", 72], ["Kernel or drivers", 59], ["I2C, SPI, UART or CAN", 45], ["A real-time operating system", 44], ["Rust", 28], ["Reading schematics", 26], ["Oscilloscope or logic analyzer", 25]]
+common = [["C", 102], ["C++", 103], ["Python", 72], ["Rust", 28], ["Linux", 74], ["Assembly", 3]]
 seen = [
     { title = "Embedded Software Engineering Intern, May 2027", company = "Kepler Communications", place = "Toronto", url = "https://jobs.lever.co/kepler/a21a7ac3-806d-43c8-9429-e88b4bdeb4e7" },
     { title = "Embedded Software Engineer, University Graduate 2027", company = "Verkada", place = "San Mateo", url = "https://job-boards.greenhouse.io/verkada/jobs/5298961007" },
