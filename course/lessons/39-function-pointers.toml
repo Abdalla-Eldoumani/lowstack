@@ -1,0 +1,163 @@
+id = "function-pointers"
+title = "A function has an address too"
+minutes = 10
+can = "keep a function in a variable, and build a table of them."
+after = ["frames", "pointers", "same-text"]
+
+[programs]
+two = '''
+#include <stdio.h>
+
+int plus(int a, int b) {
+    return a + b;
+}
+
+int minus(int a, int b) {
+    return a - b;
+}
+
+int main(void) {
+    int (*op)(int, int) = plus;
+    int x = op(7, 2);
+    op = minus;
+    int y = op(7, 2);
+    printf("%d %d\n", x, y);
+    return 0;
+}
+'''
+sorted = '''
+#include <stdio.h>
+#include <stdlib.h>
+
+int downwards(const void *a, const void *b) {
+    return *(const int *)b - *(const int *)a;
+}
+
+int main(void) {
+    int a[5] = {4, 9, 1, 7, 3};
+    qsort(a, 5, sizeof(int), downwards);
+    for (int i = 0; i < 5; i++) {
+        printf("%d ", a[i]);
+    }
+    printf("\n");
+    return 0;
+}
+'''
+
+[[step]]
+kind = "watch"
+title = "An arrow to some code"
+text = '''
+A function is a row of instructions in memory, so it has an address like everything else. Line 12 keeps the address of `plus` in a variable called `op`. Run until `op` has pointed to both.
+'''
+program = "two"
+until = { line = 15 }
+notice = "Without parentheses, the name of a function is its address, and nothing is called. With them, as in `op(7, 2)`, the program jumps there."
+
+[[step]]
+kind = "read"
+title = "How to read the type"
+text = '''
+`int (*op)(int, int)` is not pretty. Start at the name and work outwards.
+
+- `*op` says that `op` is a pointer
+- `(int, int)` behind it says that it leads to a function with two numbers
+- `int` in front is what that function gives back
+
+The parentheses around `*op` are needed. Without them this would be a function called `op` that gives back a pointer.
+'''
+
+[[step]]
+kind = "predict"
+title = "Where to now?"
+text = "The second time around, `op` holds something else."
+program = "two"
+ask = { kind = "next", line = 15 }
+
+[[step]]
+kind = "watch"
+title = "Let somebody else decide"
+text = '''
+`qsort` can sort anything, because it does not know what it is sorting. Whenever it has to choose between two things, it calls the function you gave it.
+'''
+program = "sorted"
+until = { line = 0 }
+notice = "`downwards` was called by the library and not by you. A function that you hand over to be called later is known as a callback. Buttons in a window, web servers and interrupts all work like this."
+
+[[step]]
+kind = "write"
+title = "A table of commands"
+text = '''
+A small shell knows some commands by name. Fill in `run`. It looks for `name` in the table and calls the function that belongs to it. If there is no such command, the answer is 0.
+
+The three functions and the table are there already.
+'''
+start = '''
+#include <string.h>
+
+int twice(int x) { return x * 2; }
+int square(int x) { return x * x; }
+int negate(int x) { return -x; }
+
+struct command {
+    const char *name;
+    int (*run)(int);
+};
+
+struct command commands[] = {
+    {"twice", twice},
+    {"square", square},
+    {"negate", negate},
+};
+
+int run(const char *name, int x) {
+    return commands[0].run(x);
+}
+'''
+solution = '''
+#include <string.h>
+
+int twice(int x) { return x * 2; }
+int square(int x) { return x * x; }
+int negate(int x) { return -x; }
+
+struct command {
+    const char *name;
+    int (*run)(int);
+};
+
+struct command commands[] = {
+    {"twice", twice},
+    {"square", square},
+    {"negate", negate},
+};
+
+int run(const char *name, int x) {
+    for (int i = 0; i < 3; i++) {
+        if (strcmp(commands[i].name, name) == 0) {
+            return commands[i].run(x);
+        }
+    }
+    return 0;
+}
+'''
+hints = [
+    "Go through the three entries and compare `commands[i].name` with `name`. Two texts are compared with `strcmp`.",
+    "Once you have the right entry, `commands[i].run(x)` calls its function.",
+]
+note = "A new command now takes one new line in the table, and `run` stays as it is. The Linux kernel does the same with its drivers, which are mostly structs full of function pointers."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "twice 21", kind = "returns", call = { name = "run", args = ["twice", 21] }, value = 42 },
+    { name = "square 9", kind = "returns", call = { name = "run", args = ["square", 9] }, value = 81 },
+    { name = "negate 5", kind = "returns", call = { name = "run", args = ["negate", 5] }, value = -5 },
+    { name = "There is no fly", kind = "returns", call = { name = "run", args = ["fly", 5] }, value = 0 },
+    { name = "Nothing is read that is not there", kind = "clean" },
+]
+
+[[source]]
+fact = "What a kind of file can do in Linux is a struct of function pointers called file_operations."
+from = "Linux kernel documentation, Overview of the Linux Virtual File System"
+url = "https://www.kernel.org/doc/html/latest/filesystems/vfs.html#struct-file-operations"
