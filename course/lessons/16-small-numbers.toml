@@ -1,0 +1,165 @@
+id = "small-numbers"
+title = "When a number does not fit"
+minutes = 11
+can = "say what happens when a value is too big for its variable, and spot the places where it will."
+after = ["bits"]
+
+[programs]
+byte = '''
+#include <stdio.h>
+
+int main(void) {
+    unsigned char tries = 250;
+    for (int i = 0; i < 6; i++) {
+        tries++;
+    }
+    printf("%d\n", tries);
+    return 0;
+}
+'''
+mixed = '''
+#include <stdio.h>
+
+int main(void) {
+    unsigned int room = 3;
+    int want = -1;
+    printf("%s\n", want < room ? "it fits" : "too big");
+    return 0;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "A meter with no more digits"
+text = '''
+The mileage counter of an old car has six wheels. After 999999 it shows 000000, although the car is anything but new.
+
+Every variable is such a counter. An `unsigned char` has 8 bits, so it goes from 0 to 255. An `int` has 32 bits, one of them for the sign, and it stops at 2147483647.
+
+C does not warn you when a counter goes around.
+'''
+
+[[step]]
+kind = "predict"
+title = "Six more tries"
+text = "`tries` starts at 250 and goes up by one, six times."
+program = "byte"
+ask = { kind = "prints", line = 8 }
+note = '''A counter like this one was in the Therac-25, a machine that treats cancer with radiation. One of its variables was a single byte. Zero meant that everything was in place, so the program added 1 to it on every pass to say "not checked yet". Every 256th pass it came out as zero, and the check was skipped. On 17 January 1987, in a hospital in Yakima, Washington, the operator pressed the button at that moment. The patient received about a hundred times the dose he was meant to get, and he died in April.'''
+
+[[step]]
+kind = "predict"
+title = "Minus one is a big number"
+text = '''
+`want` is an `int`. `room` is an `unsigned int`, which has no negative numbers at all. The line compares the two.
+'''
+program = "mixed"
+ask = { kind = "prints", line = 6 }
+note = "When the two meet, C turns the `int` into an `unsigned int`. The bits stay the same, and the pattern that meant -1 now means 4294967295. `sizeof` and `strlen` give unsigned numbers, so this happens in ordinary code. The compiler does warn you, if you ask it to with `-Wextra`."
+
+[[step]]
+kind = "write"
+title = "How long until it is full?"
+text = '''
+A clock inside a machine counts hundredths of a second in an `int`, starting at 0.
+
+Print how many whole days it can run before the number no longer fits. Let the program do the arithmetic, and be careful that your own numbers fit too.
+'''
+start = '''
+#include <stdio.h>
+
+int main(void) {
+    int biggest = 2147483647;
+    int days = 0;
+
+    printf("%d\n", days);
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+int main(void) {
+    int biggest = 2147483647;
+    int seconds = biggest / 100;
+    int days = seconds / (60 * 60 * 24);
+    printf("%d\n", days);
+    return 0;
+}
+'''
+hints = [
+    "First turn hundredths into seconds: divide by 100. A division makes the number smaller, so nothing can overflow.",
+    "A day has 60 * 60 * 24 seconds.",
+]
+note = "In 2015 the aviation authority of the United States ordered airlines to take the power off every Boeing 787 at least once in 120 days. A counter in the software of its generators overflowed after 248 days without a break. If all four had been switched on together, all four would shut down together, even in the air. New software came later."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "The right number of days", kind = "prints", text = "248" },
+    { name = "None of your own numbers overflow", kind = "clean" },
+]
+
+[[step]]
+kind = "write"
+title = "The bug in everybody's binary search"
+text = '''
+To find the middle of a range, you add the two ends and divide by two. Textbooks did it that way for decades.
+
+Run the tests and see what goes wrong. Then repair `middle`, without using a bigger type.
+'''
+start = '''
+#include <stdio.h>
+
+int middle(int low, int high) {
+    return (low + high) / 2;
+}
+
+int main(void) {
+    printf("%d\n", middle(10, 20));
+    printf("%d\n", middle(2000000000, 2100000000));
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+int middle(int low, int high) {
+    return low + (high - low) / 2;
+}
+
+int main(void) {
+    printf("%d\n", middle(10, 20));
+    printf("%d\n", middle(2000000000, 2100000000));
+    return 0;
+}
+'''
+hints = [
+    "The middle itself fits. The sum does not. Can you get there without ever adding the two?",
+    "How far is it from `low` to `high`? Go half of that way.",
+]
+note = "Joshua Bloch wrote the binary search in Java's own library, with this line in it. It was there for about nine years before it broke somebody's program. The same line stood in the well-known book by the man who had taught him binary search."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "Small numbers", kind = "returns", call = { name = "middle", args = [10, 20] }, value = 15 },
+    { name = "Big numbers", kind = "returns", call = { name = "middle", args = [2000000000, 2100000000] }, value = 2050000000 },
+    { name = "An odd distance rounds down", kind = "returns", call = { name = "middle", args = [4, 7] }, value = 5 },
+    { name = "Nothing overflows", kind = "clean" },
+]
+
+[[source]]
+fact = "Class3, a one-byte variable of the Therac-25, was increased on every pass, and every 256th pass skipped the check. The accident of 17 January 1987 gave a patient 8,000 to 10,000 rads instead of 86."
+from = "N. G. Leveson and C. S. Turner, An Investigation of the Therac-25 Accidents, Computer 26(7), 1993"
+url = "https://computingcases.org/case_materials/therac/supporting_docs/levenson/Yakima%20Software%20Problem.html"
+
+[[source]]
+fact = "The generator control units of the Boeing 787 overflow after 248 days of continuous power."
+from = "FAA Airworthiness Directive 2015-09-07, Federal Register, 1 May 2015, and its replacement of October 2018"
+url = "https://www.federalregister.gov/documents/2015/05/01/2015-10066/airworthiness-directives-the-boeing-company-airplanes"
+
+[[source]]
+fact = "The overflow in Java's binary search lay there for about nine years."
+from = "J. Bloch, Nearly All Binary Searches and Mergesorts are Broken, Google Research, 2 June 2006"
+url = "https://research.google/blog/extra-extra-read-all-about-it-nearly-all-binary-searches-and-mergesorts-are-broken/"
