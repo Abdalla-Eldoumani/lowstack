@@ -1,0 +1,106 @@
+id = "load-store"
+title = "Fetch, change, put back"
+minutes = 9
+can = "move values between memory and registers, and tell an address from what is stored there."
+after = ["registers", "pointers"]
+lang = "asm"
+
+[programs]
+bill = '''
+    .data
+price:
+    .word 40
+count:
+    .word 3
+total:
+    .word 0
+
+    .text
+main:
+    la   t0, price
+    lw   t1, 0(t0)
+    lw   t2, 4(t0)
+    mul  t3, t1, t2
+    sw   t3, 8(t0)
+    ret
+'''
+
+[[step]]
+kind = "read"
+title = "Three words in memory"
+text = '''
+`.data` marks the part of the program that is not instructions but values. Here are three of them, four bytes each, one after the other. The names in front are **labels**. A label is a name for an address, and nothing more.
+
+To work with such a value you have to go and get it. `la` puts an **address** into a register. `lw` goes to an address and brings back the word that is **stored** there. `sw` puts a word away.
+
+You already know this from C. `la t0, price` is `t0 = &price`, and `lw t1, 0(t0)` is `t1 = *t0`.
+'''
+program = "bill"
+at = { line = 11 }
+
+[[step]]
+kind = "predict"
+title = "An address, or 40?"
+text = "The label `price` has the word 40 behind it."
+program = "bill"
+ask = { kind = "value", line = 11 }
+note = "If you want the value, you need the second instruction as well. Forgetting it is the mistake everyone makes in the first week, and the program then calculates happily with an address."
+
+[[step]]
+kind = "predict"
+title = "Four further on"
+text = '''
+The number in front of the bracket is added to the address. Which value does line 13 fetch?
+'''
+program = "bill"
+ask = { kind = "value", line = 13 }
+note = "The offset counts bytes. C multiplies by the size of the element for you. Here you do it yourself."
+
+[[step]]
+kind = "predict"
+title = "Which way does it go?"
+text = "`sw t3, 8(t0)` looks just like a load. What is different after it has run?"
+program = "bill"
+ask = { kind = "changes", line = 15 }
+note = "`sw` is the one instruction where the first register is not the target. It is the thing being put away."
+
+[[step]]
+kind = "write"
+title = "Swap, one level down"
+text = '''
+`swap` gets two addresses, in `a0` and `a1`. Make the two words in memory trade places. When you press Run, they hold 3 and 9.
+
+You wrote this in C a while ago. It takes four instructions.
+'''
+start = '''
+swap:
+
+    ret
+'''
+solution = '''
+swap:
+    lw   t0, 0(a0)
+    lw   t1, 0(a1)
+    sw   t1, 0(a0)
+    sw   t0, 0(a1)
+    ret
+'''
+hints = [
+    "In C you needed one spare variable. Here both values have to come into registers anyway.",
+    "Fetch both first: `lw t0, 0(a0)` and `lw t1, 0(a1)`. Then store each one at the other's address.",
+]
+note = "Notice that nothing here swaps `a0` and `a1` themselves. Swapping the addresses would change nothing for the caller, just as it did in C."
+
+[step.exercise]
+lang = "asm"
+checks = [
+    { name = "The first word now has the second value", kind = "leaves", call = { name = "swap", args = [[3], [9]] }, arg = 0, want = [9] },
+    { name = "The second word now has the first value", kind = "leaves", call = { name = "swap", args = [[3], [9]] }, arg = 1, want = [3] },
+    { name = "Nothing goes wrong in memory", kind = "clean" },
+]
+
+[[step]]
+kind = "own"
+title = "About your own program"
+text = "Two questions about your `swap`."
+count = 2
