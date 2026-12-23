@@ -57,13 +57,16 @@
   background: var(--mark);
 }
 
+.hangs {
+  display: flex;
+  padding: 0.55rem 0.5rem 0.6rem min(calc(var(--col) * 1ch), 45%);
+}
 .complaint {
-  width: fit-content;
-  max-width: min(36rem, 90%);
-  margin: 0.2rem 0 0.5rem calc(var(--col) * 1ch + 0.2rem);
-  padding: 0.45rem 0.8rem;
-  border-left: 4px solid var(--bad);
-  background: var(--shade);
+  position: relative;
+  max-width: 36rem;
+  padding: 0.4rem 0.75rem;
+  border: 2px solid var(--bad);
+  border-radius: var(--r-key);
   font-size: 1rem;
   font-weight: 650;
   font-variation-settings:
@@ -71,6 +74,15 @@
     'CASL' 0.35;
   line-height: 1.45;
   white-space: normal;
+}
+/* It hangs from the place it is about. */
+.complaint::before {
+  content: '';
+  position: absolute;
+  bottom: 100%;
+  left: 0.55rem;
+  height: 0.6rem;
+  border-left: 2px solid var(--bad);
 }
 .complaint p {
   font-weight: 400;
