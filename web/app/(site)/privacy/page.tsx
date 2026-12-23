@@ -1,3 +1,4 @@
+import { Carry } from '@/components/Carry'
 import { Forget } from '@/components/Forget'
 import css from '@/components/Prose.module.css'
 import Link from 'next/link'
@@ -16,11 +17,16 @@ export default function Page() {
         advertisements, no trackers and no statistics about visitors, and no page loads anything from another company.
       </p>
 
-      <h2>What your browser keeps</h2>
+      <h2 id="device">What your browser keeps</h2>
       <p>
         The lessons you have done, the ideas that have caught you, and the programs you have written. It is stored on this device and never
         sent. If you clear the data of this site, it is gone, and nobody can bring it back.
       </p>
+      <p>
+        Many computers in labs forget everything when you sign out. You can take your progress with you as a file, and go on from it
+        somewhere else.
+      </p>
+      <Carry />
       <Forget />
 
       <h2>What the server keeps, if you join a class</h2>
