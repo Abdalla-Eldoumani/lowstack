@@ -49,8 +49,8 @@ export default function Page() {
         </tbody>
       </table>
       <p>
-        Your instructor sees all of this except the password. Other students see none of it. No program and no answer is given to an AI model,
-        ours or anybody else’s.
+        Your instructor sees all of this except the password. Other students see none of it. No program and no answer is given to an AI
+        model, ours or anybody else’s.
       </p>
       <p>
         On <Link href="/class/">your classes</Link> you can download everything the server knows about you, and you can delete your account.
