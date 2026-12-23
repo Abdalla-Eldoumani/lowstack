@@ -122,6 +122,11 @@ checks = [
 ]
 
 [[source]]
+fact = "About ninety percent of the professional programmers in Bentley's course did not get it right after several hours."
+from = "Wikipedia, Binary search, Implementation issues"
+url = "https://en.wikipedia.org/wiki/Binary_search"
+
+[[source]]
 fact = "Bentley's binary search failed on large arrays, and so did the one in the Java library, for nine years."
 from = "J. Bloch, Nearly All Binary Searches and Mergesorts are Broken, Google Research, 2006"
 url = "https://research.google/blog/extra-extra-read-all-about-it-nearly-all-binary-searches-and-mergesorts-are-broken/"
