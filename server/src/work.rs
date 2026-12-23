@@ -15,6 +15,7 @@ use std::collections::HashSet;
 
 pub const LONGEST: usize = 40_000;
 const MOST_CHECKS: usize = 30;
+const MOST_ASSIGNMENTS: usize = 200;
 
 #[derive(Deserialize)]
 pub struct NewAssignment {
@@ -57,6 +58,10 @@ pub async fn create(
     app.db
         .call(move |c| {
             must_teach(c, &class, user.id)?;
+            let there: i64 = c.query_row("SELECT count(*) FROM assignments WHERE class = ?", [&class], |r| r.get(0))?;
+            if there >= MOST_ASSIGNMENTS as i64 {
+                return Err(Error::Conflict(format!("A class can have {MOST_ASSIGNMENTS} assignments and no more.")));
+            }
             c.execute(
                 "INSERT INTO assignments VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 params![id, class, title, text, j.start, exercise, hidden, j.due, now()],
@@ -166,6 +171,73 @@ pub async fn show(State(app): State<App>, user: User, Path(id): Path<String>) ->
                 out["ideas"] = crate::reports::ideas(c, &id)?.into();
             }
             Ok(Json(out))
+        })
+        .await
+}
+
+#[derive(Deserialize)]
+pub struct Change {
+    title: String,
+    text: String,
+    due: Option<i64>,
+}
+
+/// New words, or another date. The checks stay as they are, because programs have been graded with them.
+pub async fn change(
+    State(app): State<App>,
+    user: User,
+    Path(id): Path<String>,
+    Json(j): Json<Change>,
+) -> Result<Json<Value>, Error> {
+    let (title, text) = (tidy(&j.title, 160, "title")?, tidy(&j.text, 20_000, "description")?);
+    app.db
+        .call(move |c| {
+            must_teach(c, &assignment(c, &id)?.class, user.id)?;
+            c.execute(
+                "UPDATE assignments SET title = ?, text = ?, due = ? WHERE id = ?",
+                params![title, text, j.due, id],
+            )?;
+            Ok(Json(json!({})))
+        })
+        .await
+}
+
+#[derive(Deserialize)]
+pub struct Copy {
+    from: String,
+}
+
+/// Takes over the assignments of another class, for a new term. Their dates stay behind.
+pub async fn copy(
+    State(app): State<App>,
+    user: User,
+    Path(class): Path<String>,
+    Json(j): Json<Copy>,
+) -> Result<Json<Value>, Error> {
+    app.limiter.take(format!("copy {}", user.id), 10, 2)?;
+    app.db
+        .call(move |c| {
+            must_teach(c, &class, user.id)?;
+            must_teach(c, &j.from, user.id)?;
+            let t = c.transaction()?;
+            let all = |class: &str| -> rusqlite::Result<Vec<String>> {
+                let mut q = t.prepare_cached("SELECT id FROM assignments WHERE class = ? ORDER BY made, rowid")?;
+                let ids = q.query_map([class], |r| r.get(0))?.collect();
+                ids
+            };
+            let ids = all(&j.from)?;
+            if all(&class)?.len() + ids.len() > MOST_ASSIGNMENTS {
+                return Err(Error::Conflict(format!("A class can have {MOST_ASSIGNMENTS} assignments and no more.")));
+            }
+            for id in &ids {
+                t.execute(
+                    "INSERT INTO assignments
+                     SELECT ?, ?, title, text, start, exercise, hidden, NULL, ? FROM assignments WHERE id = ?",
+                    params![name(12)?, class, now(), id],
+                )?;
+            }
+            t.commit()?;
+            Ok(Json(json!({ "copied": ids.len() })))
         })
         .await
 }
