@@ -17,6 +17,25 @@ pub struct Overview<'a> {
     pub pins: &'a [(u64, u32)],
     pub micros: u64,
     pub board: bool,
+    pub scopes: Vec<Scope>,
+}
+
+/// The lines in which a set of names means these variables. The first one is the globals.
+#[derive(Clone, Debug, Serialize)]
+pub struct Scope {
+    pub func: String,
+    pub from: u32,
+    pub to: u32,
+    pub names: Vec<String>,
+}
+
+/// Four bytes of the stack, and whom they belong to.
+#[derive(Clone, Debug, Serialize)]
+pub struct Bytes {
+    pub addr: u32,
+    pub func: String,
+    pub owner: String,
+    pub bytes: [Option<u8>; 4],
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -107,18 +126,6 @@ pub struct RegView {
     pub points: Option<Points>,
 }
 
-/// One variable over time.
-#[derive(Clone, Debug, Serialize)]
-pub struct Lane {
-    pub id: String,
-    pub name: String,
-    pub func: String,
-    pub from: usize,
-    pub to: usize,
-    /// Step, value, and whether it had been given one.
-    pub changes: Vec<(usize, String, bool)>,
-}
-
 const MOST_CELLS: usize = 40;
 
 impl Run {
@@ -131,7 +138,53 @@ impl Run {
             pins: &self.pins,
             micros: self.micros,
             board: self.board,
+            scopes: self.scopes(),
         }
+    }
+
+    /// The bytes of every running call at step `k`, from low addresses to high, with what is kept
+    /// between the variables: the saved frame pointer and the way back.
+    pub fn stack_bytes(&mut self, k: usize) -> Vec<Bytes> {
+        self.seek(k);
+        let mut out: Vec<Bytes> = vec![];
+        for id in self.chain(self.at).into_iter().rev() {
+            let f = &self.frames[id as usize];
+            let func = &self.p.funcs[f.func];
+            let low = func.locals.iter().filter(|l| !l.hidden).map(|l| l.off).min().unwrap_or(-8).min(-8);
+            for at in (f.top.wrapping_add_signed(low) & !3..f.top).step_by(4) {
+                let mine = func.locals.iter().filter(|l| !l.hidden).find_map(|l| {
+                    let lo = f.top.wrapping_add(l.off as u32);
+                    (lo..lo + l.size).contains(&at).then(|| self.path(&l.ty, l.name.clone(), at - lo))
+                });
+                let owner = match mine {
+                    Some(name) => name,
+                    None if at == f.top - 4 => format!("the return address of {}", func.name),
+                    None if at == f.top - 8 => format!("the saved frame pointer of {}", func.name),
+                    None => String::new(),
+                };
+                let byte = |i| if self.is_set(at + i, 1) { Some(self.peek(at + i, 1) as u8) } else { None };
+                out.push(Bytes {
+                    addr: at,
+                    func: func.name.clone(),
+                    owner,
+                    bytes: [byte(0), byte(1), byte(2), byte(3)],
+                });
+            }
+        }
+        out
+    }
+
+    fn scopes(&self) -> Vec<Scope> {
+        let globals = self.p.globals.iter().map(|g| g.name.clone()).collect();
+        let whole = Scope { func: String::new(), from: 1, to: u32::MAX, names: globals };
+        let funcs = self.p.unit.iter().flat_map(|u| u.funcs.iter().map(move |f| (u, f)));
+        let inner = funcs.map(|(u, f)| Scope {
+            func: u.fns[f.sym].name.clone(),
+            from: f.line,
+            to: f.end.line,
+            names: f.locals.iter().filter(|l| !l.hidden).map(|l| l.name.clone()).collect(),
+        });
+        std::iter::once(whole).chain(inner).collect()
     }
 
     /// The moment before step `k`; the last one is after everything.
@@ -477,7 +530,7 @@ impl Run {
         None
     }
 
-    fn each_scalar(&self, ty: &Ty, at: u32, f: &mut dyn FnMut(&Ty, u32)) {
+    pub(crate) fn each_scalar(&self, ty: &Ty, at: u32, f: &mut dyn FnMut(&Ty, u32)) {
         match ty {
             Ty::Array(t, n) => {
                 let s = t.size(&self.p.structs);
@@ -518,103 +571,6 @@ impl Run {
     }
 
     // ---- over time
-
-    /// Every scalar variable between two steps, with each value it took.
-    pub fn lanes(&mut self, from: usize, to: usize) -> Vec<Lane> {
-        let back = self.at;
-        let last = self.steps.len() - 1;
-        let to = to.min(last);
-        let mut lanes: Vec<(Lane, Ty, u32)> = vec![];
-        let mut seen: Vec<u32> = vec![];
-        for k in from..=to {
-            self.seek(k);
-            let chain = self.chain(k);
-            for l in lanes.iter_mut().filter(|l| l.0.to == usize::MAX) {
-                let frame: Option<u32> = l.0.id.split('.').next().and_then(|f| f.parse().ok());
-                if frame.is_some_and(|f| !chain.contains(&f)) {
-                    l.0.to = k;
-                }
-            }
-            if k == from {
-                for (i, g) in self.p.globals.iter().enumerate() {
-                    self.open_lanes(&mut lanes, format!("g{i}"), g.name.clone(), String::new(), &g.ty, g.addr, k);
-                }
-            }
-            for id in &chain {
-                if seen.contains(id) {
-                    continue;
-                }
-                seen.push(*id);
-                let f = &self.frames[*id as usize];
-                let func = &self.p.funcs[f.func];
-                for (v, l) in func.locals.iter().enumerate().filter(|(_, l)| !l.hidden) {
-                    self.open_lanes(
-                        &mut lanes,
-                        format!("{id}.{v}"),
-                        l.name.clone(),
-                        func.name.clone(),
-                        &l.ty,
-                        f.top.wrapping_add(l.off as u32),
-                        k,
-                    );
-                }
-            }
-            for (l, ty, at) in lanes.iter_mut().filter(|l| l.0.to == usize::MAX) {
-                let now = (self.show(ty, *at), self.is_set(*at, ty.size(&self.p.structs)));
-                let name = if let (Ty::Ptr(_), true) = (&*ty, now.1) {
-                    self.points(self.peek(*at, 4), self.peek_obj(*at), k).map(|p| p.to)
-                } else {
-                    None
-                };
-                let text = name.map_or(now.0, |n| if n == "NULL" { n } else { format!("→ {n}") });
-                if l.changes.last().is_none_or(|c| c.1 != text || c.2 != now.1) {
-                    l.changes.push((k, text, now.1));
-                }
-            }
-        }
-        self.seek(back);
-        lanes
-            .into_iter()
-            .map(|(mut l, _, _)| {
-                l.to = l.to.min(to);
-                l
-            })
-            .filter(|l| l.changes.iter().any(|c| c.2))
-            .collect()
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn open_lanes(
-        &self,
-        lanes: &mut Vec<(Lane, Ty, u32)>,
-        id: String,
-        name: String,
-        func: String,
-        ty: &Ty,
-        at: u32,
-        k: usize,
-    ) {
-        let mut n = 0;
-        self.each_scalar(ty, at, &mut |t, a| {
-            n += 1;
-            if n <= 16 && lanes.len() < 400 {
-                let off = a - at;
-                let name = self.path(ty, name.clone(), off);
-                lanes.push((
-                    Lane {
-                        id: format!("{id}+{off}"),
-                        name,
-                        func: func.clone(),
-                        from: k,
-                        to: usize::MAX,
-                        changes: vec![],
-                    },
-                    t.clone(),
-                    a,
-                ));
-            }
-        });
-    }
 }
 
 pub fn show_value(ty: &Ty, v: u32) -> String {
