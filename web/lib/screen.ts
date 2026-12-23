@@ -50,10 +50,13 @@ export class Reel {
   }
 }
 
-/** A picture written down as in a check: a hexadecimal digit for every dot, and anything else for black. */
+/** Marks a dot of a wanted picture that may have any colour. */
+export const ANY = 64
+
+/** A picture written down as in a check: a hexadecimal digit for every dot, a point for a black one. */
 export function drawn(rows: string[]): Picture {
-  const p = blank()
-  rows.forEach((row, y) => [...row].forEach((c, x) => (p[y * SIDE + x] = Number.parseInt(c, 16) || 0)))
+  const p = blank().fill(ANY)
+  rows.forEach((row, y) => [...row].forEach((c, x) => c !== '?' && (p[y * SIDE + x] = Number.parseInt(c, 16) || 0)))
   return p
 }
 
