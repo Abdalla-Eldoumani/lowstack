@@ -25,16 +25,52 @@ fn lang(s: &str) -> Lang {
     }
 }
 
-/// Only what the lights of the board show, for a run that somebody is pressing buttons in. Nothing is
-/// kept for stepping back, so it can be asked for again at every press.
+/// A board that is switched on, with somebody at its buttons.
 #[wasm_bindgen]
-pub fn lights(source: &str, language: &str, inputs: &str, millis: u32) -> Result<String, JsError> {
-    let inputs: Inputs = read(inputs)?;
-    let program = build_for(source, lang(language), &inputs).map_err(|p| JsError::new(&p.message))?;
-    let limits = Limits { steps: 1_000_000, instructions: 100_000_000, millis, ..Limits::default() };
-    let run = Run::new(program, inputs, limits, false);
-    let seen = run.overview();
-    Ok(json(&(seen.pins, seen.micros, seen.end)))
+pub struct Live {
+    run: Run,
+    told: usize,
+}
+
+#[wasm_bindgen]
+impl Live {
+    #[wasm_bindgen(constructor)]
+    pub fn new(source: &str, language: &str, inputs: &str) -> Result<Live, JsError> {
+        let inputs: Inputs = read(inputs)?;
+        let program = build_for(source, lang(language), &inputs).map_err(|p| JsError::new(&p.message))?;
+        Ok(Live { run: Run::live(program, inputs), told: 0 })
+    }
+
+    /// Goes on until so many microseconds after the start. False once the program has stopped.
+    pub fn advance(&mut self, micros: f64, buttons: u32) -> bool {
+        self.run.advance(micros as u64, buttons)
+    }
+
+    /// How the lights changed since the last time this was asked: microseconds, lights, and so on.
+    pub fn pins(&mut self) -> Vec<f64> {
+        let news = self.run.pins.iter().skip(self.told).flat_map(|p| [p.0 as f64, p.1 as f64]).collect();
+        // The machine compares the next change with the last one, so that one stays.
+        let last = self.run.pins.pop();
+        self.run.pins.clear();
+        self.run.pins.extend(last);
+        self.told = self.run.pins.len();
+        news
+    }
+
+    /// The dots that changed since the last time: dot, colour, and so on.
+    pub fn dots(&mut self) -> Vec<u32> {
+        std::mem::take(&mut self.run.dots).iter().flat_map(|d| [d.1, d.2 as u32]).collect()
+    }
+
+    /// What there is to measure right now, if the program can change it.
+    pub fn level(&self) -> Option<i32> {
+        self.run.levels.last().map(|l| l.1)
+    }
+
+    /// What it printed since the last time.
+    pub fn printed(&mut self) -> String {
+        String::from_utf8_lossy(&std::mem::take(&mut self.run.out)).into_owned()
+    }
 }
 
 /// A program that has been run and can be stepped through.
@@ -68,6 +104,10 @@ impl Machine {
     }
     pub fn stack_bytes(&mut self, step: usize) -> String {
         json(&self.run.stack_bytes(step))
+    }
+    /// Every change on the screen: microseconds, dot, colour, and so on.
+    pub fn dots(&self) -> Vec<u32> {
+        self.run.dots.iter().flat_map(|d| [d.0 as u32, d.1, d.2 as u32]).collect()
     }
     /// The source line of every step, for finding the next stop without asking for each state.
     pub fn lines(&self) -> Vec<u32> {
