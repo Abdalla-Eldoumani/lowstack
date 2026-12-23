@@ -2,6 +2,7 @@ id = "tree"
 title = "Left is smaller"
 minutes = 13
 can = "keep things sorted in a tree, and say when that goes wrong."
+terms = ["binary search tree", "unbalanced trees", "insertion", "traversal"]
 after = ["lists", "recursion", "binary-search"]
 
 [programs]
