@@ -2,6 +2,7 @@ id = "structs"
 title = "Structs, and the gaps inside them"
 minutes = 8
 can = "say how a struct is laid out, how big it is, and how to reach its members through a pointer."
+ideas = ["no-padding"]
 after = ["strings"]
 
 [programs]
