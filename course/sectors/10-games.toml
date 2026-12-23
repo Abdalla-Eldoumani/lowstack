@@ -36,7 +36,7 @@ honest = '''
 title = "A picture is a table"
 why = "Everything on a screen is a number in memory. If you have once drawn a line without help, you will never again wonder where pictures come from."
 lessons = ["grid", "picture", "line", "moving", "life", "game"]
-build = "Snake or Tetris on the 32 by 32 dots of our board. Send the link to a friend, and watch where he gets stuck."
+build = "Snake or Tetris on the 32 by 32 dots of our board. Send the link to a friend, and watch where they get stuck."
 
 [[stages]]
 title = "Movement and numbers"
