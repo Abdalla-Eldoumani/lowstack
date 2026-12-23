@@ -301,9 +301,13 @@ impl Run {
         };
         let hit = self.whose(at).filter(|h| *h != name);
         let detail = match (write, hit) {
+            (true, Some(h)) if h.starts_with("the ") => {
+                format!("That spot holds {h}, so it changes although this line never mentions it.")
+            }
             (true, Some(h)) => format!("That spot belongs to {h}, so {h} changes although this line never mentions it."),
             (true, None) => "Nothing with a name is stored there, so nothing looks wrong yet. In another program, something would be.".into(),
-            (false, Some(h)) => format!("That spot belongs to {h}, so this gets part of {h} instead."),
+            (false, Some(h)) if h.starts_with("the ") => format!("That spot holds {h}, and that is what this gets."),
+            (false, Some(h)) => format!("That spot belongs to {h}, and that is what this gets."),
             (false, None) => "This gets whatever happens to be lying there.".into(),
         };
         let kind = if off < 0 { "before-start" } else { "past-end" };
