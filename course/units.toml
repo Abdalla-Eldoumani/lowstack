@@ -20,7 +20,7 @@ lessons = ["frames", "static", "recursion", "function-pointers", "heap", "dangli
 id = "numbers"
 title = "Numbers are bits"
 intro = "How to switch a single bit, what happens when a number does not fit, why 0.1 is not quite a tenth, and in which order bytes are kept."
-lessons = ["bits", "fields", "small-numbers", "fractions", "byte-order"]
+lessons = ["bits", "fields", "small-numbers", "fractions", "fixed-point", "byte-order"]
 
 [[unit]]
 id = "assembly"
@@ -32,7 +32,7 @@ lessons = ["registers", "load-store", "branches", "walk-array", "calls", "keep-p
 id = "hardware"
 title = "Lights and buttons"
 intro = "A board with eight LEDs and four buttons. Turning one on is nothing more than a store to the right address."
-lessons = ["blink", "button", "bounce", "two-things"]
+lessons = ["blink", "button", "bounce", "two-things", "state-machine"]
 
 [[unit]]
 id = "attack"
@@ -51,3 +51,21 @@ id = "finding"
 title = "Finding things fast"
 intro = "Count what a program has to do, and then make it do less. Halving, sorting into drawers, trees, and the memory that is close by."
 lessons = ["count-work", "binary-search", "hash-table", "tree", "cache"]
+
+[[unit]]
+id = "messages"
+title = "Talking to another computer"
+intro = "Bytes on a wire have no types, no borders and no guarantee to arrive. This is how programs understand each other all the same."
+lessons = ["packing", "ring-buffer", "framing", "checksum", "lost"]
+
+[[unit]]
+id = "machines"
+title = "Programs that run programs"
+intro = "Compilers, interpreters and processors look like magic from outside. Write a small one of each."
+lessons = ["tokens", "calculator", "small-processor", "decode"]
+
+[[unit]]
+id = "steady"
+title = "Keeping things where they should be"
+intro = "A heater, a cart on a rail, and a sensor that trembles. What your program does changes what it measures next."
+lessons = ["noisy", "thermostat", "stopping"]
