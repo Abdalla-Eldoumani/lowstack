@@ -1,8 +1,9 @@
 //! What a screen needs to draw one moment of a run, in the program's own names.
 
 use crate::findings::{count, Finding};
+use crate::float::show_real;
 use crate::grade::show_call;
-use crate::isa::{Fmt, RA, REGS, SP};
+use crate::isa::{any_reg, Op, F, RA, SP};
 use crate::machine::{End, Obj, Run};
 use crate::program::*;
 use crate::types::Ty;
@@ -127,6 +128,9 @@ pub enum PointState {
 pub struct RegView {
     pub name: &'static str,
     pub value: u32,
+    /// The number with a fraction that a floating-point register holds.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub real: Option<String>,
     /// False for what was left in it before the program began.
     pub set: bool,
     /// For ra: the line that `ret` goes back to.
@@ -274,16 +278,20 @@ impl Run {
                 Var { line: made, ..self.var(format!("h{i}"), self.block_name(i), &ty, b.start, false, &changed, k) }
             })
             .collect();
-        let regs = (0..32u8)
-            .map(|r| RegView {
-                name: REGS[r as usize],
-                value: self.reg(r),
-                set: self.holds(r, k),
-                note: self.way_back(r),
-                changed: regs.contains(&r),
-                points: self
-                    .points(self.reg(r), self.reg_obj(r), k, None)
-                    .filter(|p| p.state != PointState::Null && p.state != PointState::Wild),
+        let fractions = !c && self.p.ins.iter().any(|i| i.writes() >= F);
+        let regs = (0..if fractions { F + 32 } else { F })
+            .map(|r| {
+                let whole = r < F;
+                RegView {
+                    name: any_reg(r),
+                    value: if whole { self.reg(r) } else { 0 },
+                    real: (!whole).then(|| self.show_freg(r - F)),
+                    set: self.holds(r, k),
+                    note: self.way_back(r),
+                    changed: regs.contains(&r),
+                    points: (whole.then(|| self.points(self.reg(r), self.reg_obj(r), k, None)).flatten())
+                        .filter(|p| p.state != PointState::Null && p.state != PointState::Wild),
+                }
             })
             .collect();
         let stack = if c { vec![] } else { self.stack_words(&changed, k) };
@@ -316,15 +324,15 @@ impl Run {
 
     /// Whether a register holds something the program can rely on. sp and ra do from the start.
     pub(crate) fn holds(&self, r: u8, k: usize) -> bool {
-        r == SP || r == RA && self.reg(r) != 0 || self.flow.wrote(r, k)
+        r == 0 || r == SP || r == RA && self.reg(r) != 0 || self.flow.wrote(r, k)
     }
 
     /// Where `ret` would go right now, if `r` is the register it uses.
     pub(crate) fn way_back(&self, r: u8) -> Option<String> {
-        let v = self.reg(r);
-        if r != RA || v == 0 {
+        if r != RA || self.reg(r) == 0 {
             return None;
         }
+        let v = self.reg(r);
         if v == self.p.exit_at {
             return Some("the end".into());
         }
@@ -382,7 +390,8 @@ impl Run {
         Var { id, name, ty: ty.show(&self.p.structs), addr, size, cells, more, text, param, line: None }
     }
 
-    fn shown_text(&self, addr: u32, n: u32) -> Option<String> {
+    /// The text in some bytes, in quotes, if they hold one and nothing else.
+    pub(crate) fn shown_text(&self, addr: u32, n: u32) -> Option<String> {
         let bytes: Vec<u8> = (0..n).map(|i| self.peek(addr + i, 1) as u8).take_while(|c| *c != 0).collect();
         let ended = (bytes.len() as u32) < n && self.is_set(addr, bytes.len() as u32 + 1);
         (ended && bytes.iter().all(|c| (32..127).contains(c) || *c == b'\n' || *c == b'\t'))
@@ -409,7 +418,21 @@ impl Run {
             }
             Ty::Struct(i) => {
                 for f in &self.p.structs[*i].fields {
-                    self.cells(&f.ty, format!("{path}.{}", f.name), addr + f.off, out, more, changed, k);
+                    let (addr, size) = (addr + f.off, f.ty.size(&self.p.structs));
+                    let blank = (0..size).all(|b| !self.is_set(addr + b, 1));
+                    let text = if blank { Some(String::new()) } else { self.shown_text(addr, size) };
+                    match text.filter(|_| is_text(&f.ty) && out.len() < MOST_CELLS) {
+                        Some(value) => out.push(Cell {
+                            path: f.of(&path),
+                            addr,
+                            size,
+                            value,
+                            set: !blank,
+                            changed: changed(addr, size),
+                            points: None,
+                        }),
+                        None => self.cells(&f.ty, f.of(&path), addr, out, more, changed, k),
+                    }
                 }
             }
             _ if out.len() >= MOST_CELLS => *more += 1,
@@ -434,8 +457,10 @@ impl Run {
 
     /// The value at an address as its type reads it.
     pub fn show(&self, ty: &Ty, addr: u32) -> String {
-        let v = self.peek(addr, ty.size(&self.p.structs).min(4));
-        show_value(ty, v)
+        match ty {
+            Ty::Double => show_real(f64::from_bits(self.peek_wide(addr)), false),
+            _ => show_value(ty, self.peek(addr, ty.size(&self.p.structs).min(4))),
+        }
     }
 
     /// What a pointer with this value leads to. The start of a struct is also the start of its first
@@ -524,7 +549,7 @@ impl Run {
 
     /// Like `path`, but it stops at what a pointer of this type points to. One that says little about
     /// its target, such as `void *` or a register, means a whole struct.
-    fn path_to(&self, ty: &Ty, name: String, off: u32, want: Option<&Ty>) -> String {
+    pub(crate) fn path_to(&self, ty: &Ty, name: String, off: u32, want: Option<&Ty>) -> String {
         let here = match want {
             None | Some(Ty::Void | Ty::Char | Ty::UChar) => matches!(ty, Ty::Struct(_)),
             Some(w) => w == ty,
@@ -538,7 +563,7 @@ impl Run {
                 self.path_to(t, format!("{name}[{}]", off / s), off % s, want)
             }
             Ty::Struct(i) => match self.p.structs[*i].fields.iter().rev().find(|f| f.off <= off) {
-                Some(f) => self.path_to(&f.ty, format!("{name}.{}", f.name), off - f.off, want),
+                Some(f) => self.path_to(&f.ty, f.of(&name), off - f.off, want),
                 None => name,
             },
             _ => name,
@@ -569,7 +594,8 @@ impl Run {
     }
 
     fn block_name(&self, i: usize) -> String {
-        self.blocks[i].given.clone().unwrap_or_else(|| format!("block {}", i + 1))
+        let made = || self.blocks[..=i].iter().filter(|b| b.given.is_none()).count();
+        self.blocks[i].given.as_ref().map_or_else(|| format!("block {}", made()), |g| g.short.clone())
     }
 
     /// What a heap block holds.
@@ -602,10 +628,17 @@ impl Run {
         if let Some(t) = self.p.globals.iter().find_map(|g| hit(&g.ty, g.addr)) {
             return Some(t);
         }
-        // Linked structures: a block pointed to from inside another block.
+        // Linked structures and lists of pointers: a block pointed to from inside another block.
         for (j, b) in
             self.blocks.iter().enumerate().filter(|(j, b)| *j as u32 != i && b.freed.is_none_or(|f| f as usize >= k))
         {
+            if let Some(Some(t)) = self.kinds.get(j) {
+                let s = t.size(&self.p.structs).max(1);
+                if let Some(t) = (0..(b.size / s).min(64)).find_map(|n| hit(t, b.start + n * s)) {
+                    return Some(t);
+                }
+                continue;
+            }
             for s in (0..self.p.structs.len()).filter(|s| self.p.structs[*s].size == b.size) {
                 if let Some(t) = hit(&Ty::Struct(s), self.blocks[j].start) {
                     return Some(t);
@@ -613,6 +646,26 @@ impl Run {
             }
         }
         None
+    }
+
+    /// The same for what gets a line of its own over time. The text in a struct stays in one piece.
+    pub(crate) fn each_piece(&self, ty: &Ty, at: u32, f: &mut dyn FnMut(&Ty, u32)) {
+        match ty {
+            Ty::Array(t, n) => {
+                let s = t.size(&self.p.structs);
+                (0..(*n).min(64)).for_each(|i| self.each_piece(t, at + i * s, f));
+            }
+            Ty::Struct(i) => {
+                for m in &self.p.structs[*i].fields {
+                    if is_text(&m.ty) {
+                        f(&m.ty, at + m.off);
+                    } else {
+                        self.each_piece(&m.ty, at + m.off, f);
+                    }
+                }
+            }
+            _ => f(ty, at),
+        }
     }
 
     pub(crate) fn each_scalar(&self, ty: &Ty, at: u32, f: &mut dyn FnMut(&Ty, u32)) {
@@ -628,34 +681,45 @@ impl Run {
 
     /// Assembly has no variables on the stack, so it shows the words above sp.
     fn stack_words(&self, changed: &dyn Fn(u32, u32) -> bool, k: usize) -> Vec<Cell> {
-        let sp = self.reg(SP) & !3;
-        (sp.max(STACK)..STACK_TOP)
-            .step_by(4)
-            .take(MOST_CELLS)
-            .map(|a| {
-                let v = self.peek(a, 4);
-                Cell {
-                    path: self.stored_from(a, k).unwrap_or_default(),
-                    addr: a,
-                    size: 4,
-                    value: (v as i32).to_string(),
-                    set: self.is_set(a, 4),
-                    changed: changed(a, 4),
-                    points: self.points(v, self.peek_obj(a), k, None).filter(|p| p.state == PointState::Ok),
-                }
-            })
-            .collect()
+        let mut a = (self.reg(SP) & !3).max(STACK);
+        let mut out = vec![];
+        while a < STACK_TOP && out.len() < MOST_CELLS {
+            let from = self.stored_from(a, k);
+            // A double takes two words, and one of them may have held the same bits before.
+            let both = [from, self.stored_from(a + 4, k)].into_iter().flatten().max();
+            let v = self.peek(a, 4);
+            let (from, size, value) = match (both, from) {
+                (Some((_, 8, _)), _) if a.is_multiple_of(8) => (both, 8, self.show(&Ty::Double, a)),
+                (_, Some((_, 4, F..))) => (from, 4, self.show(&Ty::Float, a)),
+                _ => (from, 4, (v as i32).to_string()),
+            };
+            out.push(Cell {
+                path: from.map_or(String::new(), |s| any_reg(s.2).into()),
+                addr: a,
+                size,
+                value,
+                set: self.is_set(a, size),
+                changed: changed(a, size),
+                points: self.points(v, self.peek_obj(a), k, None).filter(|p| p.state == PointState::Ok),
+            });
+            a += size;
+        }
+        out
     }
 
-    /// The register a stack word was stored from.
-    fn stored_from(&self, addr: u32, k: usize) -> Option<String> {
+    /// When a stack word was stored, how many bytes were stored with it, and from which register.
+    fn stored_from(&self, addr: u32, k: usize) -> Option<(usize, u32, u8)> {
         let at = (0..k).rev().find(|i| self.changes(*i).1.contains(&addr))?;
-        let pc = self.steps[at].pc;
-        let ins = self.p.ins.get(((pc - TEXT) / 4) as usize)?;
-        (ins.fmt() == Fmt::Store).then(|| REGS[ins.rs2 as usize].to_string())
+        let ins = self.p.ins.get(((self.steps[at].pc - TEXT) / 4) as usize).filter(|i| i.stores())?;
+        Some((at, if ins.op == Op::Fsd { 8 } else { 4 }, ins.reads()[1]))
     }
 
     // ---- over time
+}
+
+/// An array of characters, which is a text most of the time.
+pub(crate) fn is_text(ty: &Ty) -> bool {
+    matches!(ty, Ty::Array(t, n) if **t == Ty::Char && *n > 1)
 }
 
 pub fn show_value(ty: &Ty, v: u32) -> String {
@@ -672,6 +736,7 @@ pub fn show_value(ty: &Ty, v: u32) -> String {
         Ty::Short => (v as i16).to_string(),
         Ty::UShort => (v as u16).to_string(),
         Ty::UInt => v.to_string(),
+        Ty::Float => show_real(f32::from_bits(v) as f64, true),
         Ty::Ptr(_) => format!("{v:#06x}"),
         _ => (v as i32).to_string(),
     }
