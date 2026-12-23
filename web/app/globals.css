@@ -298,6 +298,7 @@ button:disabled {
 
 .quiet {
   min-height: 2.75rem;
+  margin-inline: -0.4rem;
   padding: 0.3rem 0.4rem;
   border: 0;
   background: none;
