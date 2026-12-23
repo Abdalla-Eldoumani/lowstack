@@ -218,11 +218,6 @@ pub const IDEAS: &[Idea] = &[
         says: "The branch is taken when its test fails.",
         truth: "beq jumps when the two are equal, and blt jumps when the first is smaller. When the test fails, the next line runs.",
     },
-    Idea {
-        id: "count-is-last-index",
-        says: "An array of 4 ends at a[4].",
-        truth: "Four elements are numbered 0 to 3. a[4] is one past the end, and belongs to something else.",
-    },
 ];
 
 pub fn idea(id: &str) -> Option<&'static Idea> {
