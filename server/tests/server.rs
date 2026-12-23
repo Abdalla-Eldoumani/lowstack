@@ -1,122 +1,14 @@
 //! The server as a browser meets it: requests go in, and nothing else is touched.
 
+mod world;
+
 use axum::body::Body;
 use axum::http::{header, Method, Request, StatusCode};
-use axum::Router;
 use http_body_util::BodyExt;
-use lowstack_server::app::{router, App};
-use lowstack_server::auth::seal;
-use lowstack_server::db::Db;
-use lowstack_server::limits::Workers;
+use lowstack_server::app::router;
 use serde_json::{json, Value};
-use std::sync::Arc;
 use tower::ServiceExt;
-
-/// One visitor with a cookie of their own.
-#[derive(Clone)]
-struct Visitor {
-    app: Router,
-    cookie: String,
-}
-
-impl Visitor {
-    async fn raw(
-        &self,
-        method: Method,
-        path: &str,
-        body: Option<Value>,
-    ) -> (StatusCode, axum::http::HeaderMap, String) {
-        let mut r = Request::builder().method(method).uri(format!("/api{path}")).header("host", "lowstack.test");
-        if !self.cookie.is_empty() {
-            r = r.header(header::COOKIE, &self.cookie);
-        }
-        let body = match body {
-            Some(v) => {
-                r = r.header(header::CONTENT_TYPE, "application/json");
-                Body::from(v.to_string())
-            }
-            None => Body::empty(),
-        };
-        let answer = self.app.clone().oneshot(r.body(body).unwrap()).await.unwrap();
-        let (status, headers) = (answer.status(), answer.headers().clone());
-        let bytes = answer.into_body().collect().await.unwrap().to_bytes();
-        (status, headers, String::from_utf8_lossy(&bytes).into_owned())
-    }
-    async fn send(&self, method: Method, path: &str, body: Value) -> (StatusCode, Value) {
-        let (status, _, text) = self.raw(method, path, (!body.is_null()).then_some(body)).await;
-        (status, serde_json::from_str(&text).unwrap_or(Value::String(text)))
-    }
-    async fn get(&self, path: &str) -> (StatusCode, Value) {
-        self.send(Method::GET, path, Value::Null).await
-    }
-    async fn post(&self, path: &str, body: Value) -> (StatusCode, Value) {
-        self.send(Method::POST, path, body).await
-    }
-    /// For steps that have to work before the interesting part begins.
-    async fn does(&self, path: &str, body: Value) -> Value {
-        let (status, v) = self.post(path, body).await;
-        assert_eq!(status, StatusCode::OK, "{path}: {v}");
-        v
-    }
-}
-
-struct World {
-    app: App,
-    router: Router,
-}
-
-async fn world() -> World {
-    let mut app = App {
-        db: Db::open(None).unwrap(),
-        workers: Workers::new(2),
-        limiter: Arc::default(),
-        nobody: "".into(),
-        secure: true,
-        proxy: false,
-    };
-    app.nobody = seal(&app, "a password of nobody".into()).await.unwrap().into();
-    World { router: router(app.clone(), None), app }
-}
-
-impl World {
-    fn stranger(&self) -> Visitor {
-        Visitor { app: self.router.clone(), cookie: String::new() }
-    }
-    async fn person(&self, name: &str) -> Visitor {
-        let mut v = self.stranger();
-        let body = json!({ "email": format!("{name}@example.ca"), "name": name, "password": "correct horse battery" });
-        let (status, headers, text) = v.raw(Method::POST, "/register", Some(body)).await;
-        assert_eq!(status, StatusCode::OK, "{text}");
-        let cookie = headers[header::SET_COOKIE].to_str().unwrap();
-        v.cookie = cookie.split(';').next().unwrap().to_string();
-        v
-    }
-}
-
-const DOUBLE: &str = "#include <stdio.h>\nint main(void) {\n    int n;\n    scanf(\"%d\", &n);\n    int twice = n * 2;\n    int *p = &twice;\n    *p = *p + 0;\n    printf(\"%d\\n\", twice);\n    return 0;\n}\n";
-const TRIPLE: &str = "#include <stdio.h>\nint main(void) {\n    int n;\n    scanf(\"%d\", &n);\n    printf(\"%d\\n\", n * 3);\n    return 0;\n}\n";
-
-/// A class with one instructor, one student, and one assignment with a hidden check.
-async fn class(w: &World) -> (Visitor, Visitor, String, String) {
-    let teacher = w.person("teacher").await;
-    let made = teacher.does("/classes", json!({ "name": "Systems", "term": "Winter 2027" })).await;
-    let student = w.person("student").await;
-    let joined = student.does("/classes/join", json!({ "code": made["code"].as_str().unwrap().to_lowercase() })).await;
-    assert_eq!(joined["id"], made["id"]);
-    let class = made["id"].as_str().unwrap().to_string();
-    let a = teacher
-        .does(
-            &format!("/classes/{class}/assignments"),
-            json!({
-                "title": "Twice, please", "text": "Read a number and print it doubled.", "start": "", "due": 4_000_000_000i64, "hidden": [1],
-                "exercise": { "lang": "c", "inputs": { "stdin": "21" }, "checks": [
-                    { "name": "21 gives 42", "kind": "prints", "stdin": "21", "text": "42" },
-                    { "name": "a negative number", "kind": "prints", "stdin": "-4", "text": "-8" },
-                    { "name": "nothing goes wrong", "kind": "clean" } ] } }),
-        )
-        .await;
-    (teacher, student, class, a["id"].as_str().unwrap().to_string())
-}
+use world::*;
 
 #[tokio::test]
 async fn accounts() {
@@ -314,13 +206,6 @@ async fn a_program_that_never_ends_costs_little() {
     let r = student.does(&format!("/assignments/{a}/submissions"), json!({ "source": busy })).await;
     assert_eq!(r["report"]["passed"], false);
     assert!(began.elapsed().as_secs() < 20, "{:?}", began.elapsed());
-}
-
-/// Hands in, opens the check, and gives back its code.
-async fn ready(teacher: &Visitor, student: &Visitor, a: &str) -> String {
-    student.does(&format!("/assignments/{a}/submissions"), json!({ "source": DOUBLE })).await;
-    let r = teacher.does(&format!("/assignments/{a}/check"), json!({ "minutes": 5, "questions": 3 })).await;
-    r["code"].as_str().unwrap().to_string()
 }
 
 #[tokio::test]
@@ -526,4 +411,40 @@ async fn a_second_instructor() {
     assert_eq!(student.get(&format!("/assignments/{a}/grades.csv")).await.0, StatusCode::OK);
     let own = format!("/classes/{class}/people/{}", id(true));
     assert_eq!(teacher.send(Method::PUT, &own, json!({ "teaches": false })).await.0, StatusCode::CONFLICT);
+}
+
+#[tokio::test]
+async fn the_site_and_what_it_is_sent_with() {
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("site");
+    std::fs::create_dir_all(dir.join("_next/static")).unwrap();
+    for (file, text) in [("index.html", "home"), ("404.html", "lost"), ("_next/static/a1b2.js", "1")] {
+        std::fs::write(dir.join(file), text).unwrap();
+    }
+    let mut w = world().await;
+    let mut ask = async |secure: bool, path: &str| {
+        w.app.secure = secure;
+        let r = Request::get(path).body(Body::empty()).unwrap();
+        let r = router(w.app.clone(), Some(dir.clone())).oneshot(r).await.unwrap();
+        let (status, headers) = (r.status(), r.headers().clone());
+        let text = r.into_body().collect().await.unwrap().to_bytes();
+        (status, headers, String::from_utf8(text.to_vec()).unwrap())
+    };
+
+    let (status, headers, text) = ask(true, "/").await;
+    assert_eq!((status, text.as_str()), (StatusCode::OK, "home"));
+    assert_eq!(headers["cache-control"], "no-cache");
+    assert_eq!(headers["x-content-type-options"], "nosniff");
+    assert_eq!(headers["cross-origin-opener-policy"], "same-origin");
+    assert_eq!(headers["referrer-policy"], "strict-origin-when-cross-origin");
+    assert!(headers["content-security-policy"].to_str().unwrap().contains("frame-ancestors 'none'"));
+    assert!(headers.contains_key("strict-transport-security"));
+    assert!(!ask(false, "/").await.1.contains_key("strict-transport-security"), "not on one's own machine");
+
+    let kept = ask(true, "/_next/static/a1b2.js").await.1["cache-control"].clone();
+    assert!(kept.to_str().unwrap().contains("immutable"));
+    let (status, headers, text) = ask(true, "/_next/static/gone.js").await;
+    assert_eq!((status, text.as_str()), (StatusCode::NOT_FOUND, "lost"));
+    assert!(!headers.contains_key("cache-control"), "something missing now may be there tomorrow: {headers:?}");
+    let (status, headers, _) = ask(true, "/api/nothing").await;
+    assert_eq!((status, &headers["cache-control"]), (StatusCode::NOT_FOUND, &"no-store".parse().unwrap()));
 }
