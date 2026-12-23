@@ -21,6 +21,8 @@
   line-height: 1.62;
 }
 .editor :global(.cm-content) {
+  /* An empty editor should look like a place to write in, and not like a line. */
+  min-height: 13rem;
   padding-block: var(--s3);
   caret-color: var(--ink);
 }
