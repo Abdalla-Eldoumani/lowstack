@@ -1,0 +1,36 @@
+.plain {
+  display: grid;
+  gap: var(--s5);
+  padding-block: var(--s7) var(--s8);
+}
+.plain h1 {
+  font-size: clamp(2rem, 1.3rem + 2.6vw, 3.2rem);
+}
+.door {
+  display: grid;
+  gap: var(--s2);
+}
+.door label {
+  font-weight: 700;
+}
+.door > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3);
+}
+.door input {
+  width: 11rem;
+  font-size: 1.5rem;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.door p {
+  color: var(--bad);
+  font-weight: 650;
+}
+.soon {
+  padding: 0.1rem 0.4rem;
+  background: #ffe98a;
+  color: #000000;
+}
