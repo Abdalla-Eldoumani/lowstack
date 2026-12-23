@@ -15,7 +15,13 @@ for (const lesson of course.lessons) {
         case 'read':
           break
         case 'predict': {
-          const { form, answer } = step.question
+          const { form, answer, step: now } = step.question
+          const table = page.getByText('As a table')
+          if (await table.count()) {
+            await table.click()
+            // A question is open, so the table ends where the run stands.
+            expect(await page.locator('details tbody tr').count()).toBeLessThanOrEqual(now + 1)
+          }
           if (form === 'choice') await page.getByRole('radio', { name: answer, exact: true }).check()
           else await page.locator('main form input').fill(form === 'line' ? answer.replace('line ', '') : answer)
           await press('Check my answer')
