@@ -1,0 +1,138 @@
+id = "conditions"
+title = "Three questions C does not ask"
+minutes = 9
+can = "spot a condition that is always true, and say which branch of an `if` really runs."
+ideas = ["equals-asks", "between", "every-else-runs"]
+after = ["one-line-at-a-time"]
+
+[programs]
+stores = '''
+#include <stdio.h>
+
+int main(void) {
+    int lives = 3;
+    if (lives = 0) {
+        printf("game over\n");
+    }
+    printf("lives: %d\n", lives);
+    return 0;
+}
+'''
+range = '''
+#include <stdio.h>
+
+int main(void) {
+    int age = 45;
+    int teen = 12 < age < 20;
+    printf("%d\n", teen);
+    return 0;
+}
+'''
+grade = '''
+#include <stdio.h>
+
+int main(void) {
+    int score = 91;
+    int points = 0;
+    if (score >= 50) {
+        points = points + 1;
+    } else if (score >= 70) {
+        points = points + 10;
+    } else if (score >= 90) {
+        points = points + 100;
+    }
+    printf("%d\n", points);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "predict"
+title = "Three lives left"
+text = "Nobody has lost a life yet. What does the last line print?"
+program = "stores"
+ask = { kind = "prints", line = 8 }
+note = "And `game over` was never printed either, because the 0 that went into `lives` is also the answer to the question, and 0 means no. With `lives = 3` it would have said yes every time."
+
+[[step]]
+kind = "read"
+title = "Anything but zero is a yes"
+text = '''
+An `if` does not need a comparison. It takes any number, and every number except 0 counts as a yes.
+
+A comparison is just a way to get one. `lives == 0` gives 1 when it is true and 0 when it is not. And `lives = 0` gives a number too, namely the one it has just stored.
+
+So both of these are fine as far as C is concerned, and only one is a question. Compilers warn about the other one. Our editor marks it, and so does GCC when you give it `-Wall`.
+'''
+
+[[step]]
+kind = "predict"
+title = "A teenager of 45"
+text = "In mathematics you would write it exactly like this."
+program = "range"
+ask = { kind = "value", line = 5 }
+
+[[step]]
+kind = "predict"
+title = "A good score"
+text = "A score of 91 passes all three tests. What does this print?"
+program = "grade"
+ask = { kind = "prints", line = 13 }
+
+[[step]]
+kind = "watch"
+title = "The first yes wins"
+text = '''
+Follow the line numbers. After the first test that is true, the rest of the chain is skipped, however true it is.
+'''
+program = "grade"
+until = { line = 13 }
+notice = "Lines 8 and 10 never ran. In a chain of `else if`, the order is part of the meaning. The test that lets the fewest through has to come first."
+
+[[step]]
+kind = "write"
+title = "What does the ticket cost?"
+text = '''
+Write `price`. Children under 6 travel free. From 6 to 17 a ticket costs 2. From 65 on it costs 3. Everybody else pays 5.
+
+An age below 0 or above 130 is a mistake, and then the answer is -1.
+'''
+start = '''
+int price(int age) {
+    if (0 <= age <= 130) {
+        return 5;
+    }
+    return -1;
+}
+'''
+solution = '''
+int price(int age) {
+    if (age < 0 || age > 130) {
+        return -1;
+    } else if (age < 6) {
+        return 0;
+    } else if (age < 18) {
+        return 2;
+    } else if (age >= 65) {
+        return 3;
+    }
+    return 5;
+}
+'''
+hints = [
+    "Get rid of the mistakes first: `age < 0 || age > 130`. After that you never have to think about them again.",
+    "Go up from the youngest. When the test for under 6 has failed, you know the age is at least 6, so `age < 18` is all that is left to ask.",
+]
+note = "Notice that no test had to name both ends of a range. The branches above have already ruled out the other end."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "A child of 5 travels free", kind = "returns", call = { name = "price", args = [5] }, value = 0 },
+    { name = "At 6 it costs 2", kind = "returns", call = { name = "price", args = [6] }, value = 2 },
+    { name = "At 17 it still does", kind = "returns", call = { name = "price", args = [17] }, value = 2 },
+    { name = "At 18 it costs 5", kind = "returns", call = { name = "price", args = [18] }, value = 5 },
+    { name = "At 65 it costs 3", kind = "returns", call = { name = "price", args = [65] }, value = 3 },
+    { name = "An age of -4 is a mistake", kind = "returns", call = { name = "price", args = [-4] }, value = -1 },
+    { name = "So is 131", kind = "returns", call = { name = "price", args = [131] }, value = -1 },
+]
