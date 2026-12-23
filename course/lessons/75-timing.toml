@@ -1,0 +1,112 @@
+id = "timing"
+title = "The clock gives it away"
+minutes = 11
+can = "compare a secret in a way that tells nobody how close they were."
+after = ["same-text", "count-work"]
+
+[programs]
+early = '''
+#include <stdio.h>
+
+int looked;
+
+int same(char *guess, char *secret) {
+    looked = 0;
+    for (int i = 0; i < 6; i++) {
+        looked++;
+        if (guess[i] != secret[i]) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+int main(void) {
+    same("aaaaaa", "monkey");
+    printf("%d\n", looked);
+    same("maaaaa", "monkey");
+    printf("%d\n", looked);
+    same("moaaaa", "monkey");
+    printf("%d\n", looked);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "No, says the door"
+text = '''
+A door has a keypad and a secret of six letters. If you guess wrong, it says no. It never says what was wrong.
+
+There are 308 million ways to choose six letters. If you could try one every second, day and night, it would take you nearly ten years.
+
+But suppose you have a very good stopwatch.
+'''
+
+[[step]]
+kind = "watch"
+title = "How long does no take?"
+text = "This is how most people would compare two texts. `looked` counts how many letters it had to look at before it knew the answer."
+program = "early"
+until = { line = 0 }
+notice = "One letter for the first guess, two for the second, three for the third. The more letters are right, the longer the no takes. So try all 26 for the first place and keep the slowest. Then the second place. That is 26 times 6 guesses, and you are in after less than three minutes."
+
+[[step]]
+kind = "read"
+title = "Through the internet as well?"
+text = '''
+One letter more takes less than a millionth of a second. You would think that nobody can measure that from far away.
+
+But you can ask a thousand times and take the average. In 2003 two researchers got the secret key out of a server in their building that way, over the network, just by measuring how long its answers took.
+
+So programs that deal with secrets must not stop early. They look at every letter each time, no matter what they have seen.
+'''
+
+[[step]]
+kind = "write"
+title = "Always the same"
+text = '''
+Write `same` so that every guess takes exactly the same number of instructions. It gives 1 if all six letters are the same, and 0 otherwise.
+
+An `if` in the loop is a problem, because one way through it is shorter than the other. `a ^ b` helps. It is 0 only if `a` and `b` are the same.
+'''
+start = '''
+int same(char *guess, char *secret) {
+    for (int i = 0; i < 6; i++) {
+        if (guess[i] != secret[i]) {
+            return 0;
+        }
+    }
+    return 1;
+}
+'''
+solution = '''
+int same(char *guess, char *secret) {
+    int different = 0;
+    for (int i = 0; i < 6; i++) {
+        different |= guess[i] ^ secret[i];
+    }
+    return different == 0;
+}
+'''
+hints = [
+    "Go through all six letters, and collect in one variable whether there was any difference.",
+    "Start with 0 and use `|=` with `guess[i] ^ secret[i]`. Once a bit is set, it stays set.",
+    "At the end, `different == 0` is the answer already. You need no `if` for it.",
+]
+note = "Every library for secrets has a function like this one, for example `CRYPTO_memcmp` in OpenSSL. Real passwords are not compared letter by letter at all, by the way. A good program stores only a kind of fingerprint of them. But keys and codes have to be compared, and this is how."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "The right one", kind = "returns", call = { name = "same", args = ["monkey", "monkey"] }, value = 1 },
+    { name = "Wrong at the start", kind = "returns", call = { name = "same", args = ["donkey", "monkey"] }, value = 0 },
+    { name = "Wrong at the end", kind = "returns", call = { name = "same", args = ["monkez", "monkey"] }, value = 0 },
+    { name = "Two mistakes do not cancel out", kind = "returns", call = { name = "same", args = ["nnnkey", "monkey"] }, value = 0 },
+    { name = "The stopwatch learns nothing", kind = "even", calls = [{ name = "same", args = ["aaaaaa", "monkey"] }, { name = "same", args = ["maaaaa", "monkey"] }, { name = "same", args = ["monkez", "monkey"] }, { name = "same", args = ["monkey", "monkey"] }] },
+]
+
+[[source]]
+fact = "A server's secret key was found over a local network by measuring how long its answers took."
+from = "D. Brumley and D. Boneh, Remote Timing Attacks are Practical, USENIX Security Symposium, 2003"
+url = "https://www.usenix.org/conference/12th-usenix-security-symposium/remote-timing-attacks-are-practical"
