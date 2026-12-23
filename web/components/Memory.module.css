@@ -95,6 +95,7 @@
   margin-left: -1.5px;
 }
 .cell small {
+  padding: 0 0.3rem;
   color: var(--soft);
   font-size: 0.76rem;
   font-variation-settings:
