@@ -2,6 +2,7 @@ id = "pointer-steps"
 title = "p + 1 is not the next address"
 minutes = 8
 can = "work out where a pointer lands after arithmetic, and read a loop that walks with a pointer instead of an index."
+ideas = ["one-byte-step"]
 after = ["arrays"]
 
 [programs]
