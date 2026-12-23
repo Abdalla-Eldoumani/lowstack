@@ -57,8 +57,8 @@ export default function Page() {
           <li>
             <h3>You open the check in the lab</h3>
             <p>
-              You write a code of five letters on the board. Each student gets three questions about their own program and has a few
-              minutes. Nobody else has the same ones.
+              You write a code of five letters on the board. Each student gets up to eight questions about their own program and has about
+              eight minutes. You decide how many of both.
             </p>
           </li>
           <li>
