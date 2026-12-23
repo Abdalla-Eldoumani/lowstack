@@ -1,0 +1,78 @@
+id = "databases"
+title = "Databases and storage"
+short = "The place where everything is kept, and found again in a thousandth of a second."
+picture = [
+    "................",
+    "....eeeeeeee....",
+    "..eeeeeeeeeeee..",
+    "..eeeeeeeeeeee..",
+    "..66eeeeeeee66..",
+    "..eee666666eee..",
+    "..eeeeeeeeeeee..",
+    "..eeeeeeeeeeee..",
+    "..66eeeeeeee66..",
+    "..eee666666eee..",
+    "..eeeeeeeeeeee..",
+    "..eeeeeeeeeeee..",
+    "..66eeeeeeee66..",
+    "..eee666666eee..",
+    "....eeeeeeee....",
+    "................",
+]
+what = '''
+You build the programs that other programs trust with their data. A database finds one row among a billion. It lets thousands of people write at the same time. And when the power comes back after a cut, everything it promised to keep is still there.
+'''
+day = [
+    "Find out why a question that took a millisecond yesterday takes a minute today.",
+    "Kill the database on purpose, a thousand times, and check after each time that nothing is missing.",
+    "Decide what stays in memory and what has to go to the disk.",
+    "Think about what happens if two people change the same thing in the same moment.",
+]
+honest = '''
+C++ is named most often, 40 times in 73 postings, then Rust with 32 and Java with 24. Python is hardly there at all. Our lessons are in C, and what you learn about memory carries over to the first two. Threads and many computers at once are not in our lessons, and they matter a great deal here.
+'''
+
+[[stages]]
+title = "Find it fast"
+why = "A database is above all a way of not having to look at everything. The same few ideas are in every one of them."
+lessons = ["count-work", "binary-search", "merge", "hash-table", "tree"]
+build = "Take a text file with a million lines and write a program that finds any line by its first word without reading the whole file. Measure it against `grep`."
+
+[[stages]]
+title = "How it lies there"
+why = "Memory and disks hand out whole blocks. 23 of the 73 name storage engines, B-trees or the log, and all of those are about putting the right things into the same block."
+lessons = ["structs", "byte-order", "packing", "squeeze", "pool", "cache", "matrix"]
+elsewhere = [
+    { topic = "Build a small copy of SQLite in C, step by step, free", source = "Connor Stack, Let's Build a Simple Database", url = "https://cstack.github.io/db_tutorial/" },
+]
+build = "Your own table on the disk, in pages of 4,096 bytes. Insert, find, delete, and start again with everything still there."
+
+[[stages]]
+title = "Never lose anything"
+why = "28 of the 73 ask about transactions or consistency, which is the promise that a change happens completely or not at all."
+lessons = ["append-log", "checksum"]
+elsewhere = [
+    { topic = "Every step that SQLite takes so that a power cut does no harm", source = "SQLite, Atomic Commit In SQLite", url = "https://sqlite.org/atomiccommit.html" },
+]
+build = "Kill your table with `kill -9` at a random moment, start it again, and compare. Do it a thousand times with a script. It will surprise you."
+
+[[stages]]
+title = "A real one, from the inside"
+why = "30 of the 73 are about how a question in SQL becomes a plan, 24 want threads and locks, and 45 want experience with several computers that work as one."
+elsewhere = [
+    { topic = "The whole subject in one course, with lectures on YouTube", source = "Carnegie Mellon, 15-445 Intro to Database Systems", url = "https://15445.courses.cs.cmu.edu/fall2025/" },
+    { topic = "The database that its students finish, in C++", source = "BusTub", url = "https://github.com/cmu-db/bustub" },
+]
+build = "The first two projects of that course. Do not put your solutions on the internet, because the course asks you not to. Write about what you learned instead."
+
+[asked]
+postings = 73
+companies = 35
+canada = 8
+counted = "2026-12-23"
+reading = "Three languages share this field, and all of them are compiled. What the postings really ask about is the same everywhere: several computers, transactions, and how a question turns into a plan."
+skills = [["Distributed systems", 45], ["C++", 40], ["Rust", 32], ["Planning a query", 30], ["Transactions or consistency", 28], ["Java", 24], ["Threads and locks", 24], ["Storage engines or B-trees", 23], ["C", 22], ["Go", 22]]
+common = [["C", 22], ["C++", 40], ["Python", 6], ["Rust", 32], ["Linux", 17], ["Assembly", 0]]
+seen = [
+    { title = "Intern, AI Storage Systems Engineering", company = "Samsung Semiconductor", place = "San Jose", url = "https://job-boards.greenhouse.io/samsungsemiconductor/jobs/8221383003" },
+]
