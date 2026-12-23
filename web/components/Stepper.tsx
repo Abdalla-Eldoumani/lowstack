@@ -1,12 +1,12 @@
 'use client'
 
-import type { Machine } from '@/lib/engine'
+import type { Look } from '@/lib/engine'
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from './Icon'
 import css from './Stepper.module.css'
 
 interface Props {
-  machine: Machine
+  machine: Look
   step: number
   go: (step: number) => void
   /** Bounds of a step in a lesson. The rest of the run is still there, only not reached. */
