@@ -1,0 +1,196 @@
+id = "tree"
+title = "Left is smaller"
+minutes = 13
+can = "keep things sorted in a tree, and say when that goes wrong."
+after = ["lists", "recursion", "binary-search"]
+
+[programs]
+grow = '''
+#include <stdio.h>
+#include <stdlib.h>
+
+struct node {
+    int value;
+    struct node *left;
+    struct node *right;
+};
+
+struct node *put(struct node *t, int value) {
+    if (t == NULL) {
+        t = calloc(1, sizeof(struct node));
+        t->value = value;
+    } else if (value < t->value) {
+        t->left = put(t->left, value);
+    } else {
+        t->right = put(t->right, value);
+    }
+    return t;
+}
+
+void show(struct node *t) {
+    if (t != NULL) {
+        show(t->left);
+        printf("%d ", t->value);
+        show(t->right);
+    }
+}
+
+int main(void) {
+    struct node *tree = NULL;
+    int values[5] = {40, 20, 60, 10, 30};
+    for (int i = 0; i < 5; i++) {
+        tree = put(tree, values[i]);
+    }
+    show(tree);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "watch"
+title = "Five numbers grow a tree"
+text = '''
+A sorted array is quick to search and slow to add to, because everything behind the new number has to move. A list is the other way round. A tree is a bit of both.
+
+Every block has two arrows. Whatever is smaller goes to the left, the rest to the right. Run it until all five are in.
+'''
+program = "grow"
+until = { line = 36 }
+notice = "To find 30, you go left at 40, right at 20, and you are there. With every step you leave one half of the tree behind, just as in the sorted array."
+
+[[step]]
+kind = "predict"
+title = "In which order?"
+text = "They went in as 40, 20, 60, 10, 30. `show` first deals with everything on the left, then with the number itself, then with the right. This is about the second number it prints."
+program = "grow"
+ask = { kind = "prints", line = 25, time = 2 }
+
+[[step]]
+kind = "read"
+title = "When a tree is a list"
+text = '''
+Now imagine that the numbers arrive as 10, 20, 30, 40, 60. Each is larger than all the ones before, so each goes to the right of the last one. The tree is one long branch, and searching it is as slow as searching a list.
+
+In practice things often arrive sorted, or nearly so. So the trees in real systems straighten themselves out while they grow. Linux keeps the memory areas of every process in one, and databases use trees whose blocks are as large as a page on the disk and have hundreds of arrows instead of two.
+'''
+
+[[step]]
+kind = "write"
+title = "How high is it, and clean up"
+text = '''
+Two functions are missing. `height` gives the number of blocks on the longest way down, and 0 for an empty tree. `drop` frees all of them.
+'''
+start = '''
+#include <stdio.h>
+#include <stdlib.h>
+
+struct node {
+    int value;
+    struct node *left;
+    struct node *right;
+};
+
+struct node *put(struct node *t, int value) {
+    if (t == NULL) {
+        t = calloc(1, sizeof(struct node));
+        t->value = value;
+    } else if (value < t->value) {
+        t->left = put(t->left, value);
+    } else {
+        t->right = put(t->right, value);
+    }
+    return t;
+}
+
+int height(struct node *t) {
+    return 0;
+}
+
+void drop(struct node *t) {
+}
+
+int main(void) {
+    int mixed[7] = {40, 20, 60, 10, 30, 50, 70};
+    int sorted[7] = {10, 20, 30, 40, 50, 60, 70};
+    struct node *a = NULL, *b = NULL;
+    for (int i = 0; i < 7; i++) {
+        a = put(a, mixed[i]);
+        b = put(b, sorted[i]);
+    }
+    printf("%d %d\n", height(a), height(b));
+    drop(a);
+    drop(b);
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+#include <stdlib.h>
+
+struct node {
+    int value;
+    struct node *left;
+    struct node *right;
+};
+
+struct node *put(struct node *t, int value) {
+    if (t == NULL) {
+        t = calloc(1, sizeof(struct node));
+        t->value = value;
+    } else if (value < t->value) {
+        t->left = put(t->left, value);
+    } else {
+        t->right = put(t->right, value);
+    }
+    return t;
+}
+
+int height(struct node *t) {
+    if (t == NULL) {
+        return 0;
+    }
+    int left = height(t->left);
+    int right = height(t->right);
+    return 1 + (left > right ? left : right);
+}
+
+void drop(struct node *t) {
+    if (t != NULL) {
+        drop(t->left);
+        drop(t->right);
+        free(t);
+    }
+}
+
+int main(void) {
+    int mixed[7] = {40, 20, 60, 10, 30, 50, 70};
+    int sorted[7] = {10, 20, 30, 40, 50, 60, 70};
+    struct node *a = NULL, *b = NULL;
+    for (int i = 0; i < 7; i++) {
+        a = put(a, mixed[i]);
+        b = put(b, sorted[i]);
+    }
+    printf("%d %d\n", height(a), height(b));
+    drop(a);
+    drop(b);
+    return 0;
+}
+'''
+hints = [
+    "Let the tree do the work. The height is 1 for this block, plus the height of the higher of its two sides.",
+    "An empty tree has height 0. That is where the calls stop.",
+    "`drop` has to free both sides before it frees the block itself. Afterwards nobody would know where they are.",
+]
+note = "The same seven numbers, and one tree is 3 high while the other is 7. With a million of them it would be about 20 against a million."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "3 for the mixed numbers, 7 for the sorted ones", kind = "prints", text = "3 7" },
+    { name = "All 14 blocks are given back", kind = "clean" },
+]
+
+[[source]]
+fact = "Linux keeps the memory areas of a process in a maple tree, a kind of B-tree made for modern processors."
+from = "Linux kernel documentation, Maple Tree"
+url = "https://docs.kernel.org/core-api/maple_tree.html"
