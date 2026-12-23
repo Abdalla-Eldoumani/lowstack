@@ -56,7 +56,7 @@ function Row({ v, func, wire, bits }: { v: Variable; func: string; wire: WireOf;
     <tr className={many ? css.wide : undefined}>
       <td className={css.addr}>{v.addr < 0 ? '' : hex(v.addr)}</td>
       <th scope="row" className={css.name} style={{ '--wire': colour(wire(func, v.name)) } as React.CSSProperties}>
-        <span>{v.name}</span>
+        <span>{v.name || <span className="unseen">no name</span>}</span>
         {v.line && <small>line {v.line}</small>}
       </th>
       <td>
@@ -77,7 +77,14 @@ function Row({ v, func, wire, bits }: { v: Variable; func: string; wire: WireOf;
   )
 }
 
-function Group({ title, note, vars, func, wire, bits }: {
+function Group({
+  title,
+  note,
+  vars,
+  func,
+  wire,
+  bits,
+}: {
   title: string
   note?: string
   vars: Variable[]
@@ -163,8 +170,7 @@ function useTraces(box: React.RefObject<HTMLDivElement | null>, state: State): D
         }
       })
       const edge = Math.max(0, ...cells.map((c) => c.right))
-      const lead = (c: (typeof cells)[number]) =>
-        cells.find((t) => t.at === c.to && !c.past) ?? cells.find((t) => t.end === c.to && c.past)
+      const lead = (c: (typeof cells)[number]) => cells.find((t) => t.at === c.to && !c.past) ?? cells.find((t) => t.end === c.to && c.past)
       // Short lines run closest to the boxes, so that the long ones go around them.
       const pointers = cells
         .filter((c) => c.to && lead(c) && lead(c) !== c)
@@ -232,7 +238,16 @@ const register = (r: Register): Variable => ({
   param: false,
 })
 
-const word = (c: Cell): Variable => ({ id: `s${c.addr}`, name: c.path, ty: '', addr: c.addr, size: 4, cells: [{ ...c, path: '' }], more: 0, param: false })
+const word = (c: Cell): Variable => ({
+  id: `s${c.addr}`,
+  name: c.path,
+  ty: '',
+  addr: c.addr,
+  size: 4,
+  cells: [{ ...c, path: '' }],
+  more: 0,
+  param: false,
+})
 
 /** Memory as boxes: one group per running call, the newest at the bottom, where the addresses are lowest. */
 export function Memory({ machine, step, wire, bits }: Props) {
@@ -246,7 +261,9 @@ export function Memory({ machine, step, wire, bits }: Props) {
       <div className={css.memory} ref={box} style={{ minWidth: size[0] }}>
         <Group title="Registers" note="inside the processor" vars={used.map(register)} func="" wire={wire} bits={bits} />
         {state.globals.length > 0 && <Group title="Data" note="in memory" vars={state.globals} func="" wire={wire} bits={bits} />}
-        {state.stack.length > 0 && <Group title="Stack" note="in memory, from sp upwards" vars={[...state.stack].reverse().map(word)} func="" wire={wire} />}
+        {state.stack.length > 0 && (
+          <Group title="Stack" note="in memory, from sp upwards" vars={[...state.stack].reverse().map(word)} func="" wire={wire} />
+        )}
         <Traces traces={traces} size={size} />
       </div>
     )
