@@ -234,6 +234,44 @@ async fn classes_are_closed_to_everybody_else() {
 }
 
 #[tokio::test]
+async fn an_assignment_can_be_changed_and_taken_into_the_next_term() {
+    let w = world().await;
+    let (teacher, student, class, a) = class(&w).await;
+    ready(&teacher, &student, &a).await;
+
+    let path = format!("/assignments/{a}");
+    let later = json!({ "title": "Twice", "text": "One week more.", "due": 4_000_600_000i64 });
+    assert_eq!(student.send(Method::PUT, &path, later.clone()).await.0, StatusCode::NOT_FOUND);
+    let empty = json!({ "title": " ", "text": "x", "due": null });
+    assert_eq!(teacher.send(Method::PUT, &path, empty).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(teacher.send(Method::PUT, &path, later).await.0, StatusCode::OK);
+    let (_, seen) = student.get(&path).await;
+    assert_eq!((&seen["title"], &seen["text"]), (&json!("Twice"), &json!("One week more.")));
+    assert_eq!(seen["due"], 4_000_600_000i64);
+    assert_eq!(seen["mine"]["source"], DOUBLE, "what was handed in stays");
+
+    let next = teacher.does("/classes", json!({ "name": "Systems", "term": "Fall 2027" })).await;
+    let copy = format!("/classes/{}/assignments/copy", next["id"].as_str().unwrap());
+    assert_eq!(student.post(&copy, json!({ "from": class })).await.0, StatusCode::NOT_FOUND);
+    let other = w.person("other").await;
+    let hers = other.does("/classes", json!({ "name": "Networks", "term": "Fall 2027" })).await;
+    let into = format!("/classes/{}/assignments/copy", hers["id"].as_str().unwrap());
+    assert_eq!(
+        other.post(&into, json!({ "from": class })).await.0,
+        StatusCode::NOT_FOUND,
+        "not from a stranger's class"
+    );
+
+    assert_eq!(teacher.does(&copy, json!({ "from": class })).await["copied"], 1);
+    let (_, now) = teacher.get(&format!("/classes/{}", next["id"].as_str().unwrap())).await;
+    let new = &now["assignments"][0];
+    assert_eq!((&new["title"], &new["due"], &new["handedIn"]), (&json!("Twice"), &Value::Null, &json!(0)));
+    let (_, new) = teacher.get(&format!("/assignments/{}", new["id"].as_str().unwrap())).await;
+    assert_eq!((&new["hidden"], new["exercise"]["checks"].as_array().unwrap().len()), (&json!([1]), 3));
+    assert!(new["check"].is_null(), "and no lab check is open");
+}
+
+#[tokio::test]
 async fn programs_are_graded_here() {
     let w = world().await;
     let (teacher, student, _, a) = class(&w).await;
