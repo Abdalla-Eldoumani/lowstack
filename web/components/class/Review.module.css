@@ -18,8 +18,8 @@
   font-weight: 700;
   line-height: 1.4;
 }
-.review q {
-  font-weight: 700;
+.idea {
+  margin-block: var(--s3);
 }
 .right > svg {
   color: var(--good);
