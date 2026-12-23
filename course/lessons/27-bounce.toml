@@ -1,0 +1,119 @@
+id = "bounce"
+title = "Real buttons lie"
+minutes = 9
+can = "explain contact bounce, and read a button in a way that is not fooled by it."
+after = ["button"]
+
+[programs]
+fooled = '''
+#include <stdio.h>
+#include "board.h"
+
+int main(void) {
+    int presses = 0;
+    int before = 0;
+    while (MILLIS < 60) {
+        int now = BUTTONS & 1;
+        if (now && !before) {
+            presses++;
+        }
+        before = now;
+        sleep_ms(1);
+    }
+    printf("%d\n", presses);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "Metal on metal"
+text = '''
+A button is two pieces of metal. When they hit each other they do not stop dead. They bounce, like a ball that is dropped on the floor, and each bounce opens the contact for a moment.
+
+You will never see or hear it. But a program that looks a thousand times a second does.
+
+An engineer called Jack Ganssle once took 18 different switches and pressed each of them 300 times. On average they bounced for about 1.6 thousandths of a second. One of them, "a nice red pushbutton", once took 157.
+'''
+
+[[step]]
+kind = "watch"
+title = "One press, once more"
+text = '''
+This is the careful version from the last lesson, which counts only the moments of change. The button is pressed once, at 20 ms, and it bounces for 5 ms. How many presses are counted?
+'''
+program = "fooled"
+until = { line = 0 }
+inputs = { events = [{ ms = 20, buttons = 1 }, { ms = 21, buttons = 0 }, { ms = 23, buttons = 1 }, { ms = 24, buttons = 0 }, { ms = 25, buttons = 1 }] }
+notice = "Three presses from one finger. The program is correct, and the button really did open and close three times. It is the world that is untidy."
+
+[[step]]
+kind = "write"
+title = "The lamp again, with a real button"
+text = '''
+Make the lamp from the last lesson work with a button that bounces for up to 10 ms.
+
+When something changes, do not believe it straight away. Wait until the bouncing must be over, look again, and only then decide.
+'''
+start = '''
+#include "board.h"
+
+int main(void) {
+    int before = 0;
+    while (1) {
+        int now = BUTTONS & 1;
+        if (now && !before) {
+            LEDS = LEDS ^ 1;
+        }
+        before = now;
+        sleep_ms(1);
+    }
+}
+'''
+solution = '''
+#include "board.h"
+
+int main(void) {
+    int before = 0;
+    while (1) {
+        int now = BUTTONS & 1;
+        if (now != before) {
+            sleep_ms(20);
+            now = BUTTONS & 1;
+        }
+        if (now && !before) {
+            LEDS = LEDS ^ 1;
+        }
+        before = now;
+        sleep_ms(1);
+    }
+}
+'''
+hints = [
+    "The bouncing happens when the button is pressed and again when it is let go. Both are changes: `now != before`.",
+    "After a change, `sleep_ms(20)` and read `BUTTONS` once more into `now`. By then it has settled.",
+    "The rest of the loop can stay exactly as it is.",
+]
+note = "Why 20 milliseconds? It is longer than nearly every button bounces, and shorter than anybody can notice. A good part of engineering is finding numbers like that."
+
+[step.exercise]
+lang = "c"
+millis = 1000
+inputs = { events = [
+    { ms = 100, buttons = 1 }, { ms = 102, buttons = 0 }, { ms = 103, buttons = 1 }, { ms = 106, buttons = 0 }, { ms = 108, buttons = 1 },
+    { ms = 300, buttons = 0 }, { ms = 301, buttons = 1 }, { ms = 304, buttons = 0 },
+    { ms = 500, buttons = 1 }, { ms = 504, buttons = 0 }, { ms = 505, buttons = 1 },
+    { ms = 700, buttons = 0 }, { ms = 702, buttons = 1 }, { ms = 703, buttons = 0 }, { ms = 705, buttons = 1 }, { ms = 709, buttons = 0 },
+] }
+checks = [
+    { name = "Off until the first press", kind = "leds", at = [[95, 0]] },
+    { name = "One press, one change", kind = "leds", at = [[150, 1], [290, 1]] },
+    { name = "Letting go changes nothing", kind = "leds", at = [[350, 1], [490, 1]] },
+    { name = "The second press switches it off", kind = "leds", at = [[560, 0], [690, 0]] },
+    { name = "And it stays off", kind = "leds", at = [[760, 0], [950, 0]] },
+]
+
+[[source]]
+fact = "18 switches, 300 presses each, 1557 microseconds of bouncing on average, and one red button with 157 milliseconds."
+from = "J. G. Ganssle, A Guide to Debouncing, 2004 to 2008"
+url = "https://www.ganssle.com/debouncing.htm"
