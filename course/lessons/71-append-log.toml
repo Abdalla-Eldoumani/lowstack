@@ -2,6 +2,7 @@ id = "append-log"
 title = "Write it down first"
 minutes = 14
 can = "change several numbers on a disk so that a power cut at any moment does no harm."
+terms = ["write-ahead log", "transactions", "crash recovery", "databases", "atomic"]
 after = ["structs", "pointers"]
 
 [programs]
