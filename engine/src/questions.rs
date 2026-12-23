@@ -191,7 +191,7 @@ impl Run {
     /// The question an author asked for.
     pub fn ask(&mut self, a: &Ask) -> Option<Question> {
         let kind = a.kind?;
-        if matches!(kind, Kind::Size | Kind::Times) {
+        if kind == Kind::Size {
             return self.make(kind, self.occurrences(a.line).first().copied().unwrap_or(0), &a.name);
         }
         let all = self.occurrences(a.line);
