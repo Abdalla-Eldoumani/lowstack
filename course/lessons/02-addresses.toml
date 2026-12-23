@@ -47,7 +47,7 @@ title = "Ask for the address"
 text = '''
 `&age` means "where `age` is", and `sizeof age` means "how many boxes it takes".
 
-Run it to the end and compare what it prints with the addresses in the memory panel.
+Run it to the end and compare what it prints with the addresses in memory, below.
 '''
 program = "two"
 until = { line = 0 }
@@ -69,7 +69,7 @@ title = "Move in next door"
 text = '''
 Add a third variable, an `int` called `extra`, and print its address with `%p` on a line of its own.
 
-Then look at the memory panel. Did the compiler put it where you expected?
+Then look at the memory. Did the compiler put it where you expected?
 '''
 start = '''
 #include <stdio.h>
