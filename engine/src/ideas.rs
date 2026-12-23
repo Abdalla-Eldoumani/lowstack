@@ -131,7 +131,7 @@ pub const IDEAS: &[Idea] = &[
     Idea {
         id: "never-wraps",
         says: "A number that is too big still fits.",
-        truth: "A `char` has 8 bits and a `short` has 16. Whatever does not fit is cut off at the top, and the rest is what you get.",
+        truth: "A `char` has 8 bits, a `short` has 16 and an `unsigned int` has 32. Whatever does not fit is cut off at the top, and the rest is what you get.",
     },
     Idea {
         id: "minus-is-small",
