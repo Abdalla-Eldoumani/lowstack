@@ -2,7 +2,12 @@
 node_modules
 /web/.next
 /web/out
+/web/generated
 /web/public/engine
+/web/next-env.d.ts
+/web/test-results
+/web/playwright-report
+*.tsbuildinfo
 *.db
 *.db-shm
 *.db-wal
