@@ -1,17 +1,17 @@
 'use client'
 
 import { Editor } from '@/components/Editor'
-import { ending, Findings } from '@/components/Findings'
+import { ending, Findings, noted } from '@/components/Findings'
 import { LiveBoard } from '@/components/LiveBoard'
 import { Quiz } from '@/components/Quiz'
 import { Moment, Timeline } from '@/components/Views'
 import type { Lang } from '@/lib/engine'
 import { save, useSaved } from '@/lib/progress'
-import { pack, unpack } from '@/lib/share'
+import { pack, type Shared, unpack } from '@/lib/share'
 import { useEngine, useRun } from '@/lib/useMachine'
 import { usePlay } from '@/lib/usePlay'
 import { useWhenReady } from '@/lib/useWhenReady'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import css from './Workshop.module.css'
 
 export interface Example {
@@ -43,6 +43,9 @@ const looks = (source: string): Lang | null =>
       ? 'asm'
       : null
 
+/** The words of a command line. Quotes keep several of them together. */
+const split = (line: string) => [...line.matchAll(/"([^"]*)"?|\S+/g)].map((m) => m[1] ?? m[0])
+
 /** Any program, on the machine. */
 export function Workshop({ examples }: { examples: Example[] }) {
   const { ready, failed, retry } = useEngine()
@@ -50,22 +53,26 @@ export function Workshop({ examples }: { examples: Example[] }) {
   const lang: Lang = kept['own/lang'] === 'asm' ? 'asm' : 'c'
   const source = kept[`own/${lang}`] ?? (lang === 'c' ? FIRST : (examples.find((x) => x.lang === lang)?.source ?? ''))
   const [input, setInput] = useState('')
-  const [ran, setRan] = useState<{ source: string; lang: Lang; input: string; asked: number } | null>(null)
+  const [words, setWords] = useState('')
+  const [ran, setRan] = useState<(Shared & { asked: number }) | null>(null)
   const [quiz, setQuiz] = useState(0)
   const [covered, setCovered] = useState(false)
   const [copied, setCopied] = useState(false)
   const id = useId()
 
-  const { machine, problem, wire } = useRun(ready && ran !== null, ran?.source ?? '', ran?.lang ?? 'c', { stdin: ran?.input ?? '' })
+  const inputs = { stdin: ran?.input ?? '', args: split(ran?.words ?? '') }
+  const { machine, problem, wire } = useRun(ready && ran !== null, ran?.source ?? '', ran?.lang ?? 'c', inputs)
   const { step, go } = usePlay(0)
-  const fresh = ran?.source === source && ran.lang === lang && ran.input === input
+  const fresh = ran?.source === source && ran.lang === lang && ran.input === input && ran.words === words
   const change = (text: string, to = lang) => save((s) => ({ code: { ...s.code, [`own/${to}`]: text, 'own/lang': to } }))
 
   useEffect(() => {
     unpack(window.location.hash).then((shared) => {
       if (!shared) return
       change(shared.source, shared.lang)
-      setRan({ ...shared, input: '', asked: 0 })
+      setInput(shared.input)
+      setWords(shared.words)
+      setRan({ ...shared, asked: 0 })
       window.history.replaceState(null, '', window.location.pathname)
     })
     // Only when the page opens with a program in its address.
@@ -75,11 +82,11 @@ export function Workshop({ examples }: { examples: Example[] }) {
   const start = (as: Lang) => {
     setQuiz(0)
     go(0)
-    setRan({ source, lang: as, input, asked: Date.now() })
+    setRan({ source, lang: as, input, words, asked: Date.now() })
   }
   const run = useWhenReady(ready, () => start(lang))
   const copy = async () => {
-    const hash = await pack({ lang, source })
+    const hash = await pack({ lang, source, input, words })
     const link = `${window.location.origin}${window.location.pathname}#${hash}`
     try {
       await navigator.clipboard.writeText(link)
@@ -92,6 +99,8 @@ export function Workshop({ examples }: { examples: Example[] }) {
 
   const o = machine?.overview
   const end = o && ran && ending(o.end, ran.lang)
+  // Where the run itself went wrong, the machine has more to say than the compiler.
+  const notes = useMemo(() => machine?.warnings().filter((w) => !machine.overview.findings.some((f) => f.line === w.line)), [machine])
   const other = fresh && problem ? looks(source) : null
   return (
     <main id="main" className={css.main}>
@@ -141,6 +150,7 @@ export function Workshop({ examples }: { examples: Example[] }) {
           lang={lang}
           label="Your program"
           problem={fresh ? problem : null}
+          notes={fresh ? notes : undefined}
           scopes={fresh ? o?.scopes : undefined}
           wire={fresh ? wire : undefined}
           now={fresh && machine ? machine.state(step).line : 0}
@@ -150,6 +160,20 @@ export function Workshop({ examples }: { examples: Example[] }) {
           <div className={css.input}>
             <label htmlFor={id}>What it gets when it asks for input</label>
             <textarea id={id} className="field machine" rows={2} value={input} onChange={(e) => setInput(e.target.value)} />
+          </div>
+        )}
+        {lang === 'c' && /\bmain\s*\(\s*int\b/.test(source) && (
+          <div className={css.input}>
+            <label htmlFor={`${id}w`}>What stands after its name on the command line</label>
+            <input
+              id={`${id}w`}
+              className="field machine"
+              value={words}
+              onChange={(e) => setWords(e.target.value)}
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+            />
           </div>
         )}
         <div className={css.keys}>
@@ -202,6 +226,7 @@ export function Workshop({ examples }: { examples: Example[] }) {
             {!fresh && <p className={css.old}>You have changed the program since this run.</p>}
             <Findings findings={o.findings} open={(f) => go(f.step)} />
             {end && <p>{end}</p>}
+            {fresh && notes && notes.length > 0 && <p>{noted(notes)}</p>}
             {o.board && <LiveBoard source={ran?.source ?? ''} lang={ran?.lang ?? 'c'} />}
             {quiz > 0 && <Quiz key={quiz} machine={machine} seed={quiz} look={go} cover={setCovered} />}
             {covered ? (
