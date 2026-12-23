@@ -7,9 +7,21 @@ import { Code } from '@/components/Code'
 import { Given } from '@/components/Given'
 import { Checks } from '@/components/lesson/Write'
 import { Rich } from '@/components/Rich'
-import { api, type AssignmentView, type GivenView, type Reviewed, said, type Student, useFetched, when } from '@/lib/api'
+import {
+  api,
+  type AssignmentView,
+  fromField,
+  type GivenView,
+  type Reviewed,
+  said,
+  type Student,
+  toField,
+  useFetched,
+  when,
+} from '@/lib/api'
 import type { Taught } from '@/lib/course'
 import type { Report } from '@/lib/engine'
+import { many } from '@/lib/words'
 import { Wide } from '@/components/Wide'
 import Link from 'next/link'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -19,6 +31,7 @@ import own from './assignment.module.css'
 export function ForInstructor({ a, again, taught }: { a: AssignmentView; again: () => void; taught: Taught[] }) {
   const [error, setError] = useState('')
   const [sure, setSure] = useState(false)
+  const [editing, setEditing] = useState(false)
   const [who, setWho] = useState<Student | null>(null)
   const students = a.students ?? []
   const handed = students.filter((s) => s.handedIn).length
@@ -146,9 +159,29 @@ export function ForInstructor({ a, again, taught }: { a: AssignmentView; again: 
 
       <section className={css.part}>
         <h2>The task</h2>
-        <div className="prose">
-          <Rich text={a.text} lang={a.exercise.lang} />
-        </div>
+        {editing ? (
+          <ChangeTask
+            a={a}
+            close={() => setEditing(false)}
+            save={(to) =>
+              act(api('PUT', `/assignments/${a.id}`, to), () => {
+                setEditing(false)
+                again()
+              })
+            }
+          />
+        ) : (
+          <>
+            <div className="prose">
+              <Rich text={a.text} lang={a.exercise.lang} />
+            </div>
+            <div>
+              <button type="button" className="key second small" onClick={() => setEditing(true)}>
+                Change the text or the date
+              </button>
+            </div>
+          </>
+        )}
         <ul>
           {a.exercise.checks.map((c, i) => (
             <li key={i}>
@@ -186,6 +219,53 @@ export function ForInstructor({ a, again, taught }: { a: AssignmentView; again: 
   )
 }
 
+type Words = Pick<AssignmentView, 'title' | 'text' | 'due'>
+
+/** The checks cannot be changed any more, because programs have been graded with them. */
+function ChangeTask({ a, close, save }: { a: AssignmentView; close: () => void; save: (to: Words) => void }) {
+  const id = useId()
+  const [title, setTitle] = useState(a.title)
+  const [text, setText] = useState(a.text)
+  const [due, setDue] = useState(toField(a.due))
+  return (
+    <form
+      className={css.form}
+      onSubmit={(e) => {
+        e.preventDefault()
+        save({ title, text, due: fromField(due) })
+      }}
+    >
+      <div>
+        <label htmlFor={`${id}t`}>Title</label>
+        <input id={`${id}t`} className="field" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={160} required />
+      </div>
+      <div>
+        <label htmlFor={`${id}d`}>What students have to do</label>
+        <textarea id={`${id}d`} className="field" rows={6} value={text} onChange={(e) => setText(e.target.value)} required />
+      </div>
+      <div>
+        <label htmlFor={`${id}u`}>Due (may be empty)</label>
+        <input
+          id={`${id}u`}
+          type="datetime-local"
+          className="field"
+          style={{ width: 'fit-content' }}
+          value={due}
+          onChange={(e) => setDue(e.target.value)}
+        />
+      </div>
+      <div className={css.row}>
+        <button type="submit" className="key small">
+          Save
+        </button>
+        <button type="button" className="quiet" onClick={close}>
+          Leave it as it was
+        </button>
+      </div>
+    </form>
+  )
+}
+
 function CheckSwitch({ a, act }: { a: AssignmentView; act: (p: Promise<unknown>) => void }) {
   const id = useId()
   const open = a.check?.open
@@ -196,8 +276,8 @@ function CheckSwitch({ a, act }: { a: AssignmentView; act: (p: Promise<unknown>)
           <div style={{ maxWidth: '34rem' }}>
             <h2>The lab check is open</h2>
             <p style={{ color: 'inherit' }}>
-              Write this code on the board. {a.check?.questions} questions, {a.check?.minutes} minutes for each student from when they
-              begin.
+              Write this code on the board. {many(a.check?.questions ?? 0, 'question')}, {many(a.check?.minutes ?? 0, 'minute')} for each
+              student from when they begin.
               {a.check?.longer ? ` More for ${a.check.longer} of them.` : ''}
             </p>
           </div>
