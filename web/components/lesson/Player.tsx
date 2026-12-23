@@ -96,7 +96,14 @@ export function Player({ lesson, next }: { lesson: Lesson; next: Outline | null 
   )
 }
 
-function OneStep({ lesson, at, step, shared, done, answered }: {
+function OneStep({
+  lesson,
+  at,
+  step,
+  shared,
+  done,
+  answered,
+}: {
   lesson: Lesson
   at: number
   step: Step
@@ -139,7 +146,13 @@ function OneStep({ lesson, at, step, shared, done, answered }: {
   }
 }
 
-function Read({ step, program, run, shared, done }: {
+function Read({
+  step,
+  program,
+  run,
+  shared,
+  done,
+}: {
   step: Extract<Step, { kind: 'read' }>
   program: string
   run: ReturnType<typeof useRun>
