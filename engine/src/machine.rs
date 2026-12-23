@@ -187,6 +187,8 @@ pub struct Run {
     pub steps: Vec<Step>,
     pub frames: Vec<Frame>,
     pub blocks: Vec<Block>,
+    /// What each block holds, told by the first pointer that kept its address.
+    pub(crate) kinds: Vec<Option<Ty>>,
     pub parts: Vec<Part>,
     pub findings: Vec<Finding>,
     pub out: Vec<u8>,
@@ -249,6 +251,7 @@ impl Run {
             steps: vec![],
             frames: vec![],
             blocks: vec![],
+            kinds: vec![],
             parts: vec![],
             findings: vec![],
             out: vec![],
@@ -383,6 +386,28 @@ impl Run {
         self.at = self.steps.len() - 1;
         self.report_leaks();
         self.logged = vec![];
+        if self.keep_log && self.p.lang == Lang::C {
+            self.name_kinds();
+        }
+    }
+
+    /// Nobody tells malloc what the bytes are for, so it is looked up once, in the steps after each
+    /// call. A view that jumps to any step then shows the same block the same way.
+    fn name_kinds(&mut self) {
+        const MOST: usize = 200;
+        const PATIENCE: usize = 60;
+        let end = self.at;
+        let spans: Vec<_> = self.blocks.iter().take(MOST).map(|b| (b.born, b.freed)).collect();
+        for (i, (born, freed)) in spans.into_iter().enumerate() {
+            let from = born as usize + 1;
+            let to = freed.map_or(end, |f| f as usize).min(from + PATIENCE);
+            let kind = (from..=to).find_map(|k| {
+                self.seek(k);
+                self.kind_now(i as u32, k)
+            });
+            self.kinds.push(kind);
+        }
+        self.seek(end);
     }
 
     // ---- state

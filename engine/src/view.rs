@@ -83,6 +83,9 @@ pub struct Var {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
     pub param: bool,
+    /// The line of the malloc that made it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub line: Option<u32>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -257,8 +260,9 @@ impl Run {
             .map(|(i, b)| {
                 let ty = self.block_type(i as u32, k).unwrap_or(Ty::Int);
                 let n = b.size / ty.size(&self.p.structs).max(1);
-                let name = b.given.clone().unwrap_or_else(|| format!("line {}", b.line));
-                self.var(format!("h{i}"), name, &ty.array(n), b.start, false, &changed, k)
+                let ty = if n == 1 { ty } else { ty.array(n) };
+                let made = b.given.is_none().then_some(b.line);
+                Var { line: made, ..self.var(format!("h{i}"), self.block_name(i), &ty, b.start, false, &changed, k) }
             })
             .collect();
         let regs = (0..32u8)
@@ -347,7 +351,7 @@ impl Run {
             Ty::Array(t, n) if matches!(**t, Ty::Char) && *n > 1 => self.shown_text(addr, *n),
             _ => None,
         };
-        Var { id, name, ty: ty.show(&self.p.structs), addr, size, cells, more, text, param }
+        Var { id, name, ty: ty.show(&self.p.structs), addr, size, cells, more, text, param, line: None }
     }
 
     fn shown_text(&self, addr: u32, n: u32) -> Option<String> {
@@ -464,11 +468,14 @@ impl Run {
             }
             Obj::Block(i) => {
                 let name = self.name_of(o);
-                let ty = self.block_type(i, k).unwrap_or(Ty::Int);
-                let el = ty.size(&self.p.structs).max(1);
+                let ty = self.block_type(i, k);
+                let el = ty.as_ref().map_or(n, |t| t.size(&self.p.structs)).max(1);
                 let (item, off) = ((v - lo) / el, (v - lo) % el);
                 let field = match &ty {
-                    Ty::Struct(_) if off > 0 => self.path(&ty, String::new(), off).trim_start_matches('.').to_string(),
+                    Some(t @ Ty::Struct(_)) if off > 0 => {
+                        self.path(t, String::new(), off).trim_start_matches('.').to_string()
+                    }
+                    None if off > 0 => format!("byte {off}"),
                     _ => String::new(),
                 };
                 past(match (inside, n > el, field.is_empty()) {
@@ -492,8 +499,40 @@ impl Run {
         self.path(ty, name.to_string(), off)
     }
 
-    /// What a heap block holds, told by the type of a pointer to it.
+    /// What a pointer leads to, in few letters: `x`, `block 2`, `block 1[3]`.
+    pub(crate) fn short_name(&self, o: Obj, v: u32, k: usize) -> String {
+        match (o, self.extent(o)) {
+            (Obj::Block(i), Some((lo, n))) => {
+                let name = self.block_name(i as usize);
+                let ty = self.block_type(i, k);
+                let el = ty.as_ref().map_or(n, |t| t.size(&self.p.structs)).max(1);
+                if v < lo || v >= lo + n {
+                    return if v == lo + n { format!("past {name}") } else { format!("outside {name}") };
+                }
+                let item = if n > el { format!("[{}]", (v - lo) / el) } else { String::new() };
+                let field = match &ty {
+                    Some(t @ Ty::Struct(_)) if !(v - lo).is_multiple_of(el) => {
+                        self.path(t, String::new(), (v - lo) % el)
+                    }
+                    _ => String::new(),
+                };
+                format!("{name}{item}{field}")
+            }
+            _ => self.target_name(o, v, k),
+        }
+    }
+
+    fn block_name(&self, i: usize) -> String {
+        self.blocks[i].given.clone().unwrap_or_else(|| format!("block {}", i + 1))
+    }
+
+    /// What a heap block holds.
     fn block_type(&self, i: u32, k: usize) -> Option<Ty> {
+        self.kinds.get(i as usize).cloned().flatten().or_else(|| self.kind_now(i, k))
+    }
+
+    /// The type of a pointer that leads to a block right now.
+    pub(crate) fn kind_now(&self, i: u32, k: usize) -> Option<Ty> {
         let want = Obj::Block(i);
         let hit = |ty: &Ty, at: u32| -> Option<Ty> {
             let mut found = None;
