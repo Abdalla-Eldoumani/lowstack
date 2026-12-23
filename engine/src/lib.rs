@@ -7,7 +7,9 @@
 pub mod asm;
 pub mod ast;
 pub mod codegen;
+mod elsewhere;
 pub mod findings;
+pub mod float;
 mod flow;
 pub mod grade;
 pub mod ideas;
@@ -17,6 +19,7 @@ pub mod lexer;
 pub mod libc;
 pub mod library;
 pub mod machine;
+mod order;
 pub mod parser;
 pub mod program;
 pub mod questions;
@@ -57,9 +60,14 @@ pub enum Lang {
 
 /// Compile C or assemble RISC-V, ready to run.
 pub fn build(source: &str, lang: Lang) -> Result<program::Program, Problem> {
+    build_for(source, lang, &machine::Inputs::default())
+}
+
+/// The same for a run with these inputs. When they call a function, the program needs no main.
+pub fn build_for(source: &str, lang: Lang, inputs: &machine::Inputs) -> Result<program::Program, Problem> {
     match lang {
         Lang::C => {
-            let (unit, warnings) = parser::parse(source)?;
+            let (unit, warnings) = parser::parse(source, inputs.call.is_none() && inputs.trial.is_none())?;
             codegen::generate(source, unit, warnings)
         }
         Lang::Asm => asm::assemble_program(source).map_err(|p| match asm::foreign(source) {
