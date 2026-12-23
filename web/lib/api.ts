@@ -73,13 +73,6 @@ export function useFetched<T>(path: string | null): { data: T | null; error: Ref
   return { data, error, again: useCallback(() => setTries((n) => n + 1), []) }
 }
 
-/** A value from the address, after the page has woken up. Undefined means not known yet. */
-export function useParam(name: string): string | null | undefined {
-  const [value, setValue] = useState<string | null>()
-  useEffect(() => setValue(new URLSearchParams(window.location.search).get(name)), [name])
-  return value
-}
-
 export interface Me {
   user: { id: number; email: string; name: string }
   classes: { id: string; name: string; term: string; teaches: boolean; students: number }[]
