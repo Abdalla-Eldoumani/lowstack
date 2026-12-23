@@ -2,7 +2,7 @@
 
 use crate::app::App;
 use crate::auth::User;
-use crate::classes::{must_teach, teaches, tidy};
+use crate::classes::{minutes_for, must_teach, teaches, tidy};
 use crate::db::{name, now};
 use crate::error::Error;
 use axum::extract::{Path, State};
@@ -116,11 +116,14 @@ pub async fn show(State(app): State<App>, user: User, Path(id): Path<String>) ->
             let a = assignment(c, &id)?;
             let teacher = teaches(c, &a.class, user.id)?;
             let class: String = c.query_row("SELECT name FROM classes WHERE id = ?", [&a.class], |r| r.get(0))?;
-            let check: Option<(String, u32, u32, bool)> = c
+            let mut check: Option<(String, u32, u32, bool)> = c
                 .query_row("SELECT code, minutes, questions, open FROM checks WHERE assignment = ?", [&id], |r| {
                     Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
                 })
                 .optional()?;
+            if let (false, Some(k)) = (teacher, &mut check) {
+                k.1 = minutes_for(c, &a.class, user.id, k.1)?;
+            }
             let mut exercise = a.exercise.clone();
             if !teacher {
                 let mut n = 0;
@@ -155,6 +158,9 @@ pub async fn show(State(app): State<App>, user: User, Path(id): Path<String>) ->
                 out["hidden"] = json!(a.hidden);
                 if let Some((code, _, _, true)) = check {
                     out["check"]["code"] = code.into();
+                    out["check"]["longer"] = c
+                        .query_row("SELECT count(*) FROM members WHERE class = ? AND extra > 0", [&a.class], |r| r.get::<_, i64>(0))?
+                        .into();
                 }
                 out["students"] = crate::reports::students(c, &id, &a.class)?.into();
                 out["ideas"] = crate::reports::ideas(c, &id)?.into();
