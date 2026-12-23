@@ -56,13 +56,11 @@
 
 .hints {
   display: grid;
-  gap: var(--s2);
-  padding: 0;
-  list-style: none;
+  gap: var(--s3);
+  padding-left: 1.5rem;
 }
-.hints li {
-  padding-left: var(--s4);
-  border-left: 4px solid var(--ink);
+.hints li::marker {
+  font-weight: 800;
 }
 
 .end {
@@ -74,20 +72,11 @@
 .end h2 {
   font-size: clamp(1.9rem, 1.3rem + 2.4vw, 3rem);
 }
-.end h2:focus {
-  outline: none;
-}
 .tripped {
   display: grid;
   gap: var(--s4);
   padding: 0;
   list-style: none;
-}
-.tripped q {
-  font-weight: 700;
-  font-variation-settings:
-    'MONO' 0,
-    'CASL' 1;
 }
 .sources {
   padding-left: 1.1rem;
