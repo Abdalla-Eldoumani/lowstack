@@ -1,0 +1,115 @@
+id = "walk-text"
+title = "Reading and moving on"
+minutes = 9
+can = "read `*p++` without hesitating, and change a text while you walk along it."
+ideas = ["star-plus"]
+after = ["pointer-steps", "strings"]
+
+[programs]
+both = '''
+#include <stdio.h>
+
+int main(void) {
+    int a[3] = {10, 20, 30};
+    int *p = a;
+    int x = *p++;
+    printf("%d %d %d\n", x, *p, a[0]);
+    return 0;
+}
+'''
+length = '''
+#include <stdio.h>
+
+int length(const char *s) {
+    const char *p = s;
+    while (*p != 0) {
+        p++;
+    }
+    return p - s;
+}
+
+int main(void) {
+    printf("%d\n", length("cat"));
+    return 0;
+}
+'''
+
+[[step]]
+kind = "predict"
+title = "Two signs in a row"
+text = "Line 6 has a star and a `++`. One of them reads, and the other one moves something. What are the three numbers?"
+program = "both"
+ask = { kind = "prints", line = 7 }
+
+[[step]]
+kind = "read"
+title = "Which one comes first?"
+text = '''
+The `++` sits closer to `p`, so it belongs to `p`. And because it stands behind the name, you still get the old address, which the star then follows.
+
+- `*p++` reads the value and then moves the pointer on
+- `(*p)++` adds one to the value and leaves the pointer where it is
+- `*++p` moves first and then reads
+
+You will meet the first one everywhere. It is how C programs walk through text, through messages and through files, one byte after the other.
+'''
+
+[[step]]
+kind = "watch"
+title = "How long is a cat?"
+text = '''
+This function walks to the zero and then subtracts the two addresses. Run it, and watch the arrow of `p`.
+'''
+program = "length"
+until = { line = 8 }
+notice = "`p` stands on the zero, three letters after `s`. The difference between two pointers into the same array is a number of elements, and that is the length."
+
+[[step]]
+kind = "write"
+title = "No spaces, please"
+text = '''
+Write `squeeze`. It takes all the spaces out of a text, in the same memory. `"a b  c"` becomes `"abc"`.
+
+One pointer is enough to read. You need a second one that remembers where the next letter goes.
+'''
+start = '''
+void squeeze(char *s) {
+    char *to = s;
+    for (char *from = s; *from != 0; from++) {
+        *to++ = *from;
+    }
+}
+'''
+solution = '''
+void squeeze(char *s) {
+    char *to = s;
+    for (char *from = s; *from != 0; from++) {
+        if (*from != ' ') {
+            *to++ = *from;
+        }
+    }
+    *to = 0;
+}
+'''
+hints = [
+    "At the moment every letter is copied onto itself. Leave out the ones that are a space: `if (*from != ' ')`.",
+    "Then the text is shorter, but the old end is still there. Something is missing after the loop.",
+    "The new text needs its own zero, exactly where `to` is standing.",
+]
+note = "Reading and writing in the same array is safe here because `to` can never overtake `from`. If the text could get longer, it would be a different story."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "Spaces in the middle", kind = "leaves", call = { name = "squeeze", args = ["a b  c"] }, arg = 0, want = "abc" },
+    { name = "At the beginning and the end", kind = "leaves", call = { name = "squeeze", args = [" go "] }, arg = 0, want = "go" },
+    { name = "Nothing but spaces", kind = "leaves", call = { name = "squeeze", args = ["   "] }, arg = 0, want = "" },
+    { name = "No spaces at all", kind = "leaves", call = { name = "squeeze", args = ["done"] }, arg = 0, want = "done" },
+    { name = "Never outside the text", kind = "clean" },
+]
+
+[[step]]
+kind = "own"
+title = "About your own function"
+text = "Three questions about squeezing `a b  c`."
+count = 3
