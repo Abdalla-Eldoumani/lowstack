@@ -116,3 +116,41 @@ fn a_program_that_does_not_compile_gets_no_marks() {
     assert!(!r.passed && r.results.is_empty());
     assert_eq!(r.problem.map(|p| p.line), Some(1));
 }
+
+#[test]
+fn a_comparison_that_stops_early_takes_different_times() {
+    let checks = r#"[{"name": "even", "kind": "even", "calls": [
+        {"name": "same", "args": ["aaaa", "door"]}, {"name": "same", "args": ["doaa", "door"]}]}]"#;
+    let early = "int same(char *a, char *b) {
+        for (int i = 0; i < 4; i++) if (a[i] != b[i]) return 0;
+        return 1;
+    }";
+    let whole = "int same(char *a, char *b) {
+        int other = 0;
+        for (int i = 0; i < 4; i++) other |= a[i] ^ b[i];
+        return other == 0;
+    }";
+    let (passed, why) = details(early, checks).remove(0);
+    assert!(!passed && why.contains("takes"), "{why}");
+    assert!(details(whole, checks).remove(0).0);
+}
+
+#[test]
+fn a_sign_can_be_forbidden_and_a_counter_still_counts() {
+    let checks = r#"[{"name": "no plus", "kind": "avoids", "word": "+ - +="}]"#;
+    let count = "int main(void) { int a = 0; for (int i = 0; i < 3; i++) a |= 1 << i; return a; }";
+    assert!(details(count, checks).remove(0).0);
+    let (passed, why) = details("int main(void) { int a = 1; return a + 1; }", checks).remove(0);
+    assert!(!passed && why.contains('+'), "{why}");
+}
+
+#[test]
+fn a_board_that_never_rests_is_checked_to_the_end() {
+    let source = r#"#include "board.h"
+    int main(void) { while (1) LEDS = MILLIS / 1000 % 2; }"#;
+    let checks = r#"[{"name": "lights", "kind": "leds", "at": [[500, 0], [1500, 1], [4500, 0]]}]"#;
+    let mut ex = exercise(checks);
+    ex.millis = 5000;
+    let report = grade(source, &ex);
+    assert!(report.passed, "{:?}", report.results);
+}
