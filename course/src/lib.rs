@@ -15,6 +15,7 @@ pub struct Course {
     pub units: Vec<Unit>,
     pub lessons: Vec<Lesson>,
     pub drills: Vec<Drill>,
+    pub problems: Vec<Task>,
     pub sectors: Vec<Sector>,
 }
 
@@ -24,6 +25,9 @@ pub struct Unit {
     pub id: String,
     pub title: String,
     pub intro: String,
+    /// Everything else stands on it, so it comes first.
+    #[serde(default)]
+    pub ground: bool,
     pub lessons: Vec<String>,
 }
 
@@ -166,12 +170,30 @@ pub struct Drill {
     pub fill: BTreeMap<String, Vec<String>>,
 }
 
+/// A small thing to write that stands on its own.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Task {
+    pub id: String,
+    pub topic: String,
+    /// 1 is a few lines, 2 takes some thought, 3 takes a good idea.
+    pub level: u8,
+    pub title: String,
+    pub text: String,
+    pub start: String,
+    pub solution: String,
+    pub exercise: Exercise,
+    pub hints: Vec<String>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Sector {
     pub id: String,
     pub title: String,
     pub short: String,
+    /// 16 rows of 16 dots in the colours of the board's screen.
+    pub picture: Vec<String>,
     pub what: String,
     pub day: Vec<String>,
     pub stages: Vec<Stage>,
@@ -259,6 +281,11 @@ struct Drills {
     drill: Vec<Drill>,
 }
 
+#[derive(Deserialize)]
+struct Tasks {
+    problem: Vec<Task>,
+}
+
 pub fn load(root: &Path) -> (Course, Trouble) {
     let mut trouble = vec![];
     let units = match std::fs::read_to_string(root.join("units.toml"))
@@ -273,8 +300,10 @@ pub fn load(root: &Path) -> (Course, Trouble) {
     };
     let lessons: Vec<Lesson> = read_all(&root.join("lessons"), &mut trouble);
     let drills = read_all::<Drills>(&root.join("drills"), &mut trouble).into_iter().flat_map(|d| d.drill).collect();
+    let problems =
+        read_all::<Tasks>(&root.join("problems"), &mut trouble).into_iter().flat_map(|p| p.problem).collect();
     let sectors = read_all(&root.join("sectors"), &mut trouble);
-    (Course { units, lessons, drills, sectors }, trouble)
+    (Course { units, lessons, drills, problems, sectors }, trouble)
 }
 
 fn trimmed(code: &str) -> String {
@@ -343,16 +372,56 @@ impl Course {
             );
             t.extend(l.check().into_iter().map(|e| format!("{id}: {e}")));
         }
+        for (i, p) in self.problems.iter_mut().enumerate() {
+            let e = settle(&mut p.start, &mut p.solution, &mut p.exercise, &p.hints, false);
+            t.extend(e.into_iter().map(|e| format!("problem {} (number {}): {e}", p.id, i + 1)));
+        }
+        let mut names: Vec<_> = self.problems.iter().map(|p| &p.id).collect();
+        names.sort();
+        t.extend(names.windows(2).filter(|w| w[0] == w[1]).map(|w| format!("two problems are called {}", w[0])));
         for d in &self.drills {
             t.extend(d.check().into_iter().map(|e| format!("drill {}: {e}", d.id)));
         }
         for s in &self.sectors {
+            let dot = |c: char| c == '.' || c.is_ascii_hexdigit();
+            if s.picture.len() != 16 || !s.picture.iter().all(|r| r.len() == 16 && r.chars().all(dot)) {
+                t.push(format!("sector {}: the picture is not 16 by 16 dots", s.id));
+            }
             for l in s.stages.iter().flat_map(|g| &g.lessons).filter(|l| !ids.contains(l)) {
                 t.push(format!("sector {}: there is no lesson {l}", s.id));
             }
         }
         t
     }
+}
+
+/// Tidies something to write, and says what is wrong with it: its own solution has to pass, and
+/// what the student starts with must not, unless the task is only to try things.
+fn settle(start: &mut String, solution: &mut String, exercise: &mut Exercise, hints: &[String], open: bool) -> Trouble {
+    let mut t = vec![];
+    (*start, *solution) = (trimmed(start), trimmed(solution));
+    exercise.inputs.trial = exercise.first_call();
+    let good = grade(solution, exercise);
+    if let Some(p) = &good.problem {
+        t.push(format!("the solution does not build: line {}: {}", p.line, p.message));
+    }
+    for r in good.results.iter().filter(|r| !r.passed) {
+        t.push(format!("the solution fails {:?}: {}", r.name, r.detail));
+    }
+    let first = grade(start, exercise);
+    if let Some(p) = &first.problem {
+        t.push(format!("the starting code does not build: line {}: {}", p.line, p.message));
+    }
+    if first.passed && !open {
+        t.push("the starting code already passes".into());
+    }
+    if !first.passed && open {
+        t.push("the open task's starting code should pass".into());
+    }
+    if hints.is_empty() && !open {
+        t.push("it has no hints".into());
+    }
+    t
 }
 
 impl Lesson {
@@ -409,25 +478,7 @@ impl Lesson {
                     }
                 }
                 Step::Write { start, solution, exercise, hints, open, .. } => {
-                    (*start, *solution) = (trimmed(start), trimmed(solution));
-                    exercise.inputs.trial = exercise.first_call();
-                    let good = grade(solution, exercise);
-                    if let Some(p) = &good.problem {
-                        say(format!("the solution does not build: line {}: {}", p.line, p.message));
-                    }
-                    for r in good.results.iter().filter(|r| !r.passed) {
-                        say(format!("the solution fails {:?}: {}", r.name, r.detail));
-                    }
-                    if grade(start, exercise).passed != *open {
-                        say(if *open {
-                            "the open task's starting code should pass".into()
-                        } else {
-                            "the starting code already passes".to_string()
-                        });
-                    }
-                    if hints.is_empty() && !*open {
-                        say("it has no hints".into());
-                    }
+                    settle(start, solution, exercise, hints, *open).into_iter().for_each(&mut say);
                     last_solution = Some((solution.clone(), exercise.lang, exercise.inputs.clone()));
                 }
                 Step::Own { count, .. } => match &last_solution {
