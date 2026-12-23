@@ -1,5 +1,6 @@
 [[problem]]
 id = "how-many-ones"
+after = "bits"
 topic = "numbers"
 level = 1
 title = "How many are switched on?"
@@ -33,6 +34,7 @@ checks = [
 
 [[problem]]
 id = "a-power-of-two"
+after = "bits"
 topic = "numbers"
 level = 2
 title = "Exactly one bit"
@@ -67,6 +69,7 @@ checks = [
 
 [[problem]]
 id = "turn-the-bytes"
+after = "byte-order"
 topic = "numbers"
 level = 2
 title = "Turn the bytes around"
@@ -98,6 +101,7 @@ checks = [
 
 [[problem]]
 id = "colour-in-16-bits"
+after = "fields"
 topic = "numbers"
 level = 2
 title = "A colour in 16 bits"
@@ -131,6 +135,7 @@ checks = [
 
 [[problem]]
 id = "what-the-clock-says"
+after = "fields"
 topic = "numbers"
 level = 2
 title = "The way a clock keeps the time"
@@ -160,6 +165,7 @@ checks = [
 
 [[problem]]
 id = "the-middle-of-two"
+after = "small-numbers"
 topic = "numbers"
 level = 3
 title = "The middle of two large numbers"
@@ -190,6 +196,7 @@ checks = [
 
 [[problem]]
 id = "round-the-price"
+after = "fractions"
 topic = "numbers"
 level = 2
 title = "Round to the nearest nickel"
