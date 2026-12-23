@@ -2,7 +2,7 @@
 
 import { Given } from '@/components/Given'
 import type { Step } from '@/lib/course'
-import type { Exercise, Lang } from '@/lib/engine'
+import type { Exercise, Idea, Lang } from '@/lib/engine'
 import { useSaved } from '@/lib/progress'
 import { useRun } from '@/lib/useMachine'
 import { useMemo, useState } from 'react'
@@ -17,11 +17,12 @@ interface Props {
   lang: Lang
   ready: boolean
   focus: boolean
+  caught: (idea: Idea) => void
   done: () => void
 }
 
 /** Questions about the program somebody has just written. The same code gets the same questions. */
-export function Own({ step: s, task, lang, ready, focus, done }: Props) {
+export function Own({ step: s, task, lang, ready, focus, caught, done }: Props) {
   const source = useSaved().code[task.slot] ?? task.solution
   const [now, setNow] = useState(0)
   const run = useRun(ready, source, lang, task.exercise.inputs, task.exercise.millis ?? 0)
@@ -62,7 +63,11 @@ export function Own({ step: s, task, lang, ready, focus, done }: Props) {
       seed={seed + now}
       focus={focus || now > 0}
       onward={last ? 'Continue' : 'Next question'}
-      done={() => (last ? done() : setNow(now + 1))}
+      done={({ idea }) => {
+        if (idea) caught(idea)
+        if (last) done()
+        else setNow(now + 1)
+      }}
     />
   )
 }
