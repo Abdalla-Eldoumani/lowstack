@@ -34,7 +34,7 @@ title = "Watch it run"
 text = '''
 A program changes one thing, then the next, then the next. Nothing else is going on.
 
-Press **Step** to run one line. The panel beside the code shows what every variable holds at that moment, and the sentence under it says what just changed. You can also go back.
+Press **Step** to run one line. The sentence under the button says what it changed, and the boxes below show what every variable holds at that moment. You can also go back.
 '''
 program = "cups"
 until = { line = 0 }
