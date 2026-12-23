@@ -55,7 +55,7 @@ int power_of_two(unsigned int n) {
 '''
 hints = [
     "8 is 1000 and 7 is 0111. They have no bit in common. 12 is 1100 and 11 is 1011, and they do.",
-    "`==` comes before `&` in C, so put `n & (n - 1)` into parentheses.",
+    "`==` comes before `&` in C, so put `n & (n - 1)` in parentheses.",
 ]
 [problem.exercise]
 lang = "c"
