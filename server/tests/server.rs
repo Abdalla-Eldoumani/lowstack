@@ -286,6 +286,16 @@ async fn a_check_asks_about_the_student_s_own_program() {
         assert_eq!(now["n"], n, "{now}");
         let q = now["question"].as_object().unwrap();
         assert!(!q.contains_key("answer") && !q.contains_key("wrong") && !q.contains_key("why"), "{now}");
+        if let Some(p) = now["picture"].as_object() {
+            let step = p["step"].as_i64().unwrap();
+            let lanes = p["lanes"].as_array().unwrap();
+            assert!(
+                lanes.is_empty() || lanes.iter().any(|l| l["to"].as_i64().unwrap() > step),
+                "a row has a name only while its variable is there: {now}"
+            );
+            let changes = lanes.iter().flat_map(|l| l["changes"].as_array().unwrap());
+            assert!(changes.clone().all(|c| c[0].as_i64().unwrap() <= step), "and nobody sees what comes next: {now}");
+        }
         // Going back to the page changes nothing.
         assert_eq!(student.get(&format!("/sittings/{id}")).await.1["n"], n);
         let given = now["options"].get(0).cloned().unwrap_or(json!("1"));
