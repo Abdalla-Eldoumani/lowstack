@@ -14,7 +14,6 @@ const inText = (name: string) => (/^(Linux|Python|Rust|Go|C|C\+\+)$/.test(name) 
 export default function Page() {
   const { sectors } = course
   const first = sectors[0]
-  const all = sectors.reduce((n, s) => n + s.asked.postings, 0)
   return (
     <main id="main" className={`page ${css.main}`}>
       <header className={css.head}>
@@ -51,8 +50,8 @@ export default function Page() {
         <div className="prose">
           <h2 id="compare">What the four ask for</h2>
           <p>
-            We counted words in {all} job postings from public job boards on 22 December 2026. The numbers are the share of postings in each
-            field that name the skill.
+            We counted words in the job postings of 75 companies, taken from public job boards on 22 December 2026. The numbers are the
+            share of postings in each field that name the skill. A few postings belong to two fields and count in both.
           </p>
         </div>
         <Wide label="What each sector asks for">
