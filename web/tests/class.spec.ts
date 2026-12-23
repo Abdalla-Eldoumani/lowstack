@@ -1,5 +1,5 @@
 import type { Browser, Page } from '@playwright/test'
-import { accessible, expect, test, write } from './help'
+import { accessible, course, expect, test, write } from './help'
 
 const LARGEST = `#include <stdio.h>
 
@@ -252,4 +252,57 @@ test('somebody who comes to teach is asked to make a class', async ({ page }) =>
   await page.getByRole('button', { name: 'Make my account' }).click()
   await expect(page.getByRole('main').getByRole('heading', { level: 2 }).first()).toHaveText('Teach a class')
   await accessible(page)
+})
+
+test('tasks of ours can be given to a class, with a board or without', async ({ browser }) => {
+  const teacher = await person(browser, 'Nora Lindahl')
+  await teacher.getByLabel('Name of the course').fill('Embedded Systems')
+  await teacher.getByLabel('Term').fill('Winter 2028')
+  await teacher.getByRole('button', { name: 'Make the class' }).click()
+  const code = (await teacher.getByText(/^[A-Z0-9]{6}$/).textContent()) ?? ''
+  const back = teacher.url()
+  const student = await person(browser, 'Emil Novak')
+  await student.getByLabel('The code from your instructor').fill(code)
+  await student.getByRole('button', { name: 'Join' }).click()
+  await expect(student.getByRole('heading', { name: 'Embedded Systems' })).toBeVisible()
+  const home = student.url()
+
+  for (const id of ['magic-square', 'count-the-presses']) {
+    const p = course.problems.find((x) => x.id === id)
+    if (!p) throw new Error(`there is no problem ${id}`)
+    await teacher.goto(back)
+    await teacher.getByRole('link', { name: 'New assignment' }).click()
+    await teacher.getByLabel('Begin with').selectOption({ label: p.title })
+    await expect(teacher.getByLabel('Title')).toHaveValue(p.title)
+    await teacher.getByRole('button', { name: 'Run the checks on it' }).click()
+    await expect(teacher.getByText('All of them pass.', { exact: true })).toBeVisible()
+    await accessible(teacher)
+    await teacher.getByRole('button', { name: 'Give it to the class' }).click()
+    await expect(teacher.getByRole('heading', { name: p.title })).toBeVisible()
+
+    await student.goto(home)
+    await student.getByRole('link', { name: p.title }).click()
+    await write(student, 'Your program', p.solution)
+    await student.getByRole('button', { name: 'Hand in' }).click()
+    await expect(student.getByText(new RegExp(`${p.exercise.checks.length} of ${p.exercise.checks.length} checks pass`))).toBeVisible()
+  }
+
+  // A week more for everybody, and next term the same tasks again.
+  await teacher.getByRole('button', { name: 'Change the text or the date' }).click()
+  await teacher.getByLabel('Due (may be empty)').fill('2028-02-01T23:59')
+  await accessible(teacher)
+  await teacher.getByRole('button', { name: 'Save' }).click()
+  await expect(teacher.getByText(/^Due .*Feb/)).toBeVisible()
+  await student.reload()
+  await expect(student.getByText(/Due .*Feb/)).toBeVisible()
+
+  await teacher.goto('/class/')
+  await teacher.getByLabel('Name of the course').fill('Embedded Systems')
+  await teacher.getByLabel('Term').fill('Fall 2028')
+  await teacher.getByRole('button', { name: 'Make the class' }).click()
+  await expect(teacher.getByText('Fall 2028', { exact: true })).toBeVisible()
+  await accessible(teacher)
+  await teacher.getByRole('button', { name: 'Take them over' }).click()
+  await expect(teacher.getByText('no due date, 0 of 0 handed in')).toHaveCount(2)
+  expect(wrong).toEqual([])
 })
