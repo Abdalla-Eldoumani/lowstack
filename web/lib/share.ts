@@ -22,7 +22,10 @@ export async function unpack(hash: string): Promise<Shared | null> {
   if (!lang || !text) return null
   try {
     const raw = atob(text.replaceAll('-', '+').replaceAll('_', '/'))
-    const bytes = await pipe(Uint8Array.from(raw, (c) => c.charCodeAt(0)), new DecompressionStream('deflate-raw'))
+    const bytes = await pipe(
+      Uint8Array.from(raw, (c) => c.charCodeAt(0)),
+      new DecompressionStream('deflate-raw'),
+    )
     return { lang: lang as Lang, source: new TextDecoder().decode(bytes) }
   } catch {
     return null
