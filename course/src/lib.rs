@@ -109,6 +109,9 @@ pub enum Step {
         millis: u32,
         #[serde(default)]
         panel: Panel,
+        /// Found out by the machine, so that the page can name the task before the machine is there.
+        #[serde(default, skip_deserializing)]
+        eye: Eye,
     },
     Write {
         title: String,
@@ -144,6 +147,28 @@ pub enum Panel {
     Bytes,
     /// How much the whole run had to do.
     Work,
+}
+
+/// Where to look while a program runs. One that waits is watched by the clock, every other one
+/// line by line.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Eye {
+    #[default]
+    Lines,
+    Lights,
+    Screen,
+}
+
+impl Eye {
+    fn on(run: &Run) -> Self {
+        let o = run.overview();
+        match (o.board && o.micros > 5000, o.screen) {
+            (false, _) => Self::Lines,
+            (true, false) => Self::Lights,
+            (true, true) => Self::Screen,
+        }
+    }
 }
 
 /// The moment a line is about to run for the `time`th time. Line 0 is the end of the program.
@@ -518,7 +543,7 @@ impl Lesson {
                         },
                     }
                 }
-                Step::Watch { program, from, until, inputs, millis, .. } => {
+                Step::Watch { program, from, until, inputs, millis, eye, .. } => {
                     match get(program).and_then(|c| run(&c, lang, inputs, *millis)) {
                         Err(e) => say(e),
                         Ok(r) => {
@@ -527,6 +552,7 @@ impl Lesson {
                                 (Some(a), Some(b)) if a < b => {}
                                 (a, b) => say(format!("cannot go from {a:?} to {b:?}")),
                             }
+                            *eye = Eye::on(&r);
                         }
                     }
                 }
