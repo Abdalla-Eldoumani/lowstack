@@ -53,7 +53,7 @@ export function Predict({ title, text, given: input, source, lang, run, ready, q
   const picture = useRef<HTMLDivElement>(null)
   const { machine, wire } = run
 
-  const check = useWhenReady(ready, () => {
+  const [check, waiting] = useWhenReady(ready || !given.trim(), () => {
     if (!given.trim()) return setNudge(true)
     const v = mark(q, given)
     setVerdict(v)
@@ -75,10 +75,10 @@ export function Predict({ title, text, given: input, source, lang, run, ready, q
   const open = verdict !== null || !q.blind
   const bar = !verdict ? (
     <JobBar
-      job={!ready ? 'Starting the machine.' : nudge && !given.trim() ? 'Write or pick an answer first. A guess is fine.' : JOBS[q.form]}
+      job={waiting ? 'Starting the machine.' : nudge && !given.trim() ? 'Write or pick an answer first. A guess is fine.' : JOBS[q.form]}
       action="Check my answer"
       act={check}
-      waiting={!ready}
+      waiting={waiting}
     />
   ) : verdict.right ? (
     <JobBar
