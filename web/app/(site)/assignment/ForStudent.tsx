@@ -9,6 +9,7 @@ import { api, type AssignmentView, said, when } from '@/lib/api'
 import { grade, type Report } from '@/lib/engine'
 import { save, useSaved } from '@/lib/progress'
 import { useEngine } from '@/lib/useMachine'
+import { many } from '@/lib/words'
 import Link from 'next/link'
 import { useState } from 'react'
 import own from './assignment.module.css'
@@ -71,7 +72,7 @@ export function ForStudent({ a, again }: { a: AssignmentView; again: () => void 
       ) : a.check?.open ? (
         <div className={own.call}>
           <p>
-            The lab check is open: {a.check.questions} questions about the program you handed in, {a.check.minutes} minutes.
+            The lab check is open: {many(a.check.questions, 'question')} about the program you handed in, {many(a.check.minutes, 'minute')}.
           </p>
           <Link className="key" href={`/check/?id=${a.id}`}>
             {a.sitting ? 'Go on with the check' : 'Take the check'}
