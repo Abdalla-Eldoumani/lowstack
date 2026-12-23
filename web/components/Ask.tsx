@@ -8,8 +8,10 @@ import { Icon } from './Icon'
 import { Inline } from './Rich'
 
 interface Props {
-  q: Question
+  q: Pick<Question, 'form' | 'prompt'> & Partial<Question>
   seed: number
+  /** The choices, when a server holds the answers. */
+  choices?: string[]
   given: string
   give: (answer: string) => void
   /** Enter in a field does the same as the button at the bottom. */
@@ -18,9 +20,9 @@ interface Props {
 }
 
 /** One question. The code it is about stands next to it, and the button that checks it is at the bottom. */
-export function Ask({ q, seed, given, give, send, verdict }: Props) {
+export function Ask({ q, seed, choices: offered, given, give, send, verdict }: Props) {
   const id = useId()
-  const choices = useMemo(() => (q.form === 'choice' ? options(q, seed) : []), [q, seed])
+  const choices = useMemo(() => offered ?? (q.form === 'choice' ? options(q as Question, seed) : []), [offered, q, seed])
   const over = verdict !== null
 
   return (
