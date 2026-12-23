@@ -90,3 +90,7 @@
 .complaint p {
   font-weight: 400;
 }
+.mild,
+.mild::before {
+  border-color: var(--ink);
+}
