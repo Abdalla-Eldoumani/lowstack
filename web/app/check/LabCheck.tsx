@@ -14,6 +14,7 @@ import { Moment, Timeline } from '@/components/Views'
 import { api, type AssignmentView, said, type SittingView, useFetched } from '@/lib/api'
 import type { Look } from '@/lib/engine'
 import { wires } from '@/lib/wires'
+import { many } from '@/lib/words'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -78,8 +79,8 @@ function Door({ a, begin }: { a: AssignmentView; begin: (s: SittingView) => void
       <h1>Lab check: {a.title}</h1>
       <div className="prose">
         <p>
-          {a.check.questions} questions about the program you handed in, one after the other. You have {a.check.minutes} minutes from the
-          moment you begin.
+          {many(a.check.questions, 'question')} about the program you handed in, one after the other. You have{' '}
+          {many(a.check.minutes, 'minute')} from the moment you begin.
         </p>
         <p>An answer cannot be changed once you have sent it. If you do not know, guess: a wrong answer costs no more than an empty one.</p>
       </div>
