@@ -282,7 +282,7 @@ impl Run {
                 note: self.way_back(r),
                 changed: regs.contains(&r),
                 points: self
-                    .points(self.reg(r), self.reg_obj(r), k)
+                    .points(self.reg(r), self.reg_obj(r), k, None)
                     .filter(|p| p.state != PointState::Null && p.state != PointState::Wild),
             })
             .collect();
@@ -423,10 +423,9 @@ impl Run {
                     value: self.show(ty, addr),
                     set,
                     changed: changed(addr, size),
-                    points: if ty.is_ptr() && set {
-                        self.points(self.peek(addr, 4), self.peek_obj(addr), k)
-                    } else {
-                        None
+                    points: match ty {
+                        Ty::Ptr(t) if set => self.points(self.peek(addr, 4), self.peek_obj(addr), k, Some(t)),
+                        _ => None,
                     },
                 });
             }
@@ -439,8 +438,9 @@ impl Run {
         show_value(ty, v)
     }
 
-    /// What a pointer with this value leads to.
-    pub fn points(&self, v: u32, o: Obj, k: usize) -> Option<Points> {
+    /// What a pointer with this value leads to. The start of a struct is also the start of its first
+    /// field, and `ty`, what the pointer is declared to point to, tells which of them is meant.
+    pub fn points(&self, v: u32, o: Obj, k: usize, ty: Option<&Ty>) -> Option<Points> {
         if v == 0 && o == Obj::Nothing {
             return Some(Points { addr: 0, state: PointState::Null, to: "NULL".into() });
         }
@@ -450,7 +450,7 @@ impl Run {
         if let Obj::Func(i) = o {
             return Some(Points { addr: v, state: PointState::Ok, to: self.p.funcs[i as usize].name.clone() });
         }
-        let to = self.target_name(o, v, k);
+        let to = self.target_name(o, v, k, ty);
         let state = if !self.alive(o, k) {
             PointState::Dead
         } else if v >= lo && v < lo + n.max(1) {
@@ -464,7 +464,7 @@ impl Run {
     }
 
     /// `x`, `a[2]`, `p in main`, named as seen from step `k`.
-    pub fn target_name(&self, o: Obj, v: u32, k: usize) -> String {
+    pub fn target_name(&self, o: Obj, v: u32, k: usize, ty: Option<&Ty>) -> String {
         let Some((lo, n)) = self.extent(o) else { return format!("{v:#06x}") };
         let inside = v >= lo && v < lo + n;
         let v = if inside { v } else { v.max(lo) };
@@ -481,13 +481,13 @@ impl Run {
             Obj::Local { frame, var } => {
                 let f = &self.p.funcs[self.frames[frame as usize].func];
                 let l = &f.locals[var as usize];
-                let name = if inside { self.path_of(&l.ty, &l.name, v - lo) } else { l.name.clone() };
+                let name = if inside { self.path_to(&l.ty, l.name.clone(), v - lo, ty) } else { l.name.clone() };
                 let here = self.steps[k.min(self.steps.len() - 1)].frame == frame;
                 past(if here { name } else { format!("{name} in {}", f.name) })
             }
             Obj::Global(i) => {
                 let g = &self.p.globals[i as usize];
-                past(if inside { self.path_of(&g.ty, &g.name, v - lo) } else { g.name.clone() })
+                past(if inside { self.path_to(&g.ty, g.name.clone(), v - lo, ty) } else { g.name.clone() })
             }
             Obj::Part(i) => {
                 let p = &self.parts[i as usize];
@@ -522,13 +522,31 @@ impl Run {
         }
     }
 
-    /// Like `path`, but an array is named by itself when the pointer is to its start.
-    fn path_of(&self, ty: &Ty, name: &str, off: u32) -> String {
-        self.path(ty, name.to_string(), off)
+    /// Like `path`, but it stops at what a pointer of this type points to. One that says little about
+    /// its target, such as `void *` or a register, means a whole struct.
+    fn path_to(&self, ty: &Ty, name: String, off: u32, want: Option<&Ty>) -> String {
+        let here = match want {
+            None | Some(Ty::Void | Ty::Char | Ty::UChar) => matches!(ty, Ty::Struct(_)),
+            Some(w) => w == ty,
+        };
+        if off == 0 && here {
+            return name;
+        }
+        match ty {
+            Ty::Array(t, _) => {
+                let s = t.size(&self.p.structs).max(1);
+                self.path_to(t, format!("{name}[{}]", off / s), off % s, want)
+            }
+            Ty::Struct(i) => match self.p.structs[*i].fields.iter().rev().find(|f| f.off <= off) {
+                Some(f) => self.path_to(&f.ty, format!("{name}.{}", f.name), off - f.off, want),
+                None => name,
+            },
+            _ => name,
+        }
     }
 
     /// What a pointer leads to, in few letters: `x`, `block 2`, `block 1[3]`.
-    pub(crate) fn short_name(&self, o: Obj, v: u32, k: usize) -> String {
+    pub(crate) fn short_name(&self, o: Obj, v: u32, k: usize, ty: Option<&Ty>) -> String {
         match (o, self.extent(o)) {
             (Obj::Block(i), Some((lo, n))) => {
                 let name = self.block_name(i as usize);
@@ -546,7 +564,7 @@ impl Run {
                 };
                 format!("{name}{item}{field}")
             }
-            _ => self.target_name(o, v, k),
+            _ => self.target_name(o, v, k, ty),
         }
     }
 
@@ -623,7 +641,7 @@ impl Run {
                     value: (v as i32).to_string(),
                     set: self.is_set(a, 4),
                     changed: changed(a, 4),
-                    points: self.points(v, self.peek_obj(a), k).filter(|p| p.state == PointState::Ok),
+                    points: self.points(v, self.peek_obj(a), k, None).filter(|p| p.state == PointState::Ok),
                 }
             })
             .collect()
