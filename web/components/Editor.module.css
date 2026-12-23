@@ -54,6 +54,28 @@
   background: none !important;
 }
 
+/* The measures are those of the editor above. */
+.still {
+  min-height: 13rem;
+  max-height: 34rem;
+  padding-block: var(--s3);
+  overflow: hidden;
+  font-size: 0.95rem;
+  line-height: 1.62;
+}
+.still > div {
+  display: flex;
+  white-space: pre;
+}
+.still > div > :first-child {
+  flex: none;
+  min-width: 2.4rem;
+  padding: 0 0.7rem 0 0.4rem;
+  margin-right: 0.2rem;
+  color: var(--soft);
+  text-align: right;
+}
+
 .now {
   background: var(--mark);
 }
