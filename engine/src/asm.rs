@@ -612,6 +612,7 @@ impl Asm {
             marks: vec![],
             points,
             exprs: HashMap::new(),
+            unit: None,
             spans,
             data_ptrs,
             read_only: u32::MAX,
