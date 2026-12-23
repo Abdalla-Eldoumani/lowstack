@@ -17,7 +17,7 @@ Our lessons give you the ground to stand on: how data lies in memory, and what t
 [[stages]]
 title = "How data lies in memory"
 why = "A processor fetches memory in blocks and waits when the next one is not there. Whether it has to wait depends on how you laid out your arrays and structs."
-lessons = ["addresses", "arrays", "pointer-steps", "structs", "heap", "lists", "bits"]
+lessons = ["addresses", "arrays", "pointer-steps", "structs", "heap", "lists", "bits", "fractions"]
 build = "Add up one field in ten million structs. Then split the struct into separate arrays, and do it again. Measure both, and explain the difference with a drawing."
 
 [[stages]]
