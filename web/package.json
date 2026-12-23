@@ -7,7 +7,8 @@
     "engine": "bash ../scripts/build-engine.sh",
     "dev": "next dev",
     "build": "next build",
-    "check": "tsc --noEmit",
+    "check": "tsc --noEmit && prettier --check .",
+    "format": "prettier --write .",
     "test": "playwright test"
   },
   "dependencies": {
@@ -26,6 +27,7 @@
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "prettier": "3.10.3",
     "typescript": "7.1.2"
   }
 }
