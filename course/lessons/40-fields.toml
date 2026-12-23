@@ -1,0 +1,125 @@
+id = "fields"
+title = "Three numbers in sixteen bits"
+minutes = 11
+can = "pack several small numbers into one, take them out again, and put the parentheses where they belong."
+ideas = ["bits-come-first"]
+after = ["bits"]
+
+[programs]
+off = '''
+#include <stdio.h>
+
+int main(void) {
+    int rights = 5;
+    int cannot_write = rights & 2 == 0;
+    printf("%d\n", cannot_write);
+    return 0;
+}
+'''
+shift = '''
+#include <stdio.h>
+
+int main(void) {
+    int n = 3;
+    int x = 1 << n + 2;
+    printf("%d\n", x);
+    return 0;
+}
+'''
+pack = '''
+int main(void) {
+    unsigned int hours = 13;
+    unsigned int minutes = 45;
+    unsigned int seconds = 30;
+    unsigned int time = hours << 11 | minutes << 5 | seconds / 2;
+    unsigned int back = time >> 5 & 63;
+    return back;
+}
+'''
+
+[[step]]
+kind = "predict"
+title = "Is the bit off?"
+text = "`rights` is 5, which is 101 in binary. The bit for writing is the one worth 2, and it is off. So what does this print?"
+program = "off"
+ask = { kind = "prints", line = 6 }
+note = "Dennis Ritchie, who made C, later wrote that it would have been better the other way round. When `&` got its place in the order there was no `&&` yet, and by the time there was, programs depended on it."
+
+[[step]]
+kind = "predict"
+title = "How far does it move?"
+text = "The same trap with another sign."
+program = "shift"
+ask = { kind = "prints", line = 6 }
+
+[[step]]
+kind = "read"
+title = "Why pack anything at all?"
+text = '''
+The time of day needs three numbers. As three `int`s that is 12 bytes. But hours only go up to 23, which fits into 5 bits, and minutes fit into 6. If the seconds are counted in pairs, 5 bits are enough for those as well. That makes 16 bits, or 2 bytes.
+
+FAT, the file system on most memory cards, has kept the time of every file like this since the 1980s. Registers of chips, network headers and machine instructions are packed in the same way.
+'''
+
+[[step]]
+kind = "watch"
+title = "Each in its place"
+text = "Run it with the switches in view, and look for 13, 45 and 15 in `time`."
+program = "pack"
+until = { line = 7 }
+panel = "bits"
+notice = "Shifting left moves a number to its place, and `|` lays them on top of each other. On the way back, shifting right brings the minutes to the bottom, and `& 63` cuts off the hours that came along. 63 is six ones."
+
+[[step]]
+kind = "write"
+title = "A colour in two bytes"
+text = '''
+Small screens often use 16 bits for a colour. Red has the top 5 bits, green the 6 in the middle and blue the lowest 5.
+
+Write `pack`, which gets red, green and blue from 0 to 255 and keeps only the top bits of each. Then write `green`, which takes the 6 bits of green out of a packed colour.
+'''
+start = '''
+unsigned int pack(unsigned int red, unsigned int green, unsigned int blue) {
+    return 0;
+}
+
+unsigned int green(unsigned int colour) {
+    return 0;
+}
+'''
+solution = '''
+unsigned int pack(unsigned int red, unsigned int green, unsigned int blue) {
+    return (red >> 3) << 11 | (green >> 2) << 5 | blue >> 3;
+}
+
+unsigned int green(unsigned int colour) {
+    return colour >> 5 & 63;
+}
+'''
+hints = [
+    "To keep the top 5 bits of a number with 8, throw 3 away: `red >> 3`. Green keeps 6, so only 2 have to go.",
+    "Then move each one to where it belongs. Below red there are 6 + 5 bits, below green there are 5.",
+    "To get green back, shift right until it is at the bottom, and cut off what is above it with `& 63`.",
+]
+note = "Green has one bit more than the others because the human eye tells more shades of it apart."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "White is all ones", kind = "returns", call = { name = "pack", args = [255, 255, 255] }, value = 65535 },
+    { name = "Pure red", kind = "returns", call = { name = "pack", args = [255, 0, 0] }, value = 63488 },
+    { name = "Pure green", kind = "returns", call = { name = "pack", args = [0, 255, 0] }, value = 2016 },
+    { name = "Orange", kind = "returns", call = { name = "pack", args = [250, 128, 16] }, value = 64514 },
+    { name = "The green in orange", kind = "returns", call = { name = "green", args = [64514] }, value = 32 },
+    { name = "The green in red", kind = "returns", call = { name = "green", args = [63488] }, value = 0 },
+]
+
+[[source]]
+fact = "Dennis Ritchie on why & and | rank below ==: && and || came later, and by then changing it would have broken programs."
+from = "D. M. Ritchie, The Development of the C Language, 1993"
+url = "https://www.nokia.com/bell-labs/about/dennis-m-ritchie/chist.html"
+
+[[source]]
+fact = "Bits 0 to 4 count seconds in pairs, bits 5 to 10 the minutes, bits 11 to 15 the hours."
+from = "Microsoft, DosDateTimeToFileTime"
+url = "https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-dosdatetimetofiletime"
