@@ -3,6 +3,7 @@
 import { Predict } from '@/components/lesson/Predict'
 import { Strip } from '@/components/lesson/Strip'
 import { Inline } from '@/components/Rich'
+import { Says } from '@/components/Says'
 import type { Drill } from '@/lib/course'
 import type { Idea, Verdict } from '@/lib/engine'
 import { choose, fill, TOPICS } from '@/lib/practice'
@@ -111,11 +112,10 @@ function Result({ answers, ideas, again }: { answers: Verdict[]; ideas: Idea[]; 
           <ul>
             {caught.map((i) => (
               <li key={i.id}>
-                <strong>
-                  <Inline text={i.says} />
-                </strong>
-                <br />
-                <Inline text={i.truth} />
+                <Says idea={i} />
+                <p>
+                  <Inline text={i.truth} />
+                </p>
               </li>
             ))}
           </ul>
