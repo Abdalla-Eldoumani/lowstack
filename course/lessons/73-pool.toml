@@ -1,0 +1,180 @@
+id = "pool"
+title = "Your own malloc"
+minutes = 14
+can = "hand out memory yourself, and keep the list of free pieces inside the free pieces."
+after = ["heap", "lists"]
+
+[programs]
+front = '''
+#include <stdio.h>
+
+char room[64];
+int used;
+
+void *give(int size) {
+    void *p = &room[used];
+    used += size;
+    return p;
+}
+
+int main(void) {
+    int *a = give(4);
+    int *b = give(12);
+    int *c = give(4);
+    *a = 1;
+    b[2] = 2;
+    *c = 3;
+    printf("%d bytes used\n", used);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "Who does the handing out?"
+text = '''
+`malloc` is not a part of the processor, and it is not a part of C either. It is an ordinary function that somebody wrote in C. It has one large piece of memory and hands out parts of it.
+
+You can write your own, and many people do. There is a well-known list of ten rules for programs that must not fail, written at NASA's Jet Propulsion Laboratory. The third one is: no `malloc` once the program has started. Nobody can say for sure how long it takes, or whether there will still be a piece of the right size in two years. And a game that wants 10,000 sparks wants them right now.
+'''
+
+[[step]]
+kind = "watch"
+title = "Take it from the front"
+text = "The simplest one there is. An array, and a number that says how much of it is gone."
+program = "front"
+until = { line = 18 }
+notice = "Fast, and four lines long. But there is no way to give anything back. Games use it all the same: they throw away everything at once when a picture is finished, by setting `used` to 0."
+
+[[step]]
+kind = "read"
+title = "Pieces of the same size"
+text = '''
+To take pieces back you have to remember which ones are free. If all pieces have the same size, there is a beautiful way to do that, and it needs no extra memory.
+
+A piece that is free is not used by anybody. So use it yourself: store the address of the next free piece in it. All free pieces form a list, and the list lives in the very memory that it keeps track of.
+
+Taking a piece means taking the first one off the list. Giving one back means putting it in front.
+'''
+
+[[step]]
+kind = "write"
+title = "A pool of four"
+text = '''
+Write `give` and `take_back`. `free_list` points to the first free piece, and `start` has linked all four of them already.
+
+If nothing is free, `give` returns `NULL`.
+'''
+start = '''
+#include <stdio.h>
+#include <stdlib.h>
+
+struct piece {
+    struct piece *next;
+    char rest[12];
+};
+
+struct piece room[4];
+struct piece *free_list;
+
+void start(void) {
+    for (int i = 0; i < 3; i++) {
+        room[i].next = &room[i + 1];
+    }
+    room[3].next = NULL;
+    free_list = &room[0];
+}
+
+void *give(void) {
+    return NULL;
+}
+
+void take_back(void *p) {
+
+}
+
+int main(void) {
+    start();
+    void *a = give();
+    void *b = give();
+    void *c = give();
+    void *d = give();
+    printf("%d\n", a != NULL && b != NULL && c != NULL && d != NULL);
+    printf("%d\n", a != b && b != c && c != d && a != d);
+    printf("%d\n", give() == NULL);
+    take_back(b);
+    printf("%d\n", give() == b);
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+#include <stdlib.h>
+
+struct piece {
+    struct piece *next;
+    char rest[12];
+};
+
+struct piece room[4];
+struct piece *free_list;
+
+void start(void) {
+    for (int i = 0; i < 3; i++) {
+        room[i].next = &room[i + 1];
+    }
+    room[3].next = NULL;
+    free_list = &room[0];
+}
+
+void *give(void) {
+    struct piece *p = free_list;
+    if (p != NULL) {
+        free_list = p->next;
+    }
+    return p;
+}
+
+void take_back(void *p) {
+    struct piece *q = p;
+    q->next = free_list;
+    free_list = q;
+}
+
+int main(void) {
+    start();
+    void *a = give();
+    void *b = give();
+    void *c = give();
+    void *d = give();
+    printf("%d\n", a != NULL && b != NULL && c != NULL && d != NULL);
+    printf("%d\n", a != b && b != c && c != d && a != d);
+    printf("%d\n", give() == NULL);
+    take_back(b);
+    printf("%d\n", give() == b);
+    return 0;
+}
+'''
+hints = [
+    "`give` keeps the first piece in a variable, moves `free_list` to the piece after it, and returns the one it kept.",
+    "Before you follow `p->next`, make sure that `p` is not `NULL`.",
+    "`take_back` gets a `void *`. Put it into a `struct piece *` first, then you can set its `next`.",
+]
+note = "Both take a handful of instructions, always the same number, no matter how full the pool is. Look at what happens if somebody gives a piece back and goes on using it: he writes over the address of the next free piece. That is why such mistakes blow up somewhere else entirely, and much later."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "All four answers are yes", kind = "prints", text = "1\n1\n1\n1" },
+    { name = "Never outside of the pool", kind = "clean" },
+]
+
+[[source]]
+fact = "A pool of blocks of the same size, with the list of the free ones kept in the free blocks themselves."
+from = "B. Kenwright, Fast Efficient Fixed-Size Memory Pool: No Loops and No Overhead, 2012"
+url = "https://arxiv.org/abs/2210.16471"
+
+[[source]]
+fact = "The third rule, and the reasons for it."
+from = "G. J. Holzmann, The Power of 10: Rules for Developing Safety-Critical Code, IEEE Computer 39(6), 2006"
+url = "https://spinroot.com/gerard/pdf/P10.pdf"
