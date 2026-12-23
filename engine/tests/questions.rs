@@ -240,6 +240,38 @@ fn ideas_about_numbers_acted_out() {
 }
 
 #[test]
+fn ideas_about_fractions() {
+    let mean = "int main(void) {\n int sum = 30, n = 4;\n double m = sum / n;\n return m > 7;\n}";
+    has(&ask(mean, Kind::Value, 3, ""), "7.0", &[("7.5", "keeps-fraction")]);
+    let heat = "int main(void) {\n int c = 25;\n double f = 9 / 5 * c + 32;\n return f > 60;\n}";
+    has(&ask(heat, Kind::Value, 3, ""), "57.0", &[("77", "keeps-fraction")]);
+    let half = "int main(void) {\n double half = 1 / 2;\n return half > 0;\n}";
+    has(&ask(half, Kind::Value, 2, ""), "0.0", &[("0.5", "keeps-fraction")]);
+    let cut = "int main(void) {\n double x = 2.75;\n int n = x;\n return n;\n}";
+    has(&ask(cut, Kind::Value, 3, ""), "2", &[("3", "cast-rounds")]);
+    let q = printed("int main(void) {\n double price = 19.99;\n int cents = price * 100;\n printf(\"%d\\n\", cents);\n return 0;\n}");
+    has(&q, "1998", &[("1999", "tenth-is-exact")]);
+    let q = printed("int main(void) {\n double s = 0.1 + 0.2;\n printf(\"%s\\n\", s == 0.3 ? \"same\" : \"different\");\n return 0;\n}");
+    has(&q, "different", &[("same", "tenth-is-exact")]);
+    let q = printed("int main(void) {\n int side = 5;\n printf(\"%d\\n\", side ^ 2);\n return 0;\n}");
+    has(&q, "7", &[("25", "hat-is-power")]);
+    let grow = "void grow(double x) { x = x * 2; }\nint main(void) {\n double p = 1.5;\n grow(p);\n return p > 2;\n}";
+    has(&ask(grow, Kind::Caller, 4, "p"), "1.5", &[("3", "by-reference")]);
+}
+
+#[test]
+fn nobody_is_asked_for_sixteen_digits() {
+    let third = "int main(void) {\n double x = 1;\n double y = x / 3;\n y = y + 0.1;\n return y > 0;\n}";
+    let mut r = run(third, Lang::C);
+    assert!(r.ask(&Ask { kind: Some(Kind::Value), line: 3, name: String::new(), time: 0 }).is_none());
+    let loads = ".data\nv: .double 0.5, 0.25\n.text\nmain:\n la t0, v\n fld ft0, 0(t0)\n fld ft1, 8(t0)\n fadd.d fa0, ft0, ft1\n fsd fa0, 0(t0)\n li a0, 0\n ret\n";
+    let mut r = run(loads, Lang::Asm);
+    for q in (0..40).flat_map(|seed| r.quiz(seed, 5)) {
+        assert!(!(6..=8).contains(&q.line) || q.kind != Kind::Value, "{}: {}", q.prompt, q.answer);
+    }
+}
+
+#[test]
 fn a_function_that_calls_itself_is_not_a_loop() {
     let q = printed("void show(int n) {\n if (n == 0)\n  return;\n show(n - 1);\n printf(\"%d \", n);\n}\nint main(void) {\n show(4);\n return 0;\n}");
     has(&q, "1", &[("4", "starts-over")]);
