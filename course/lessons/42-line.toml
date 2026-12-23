@@ -1,0 +1,169 @@
+id = "line"
+title = "A line without fractions"
+minutes = 12
+can = "draw a line between any two dots with nothing but adding and comparing."
+after = ["picture"]
+
+[programs]
+naive = '''
+#include "board.h"
+
+void line(int x0, int y0, int x1, int y1, int colour) {
+    for (int x = x0; x <= x1; x++) {
+        int y = y0 + (y1 - y0) * (x - x0) / (x1 - x0);
+        SCREEN[y][x] = colour;
+    }
+}
+
+int main(void) {
+    line(2, 2, 29, 8, 14);
+    line(4, 10, 11, 30, 12);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "watch"
+title = "The obvious way"
+text = '''
+You learned this in school. Go through every `x`, and work out which `y` belongs to it. The program draws a flat line in yellow and a steep one in red.
+'''
+program = "naive"
+until = { line = 0 }
+notice = "The flat line is fine. The steep one is full of holes, because it is 20 rows high and only 8 columns wide, and every column gets just one dot. There is a multiplication and a division for each dot as well, and on a small processor a division can take thirty times as long as an addition."
+
+[[step]]
+kind = "read"
+title = "Keep an account"
+text = '''
+In 1962 a programmer at IBM called Jack Bresenham needed lines for a plotter, and the machine that drove it was slow. He found a way without any fractions.
+
+Say the line goes 14 steps to the right and 24 down. From every dot you have two moves to choose from, a step sideways and a step down. In the end there have to be 14 of one and 24 of the other, mixed as evenly as possible.
+
+So keep an account of what is owed. A step sideways costs 24, the height. A step down brings in 14, the width. Whenever the account says that one of them is due, take it. If both are due, the line moves diagonally.
+
+At the end of the line the account is balanced again, and no number was ever rounded.
+'''
+
+[[step]]
+kind = "write"
+title = "Pay what you owe"
+text = '''
+`owed` starts at `dx - dy`. For every dot, look at twice the account, and call that `twice`.
+
+- If `twice > -dy`, a step sideways is due. Take `dy` from the account and add `sx` to `x0`.
+- If `twice < dx`, a step up or down is due. Add `dx` to the account and `sy` to `y0`.
+
+Work out `twice` once, before either of them changes the account.
+'''
+start = '''
+#include "board.h"
+
+int abs(int n) {
+    return n < 0 ? -n : n;
+}
+
+void line(int x0, int y0, int x1, int y1, int colour) {
+    int dx = abs(x1 - x0), dy = abs(y1 - y0);
+    int sx = x0 < x1 ? 1 : -1;
+    int sy = y0 < y1 ? 1 : -1;
+    int owed = dx - dy;
+    while (1) {
+        SCREEN[y0][x0] = colour;
+        if (x0 == x1 && y0 == y1) break;
+
+        x0 += sx;
+    }
+}
+
+int main(void) {
+    line(2, 28, 16, 4, 14);
+    line(16, 4, 29, 28, 14);
+    line(29, 28, 2, 28, 14);
+    return 0;
+}
+'''
+solution = '''
+#include "board.h"
+
+int abs(int n) {
+    return n < 0 ? -n : n;
+}
+
+void line(int x0, int y0, int x1, int y1, int colour) {
+    int dx = abs(x1 - x0), dy = abs(y1 - y0);
+    int sx = x0 < x1 ? 1 : -1;
+    int sy = y0 < y1 ? 1 : -1;
+    int owed = dx - dy;
+    while (1) {
+        SCREEN[y0][x0] = colour;
+        if (x0 == x1 && y0 == y1) break;
+        int twice = 2 * owed;
+        if (twice > -dy) {
+            owed -= dy;
+            x0 += sx;
+        }
+        if (twice < dx) {
+            owed += dx;
+            y0 += sy;
+        }
+    }
+}
+
+int main(void) {
+    line(2, 28, 16, 4, 14);
+    line(16, 4, 29, 28, 14);
+    line(29, 28, 2, 28, 14);
+    return 0;
+}
+'''
+hints = [
+    "`sx` and `sy` are 1 or -1 and say in which direction it goes, so you never have to ask.",
+    "It is two separate questions, one after the other, and not an `if` with an `else`. In a diagonal step both are true.",
+    "`int twice = 2 * owed; if (twice > -dy) { owed -= dy; x0 += sx; } if (twice < dx) { owed += dx; y0 += sy; }`",
+]
+note = "Bresenham's method is in the graphics chips of today, in the software of 3D printers and in the machines that cut metal. All of them have to follow a slanted line in small square steps."
+
+[step.exercise]
+lang = "c"
+millis = 100
+checks = [
+    { name = "Three lines without a hole", kind = "screen", ms = 90, rows = [
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................e...............",
+        "...............e.e..............",
+        "...............e.e..............",
+        "..............e...e.............",
+        "..............e...e.............",
+        ".............e.....e............",
+        "............e......e............",
+        "............e.......e...........",
+        "...........e........e...........",
+        "...........e.........e..........",
+        "..........e..........e..........",
+        "..........e...........e.........",
+        ".........e............e.........",
+        "........e..............e........",
+        "........e...............e.......",
+        ".......e................e.......",
+        ".......e.................e......",
+        "......e..................e......",
+        ".....e....................e.....",
+        ".....e....................e.....",
+        "....e......................e....",
+        "....e......................e....",
+        "...e........................e...",
+        "...e........................e...",
+        "..eeeeeeeeeeeeeeeeeeeeeeeeeeee..",
+    ] },
+    { name = "Nothing is drawn beside the screen", kind = "clean" },
+    { name = "No fractions", kind = "avoids", word = "double" },
+]
+
+[[source]]
+fact = "Bresenham on how the algorithm came about at the IBM laboratory in San Jose in 1962, for a plotter attached to an IBM 1401."
+from = "J. E. Bresenham, quoted in the NIST Dictionary of Algorithms and Data Structures"
+url = "https://xlinux.nist.gov/dads/HTML/bresenham.html"
