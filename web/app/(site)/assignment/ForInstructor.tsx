@@ -79,8 +79,8 @@ export function ForInstructor({ a, again, taught }: { a: AssignmentView; again: 
         <section className={css.part}>
           <h2>What the class believes</h2>
           <p className="prose">
-            Every wrong answer in the lab check that comes from a known wrong idea is counted here, once for each student. This is what to
-            talk about next time.
+            Every answer in the lab check that a known wrong idea would give is counted here, once for each student. For one student it is
+            only a guess. When many share the same idea, talk about it next time.
           </p>
           <Beliefs ideas={a.ideas ?? []} of={checked} taught={taught} />
         </section>
