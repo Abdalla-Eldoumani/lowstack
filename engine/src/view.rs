@@ -4,7 +4,7 @@ use crate::findings::{count, Finding};
 use crate::float::show_real;
 use crate::grade::show_call;
 use crate::isa::{any_reg, Op, F, RA, SP};
-use crate::machine::{End, Obj, Run};
+use crate::machine::{End, Obj, Run, Work};
 use crate::program::*;
 use crate::types::Ty;
 use crate::Lang;
@@ -17,8 +17,11 @@ pub struct Overview<'a> {
     pub findings: &'a [Finding],
     pub output: String,
     pub pins: &'a [(u64, u32)],
+    pub levels: &'a [(u32, i32)],
     pub micros: u64,
     pub board: bool,
+    pub screen: bool,
+    pub work: Work,
     pub scopes: Vec<Scope>,
     /// How the run began, such as `largest({3, 9}, 2)`, when it did not begin at main.
     pub call: Option<String>,
@@ -151,8 +154,11 @@ impl Run {
             findings: &self.findings,
             output: String::from_utf8_lossy(&self.out).into_owned(),
             pins: &self.pins,
+            levels: &self.levels,
             micros: self.micros,
             board: self.board,
+            screen: self.p.globals.iter().any(|g| g.is_device()),
+            work: self.work,
             scopes: self.scopes(),
             call: self.inputs.call.as_ref().map(show_call),
         }
@@ -191,7 +197,7 @@ impl Run {
     }
 
     fn scopes(&self) -> Vec<Scope> {
-        let globals = self.p.globals.iter().map(|g| g.name.clone()).collect();
+        let globals = self.p.globals.iter().filter(|g| !g.is_device()).map(|g| g.name.clone()).collect();
         let whole = Scope { func: String::new(), from: 1, to: u32::MAX, names: globals };
         let funcs = self.p.unit.iter().flat_map(|u| u.funcs.iter().map(move |f| (u, f)));
         let inner = funcs.map(|(u, f)| Scope {
@@ -263,6 +269,7 @@ impl Run {
             .globals
             .iter()
             .enumerate()
+            .filter(|(_, g)| !g.is_device())
             .map(|(i, g)| self.var(format!("g{i}"), g.name.clone(), &g.ty, g.addr, false, &changed, k))
             .collect();
         let heap = self
