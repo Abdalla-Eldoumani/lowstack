@@ -8,6 +8,8 @@ import css from './LiveBoard.module.css'
 
 /** Longer than a light needs to look dimmed. Older changes are not needed any more. */
 const KEEP = 60_000
+/** A press lasts at least as long as this, or a program that looks now and then would miss it. */
+const SHORTEST = 80
 /** A page in the background stands still, and does not have to catch up afterwards. */
 const LONGEST = 100
 
@@ -27,8 +29,11 @@ export function LiveBoard({ source, lang, inputs = {} }: { source: string; lang:
   const [on, setOn] = useState(false)
   const [shown, setShown] = useState<Shown>(OFF)
   const [down, setDown] = useState(0)
+  /** Whether a button stays down until it is pressed again. */
+  const [stays, setStays] = useState(false)
   const board = useRef<Live | null>(null)
   const buttons = useRef(0)
+  const since = useRef<number[]>([])
   const frame = useRef(0)
 
   const off = useCallback(() => {
@@ -71,10 +76,19 @@ export function LiveBoard({ source, lang, inputs = {} }: { source: string; lang:
     }
     frame.current = requestAnimationFrame(tick)
   }
-  const press = (button: number, isDown: boolean) => {
+  const hold = (button: number, isDown: boolean) => {
     if (!board.current) return
     buttons.current = isDown ? buttons.current | (1 << button) : buttons.current & ~(1 << button)
     setDown(buttons.current)
+  }
+  const press = (button: number, isDown: boolean) => {
+    if (stays) return isDown ? hold(button, !((buttons.current >> button) & 1)) : undefined
+    if (isDown) since.current[button] = performance.now()
+    const began = since.current[button] ?? 0
+    const left = SHORTEST - (performance.now() - began)
+    if (isDown || left <= 0) hold(button, isDown)
+    // Unless it has been pressed again by then.
+    else setTimeout(() => since.current[button] === began && hold(button, false), left)
   }
   const key = (e: React.KeyboardEvent, isDown: boolean) => {
     const button = KEYS[e.key]
@@ -96,7 +110,25 @@ export function LiveBoard({ source, lang, inputs = {} }: { source: string; lang:
         <button type="button" className="key small second" onClick={on ? off : start}>
           {on ? 'Switch it off' : 'Switch it on'}
         </button>
-        {on && /\bBUTTONS\b/.test(source) && <span>Press the buttons, or use the arrow keys.</span>}
+        {on && /\bBUTTONS\b/.test(source) && (
+          <>
+            <span>
+              Press the buttons<span className={css.keys}>, or use the arrow keys</span>.
+            </span>
+            <label className={css.stays}>
+              <input
+                type="checkbox"
+                checked={stays}
+                onChange={(e) => {
+                  setStays(e.target.checked)
+                  buttons.current = 0
+                  setDown(0)
+                }}
+              />
+              They stay down until I press them again
+            </label>
+          </>
+        )}
         {on && shown.level !== undefined && <span>The sensor is at {shown.level}.</span>}
       </div>
       {shown.printed && <output className={css.printed}>{shown.printed}</output>}
