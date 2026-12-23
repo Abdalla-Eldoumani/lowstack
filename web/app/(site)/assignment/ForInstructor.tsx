@@ -8,6 +8,7 @@ import { Given } from '@/components/Given'
 import { Checks } from '@/components/lesson/Write'
 import { Rich } from '@/components/Rich'
 import { api, type AssignmentView, type GivenView, type Reviewed, said, type Student, useFetched, when } from '@/lib/api'
+import type { Taught } from '@/lib/course'
 import type { Report } from '@/lib/engine'
 import { Wide } from '@/components/Wide'
 import Link from 'next/link'
@@ -15,7 +16,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import own from './assignment.module.css'
 
 /** What an instructor sees: who has handed in, what the class believes, and the switch for the lab check. */
-export function ForInstructor({ a, again }: { a: AssignmentView; again: () => void }) {
+export function ForInstructor({ a, again, taught }: { a: AssignmentView; again: () => void; taught: Taught[] }) {
   const [error, setError] = useState('')
   const [sure, setSure] = useState(false)
   const [who, setWho] = useState<Student | null>(null)
@@ -68,7 +69,7 @@ export function ForInstructor({ a, again }: { a: AssignmentView; again: () => vo
             Every wrong answer in the lab check that comes from a known wrong idea is counted here, once for each student. This is what to
             talk about next time.
           </p>
-          <Beliefs ideas={a.ideas ?? []} of={checked} />
+          <Beliefs ideas={a.ideas ?? []} of={checked} taught={taught} />
         </section>
       )}
 
