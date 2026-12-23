@@ -2,6 +2,7 @@ id = "calculator"
 title = "Times before plus"
 minutes = 14
 can = "write a calculator that knows which sign comes first, and do the same for any small language."
+terms = ["parser", "recursive descent", "operator precedence", "grammar", "expression evaluation"]
 ideas = ["left-to-right"]
 after = ["tokens", "recursion"]
 
