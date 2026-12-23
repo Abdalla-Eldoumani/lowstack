@@ -1,7 +1,9 @@
 .bytes {
   border-collapse: collapse;
   font-size: 0.95rem;
-  font-variation-settings: 'MONO' 1, 'CASL' 0;
+  font-variation-settings:
+    'MONO' 1,
+    'CASL' 0;
 }
 .bytes thead th {
   padding: 0 0.6rem 0.2rem;
@@ -25,7 +27,9 @@
   border: 0;
   text-align: left;
   font-size: 0.9rem;
-  font-variation-settings: 'MONO' 0, 'CASL' 0.35;
+  font-variation-settings:
+    'MONO' 0,
+    'CASL' 0.35;
 }
 .bytes .back td:last-child {
   font-weight: 750;
