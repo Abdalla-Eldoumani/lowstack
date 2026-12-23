@@ -4,11 +4,18 @@ import type { Drill } from './course'
 import type { Saved } from './progress'
 
 export const TOPICS: Record<string, { name: string; about: string }> = {
+  control: { name: 'Choices and loops', about: 'Which line runs next, and how often.' },
   memory: { name: 'Memory and pointers', about: 'Copies, addresses, arrays and what lies next to them.' },
+  text: { name: 'Text', about: 'Characters in a row, and the zero that ends them.' },
   lifetime: { name: 'Calls, malloc and free', about: 'What is still there after a function returns, and what is not.' },
   numbers: { name: 'Numbers and bits', about: 'What does not fit, what rounds, and what comes first.' },
+  board: { name: 'The board', about: 'Lights, buttons and a screen, each at an address of its own.' },
+  work: { name: 'How much work it is', about: 'Counting what a program does, and then making it do less.' },
   assembly: { name: 'RISC-V assembly', about: 'Loads, stores, branches and calls.' },
 }
+
+/** How hard a small problem is. */
+export const LEVELS = { 1: 'a few lines', 2: 'some thought', 3: 'a good idea' } as const
 
 /** Every blank gets one of its values, so the same question rarely looks the same twice. */
 export function fill(drill: Drill, roll = Math.random): string {
