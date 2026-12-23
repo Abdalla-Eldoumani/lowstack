@@ -1,0 +1,31 @@
+.panel {
+  min-width: 0;
+  border-top: 2px solid var(--ink);
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--s4);
+  padding-block: 0.45rem 0.35rem;
+}
+.head h3 {
+  font-size: 1rem;
+  font-weight: 760;
+}
+.aside {
+  color: var(--soft);
+  font-size: 0.9rem;
+}
+/* An opened explanation takes the whole line under the name. */
+.aside:has([open]) {
+  flex-basis: 100%;
+}
+.body {
+  padding-block: var(--s2) var(--s4);
+  overflow-x: auto;
+}
+.flush {
+  padding-bottom: var(--s3);
+}
