@@ -1,0 +1,146 @@
+id = "lost"
+title = "The answer that never came"
+minutes = 12
+can = "get messages across a line that loses some of them, each exactly once."
+after = ["framing", "static"]
+
+[programs]
+hope = '''
+#include <stdio.h>
+
+int sent = 0;
+
+/* The line loses the second and the fifth thing that is sent. */
+int arrives(void) {
+    sent++;
+    return sent != 2 && sent != 5;
+}
+
+int main(void) {
+    const char *words[] = {"one", "two", "three"};
+    for (int i = 0; i < 3; i++) {
+        if (arrives()) {
+            printf("%s ", words[i]);
+        }
+    }
+    return 0;
+}
+'''
+
+[[step]]
+kind = "watch"
+title = "Send and hope"
+text = "Three words go over a line that loses something now and then. Which ones get through?"
+program = "hope"
+until = { line = 0 }
+notice = "`two` is gone, and neither side knows. The sender thinks that everything went well, and the receiver does not know that there was anything to wait for."
+
+[[step]]
+kind = "read"
+title = "Say that you got it"
+text = '''
+So the receiver answers. The sender waits for that answer, and when none comes for a while, it sends the same thing again.
+
+That sounds as if it solves everything. But the answer travels over the same line, and it can get lost just as well. Then the message did arrive, only the sender does not know it, and sends it a second time. The receiver has it twice.
+
+If the message was "take 100 dollars from my account", that is not a detail.
+
+The way out is a number on every message. Then the receiver can say, I have had number 2 already. It throws the copy away and answers once more, because the first answer must have been lost.
+'''
+
+[[step]]
+kind = "write"
+title = "Exactly once"
+text = '''
+The sender is finished. It repeats each word until an answer comes back. On this line the second and the fifth thing get lost, whether it is a message or an answer.
+
+`receive` prints every word it gets, and so one of them appears twice. Use the number to print each word only once. The answer has to be sent in any case.
+'''
+start = '''
+#include <stdio.h>
+
+int sent = 0;
+
+int arrives(void) {
+    sent++;
+    return sent != 2 && sent != 5;
+}
+
+/* Gives back whether the answer arrived. */
+int receive(int number, const char *word) {
+    printf("%s ", word);
+    return arrives();
+}
+
+void send(int number, const char *word) {
+    int answered = 0;
+    while (!answered) {
+        if (arrives()) {
+            answered = receive(number, word);
+        }
+    }
+}
+
+int main(void) {
+    send(1, "one");
+    send(2, "two");
+    send(3, "three");
+    printf("\n%d\n", sent);
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+int sent = 0;
+
+int arrives(void) {
+    sent++;
+    return sent != 2 && sent != 5;
+}
+
+/* Gives back whether the answer arrived. */
+int receive(int number, const char *word) {
+    static int last = 0;
+    if (number > last) {
+        printf("%s ", word);
+        last = number;
+    }
+    return arrives();
+}
+
+void send(int number, const char *word) {
+    int answered = 0;
+    while (!answered) {
+        if (arrives()) {
+            answered = receive(number, word);
+        }
+    }
+}
+
+int main(void) {
+    send(1, "one");
+    send(2, "two");
+    send(3, "three");
+    printf("\n%d\n", sent);
+    return 0;
+}
+'''
+hints = [
+    "The receiver has to remember something between two calls, namely the number of the last word it printed.",
+    "`static int last = 0;` keeps it. Print only if `number` is larger than `last`.",
+    "Leave `return arrives();` where it is. Even for a copy the sender needs an answer, or it would go on for ever.",
+]
+note = "TCP does this for every byte you send over the web. It also keeps many messages on the way at once, because waiting for each single answer would be far too slow. Between Calgary and Frankfurt an answer takes more than a tenth of a second."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "Every word once, and still 9 things sent", kind = "prints", text = "one two three\n9" },
+    { name = "Nothing goes wrong on the way", kind = "clean" },
+]
+
+[[source]]
+fact = "TCP numbers what it sends, waits for acknowledgments, sends again after a while, and drops what it has already received."
+from = "RFC 9293, Transmission Control Protocol, section 2.2"
+url = "https://www.rfc-editor.org/rfc/rfc9293#section-2.2"
