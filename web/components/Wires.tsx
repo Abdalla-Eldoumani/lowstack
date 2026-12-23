@@ -1,6 +1,7 @@
 'use client'
 
 import type { Lane, Look } from '@/lib/engine'
+import { useScrolls } from '@/lib/useScrolls'
 import { colour, type WireOf } from '@/lib/wires'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import css from './Wires.module.css'
@@ -60,9 +61,7 @@ function arrange(lanes: Lane[], wire: WireOf, height: number) {
     }
     busy.push({ y, end: y + tall, until: to })
     if (named) boxes.push({ name: named, from, to, y, height: tall })
-    group.forEach((lane, i) =>
-      placed.push({ lane, y: y + (named ? HEADER : 0) + height * (i + 0.5), wire: wire(lane.func, lane.name) }),
-    )
+    group.forEach((lane, i) => placed.push({ lane, y: y + (named ? HEADER : 0) + height * (i + 0.5), wire: wire(lane.func, lane.name) }))
     bottom = Math.max(bottom, y + tall)
   }
   return { placed, boxes, height: bottom }
@@ -89,6 +88,7 @@ export function Wires({ machine, step, go, wire, wait }: Props) {
   const total = machine.overview.steps
   const box = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState(0)
+  const keys = useScrolls(box)
 
   useLayoutEffect(() => {
     const el = box.current
@@ -198,15 +198,11 @@ export function Wires({ machine, step, go, wire, wait }: Props) {
   )
 
   return (
-    <div className={css.box} ref={box}>
+    <div className={css.box} ref={box} role="group" aria-label="Timeline" {...keys}>
       <div className={css.gutter} style={{ width: gutter, height: tall + HEAD + 8 }} aria-hidden="true">
         <span className={css.lines}>line</span>
         {now.map((p) => (
-          <span
-            key={p.lane.id}
-            className={css.who}
-            style={{ top: HEAD + p.y, '--wire': colour(p.wire) } as React.CSSProperties}
-          >
+          <span key={p.lane.id} className={css.who} style={{ top: HEAD + p.y, '--wire': colour(p.wire) } as React.CSSProperties}>
             {p.lane.name}
           </span>
         ))}
