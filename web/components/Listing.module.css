@@ -6,7 +6,9 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 0.9rem;
-  font-variation-settings: 'MONO' 1, 'CASL' 0;
+  font-variation-settings:
+    'MONO' 1,
+    'CASL' 0;
 }
 .listing td {
   padding: 0.08rem 0.6rem;
