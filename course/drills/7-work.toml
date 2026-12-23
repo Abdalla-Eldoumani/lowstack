@@ -1,0 +1,96 @@
+[[drill]]
+id = "everyone-with-everyone"
+topic = "work"
+idea = "one-too-many"
+ask = { kind = "times", line = 5 }
+code = '''
+int main(void) {
+    int handshakes = 0;
+    for (int i = 0; i < {{n}}; i++) {
+        for (int j = i + 1; j < {{n}}; j++) {
+            handshakes++;
+        }
+    }
+    return handshakes;
+}
+'''
+fill = { n = ["3", "4", "5", "6"] }
+
+[[drill]]
+id = "half-and-half-again"
+topic = "work"
+idea = "one-too-many"
+ask = { kind = "times", line = 5 }
+code = '''
+int main(void) {
+    int n = {{n}};
+    int steps = 0;
+    while (n > {{stop}}) {
+        n = n / 2;
+        steps++;
+    }
+    return steps;
+}
+'''
+fill = { n = ["8", "16", "20", "64"], stop = ["0", "1"] }
+
+[[drill]]
+id = "look-in-the-middle"
+topic = "work"
+idea = "keeps-fraction"
+ask = { kind = "value", line = 5 }
+code = '''
+int main(void) {
+    int list[] = { 2, 3, 5, 8, 13, 21, 34, 55, 89, 144 };
+    int low = {{low}};
+    int high = {{high}};
+    int middle = (low + high) / 2;
+    return list[middle];
+}
+'''
+fill = { low = ["0", "2", "4"], high = ["5", "7", "9"] }
+
+[[drill]]
+id = "how-many-calls"
+topic = "work"
+idea = "one-too-many"
+ask = { kind = "times", line = 4 }
+code = '''
+int calls;
+
+int visit(int n) {
+    calls++;
+    if (n <= 1) {
+        return 1;
+    }
+    return visit(n - 1) + visit(n - {{k}});
+}
+
+int main(void) {
+    return visit({{n}});
+}
+'''
+fill = { n = ["2", "3", "4"], k = ["1", "2"] }
+
+[[drill]]
+id = "stop-when-found"
+topic = "work"
+idea = "break-is-continue"
+ask = { kind = "prints", line = 12 }
+code = '''
+#include <stdio.h>
+
+int main(void) {
+    int list[6] = { 4, 9, 7, 1, 8, 3 };
+    int looked = 0;
+    for (int i = 0; i < 6; i++) {
+        looked++;
+        if (list[i] == {{v}}) {
+            break;
+        }
+    }
+    printf("%d\n", looked);
+    return 0;
+}
+'''
+fill = { v = ["4", "9", "7", "1", "8"] }
