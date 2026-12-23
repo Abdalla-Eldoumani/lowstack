@@ -2,6 +2,7 @@ id = "lists"
 title = "A chain of blocks"
 minutes = 11
 can = "build a linked list, walk along it, take something out of it and free all of it."
+terms = ["linked lists", "nodes", "insert and delete", "traversal"]
 after = ["dangling", "structs"]
 
 [programs]
@@ -58,7 +59,7 @@ ask = { kind = "prints", line = 22, time = 1 }
 
 [[step]]
 kind = "predict"
-title = "The new one's arrow"
+title = "The new one’s arrow"
 text = '''
 This is the line that makes a list out of loose blocks. The third call to `push` is running.
 '''
