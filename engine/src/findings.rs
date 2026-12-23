@@ -36,7 +36,7 @@ impl Finding {
     pub fn stop(kind: &'static str, message: String, detail: String) -> Finding {
         Finding { kind, level: Level::Stop, step: 0, line: 0, col: 0, len: 0, message, detail, at: None, times: 1 }
     }
-    fn error(kind: &'static str, message: String, detail: String) -> Finding {
+    pub(crate) fn error(kind: &'static str, message: String, detail: String) -> Finding {
         Finding { level: Level::Error, ..Finding::stop(kind, message, detail) }
     }
     pub(crate) fn note(kind: &'static str, message: String, detail: String) -> Finding {
@@ -85,7 +85,7 @@ impl Run {
         self.report(f, Meta::default());
     }
 
-    fn report(&mut self, mut f: Finding, m: Meta) {
+    pub(crate) fn report(&mut self, mut f: Finding, m: Meta) {
         let step = self.now();
         let here = self.span_at(step as usize);
         let sp = self.blamed(m).unwrap_or(here);
@@ -215,10 +215,10 @@ impl Run {
 
     fn check_asm(&mut self, at: u32, size: u32, write: bool, base: u8, m: Meta) -> Res<()> {
         if !at.is_multiple_of(size) {
-            let name = if size == 4 {
-                "lw and sw need an address that is a multiple of 4"
-            } else {
-                "lh, lhu and sh need an even address"
+            let name = match size {
+                8 => "fld and fsd need an address that is a multiple of 8",
+                4 => "lw and sw need an address that is a multiple of 4",
+                _ => "lh, lhu and sh need an even address",
             };
             return Err(self.fatal(
                 Finding {
@@ -583,7 +583,7 @@ impl Run {
             }
             Obj::Block(i) => {
                 let b = &self.blocks[i as usize];
-                b.given.clone().unwrap_or_else(|| {
+                b.given.as_ref().map(|g| g.name.clone()).unwrap_or_else(|| {
                     // A line in a loop makes many blocks, so say which one.
                     let same = |b: &&crate::machine::Block| b.line == self.blocks[i as usize].line && b.given.is_none();
                     let total = self.blocks.iter().filter(same).count();
@@ -633,7 +633,7 @@ impl Run {
                 self.path(t, format!("{name}[{}]", off / s), off % s)
             }
             Ty::Struct(i) => match self.p.structs[*i].fields.iter().rev().find(|f| f.off <= off) {
-                Some(f) => self.path(&f.ty, format!("{name}.{}", f.name), off - f.off),
+                Some(f) => self.path(&f.ty, f.of(&name), off - f.off),
                 None => name,
             },
             _ => name,
