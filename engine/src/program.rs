@@ -17,6 +17,8 @@ pub const DEVICES: u32 = 0xf000;
 pub const DEVICES_END: u32 = 0xf014;
 pub const MEM_SIZE: u32 = 0x10000;
 
+/// Microseconds it takes to read a button, the clock or the sensor.
+pub const DEVICE_READ: u64 = 50;
 pub const LEDS: u32 = 0xf000;
 pub const BUTTONS: u32 = 0xf004;
 pub const MILLIS: u32 = 0xf008;
