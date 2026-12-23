@@ -1,0 +1,185 @@
+[[problem]]
+id = "clamp"
+topic = "control"
+level = 1
+title = "Not too low, not too high"
+text = '''
+Give back `x`, but never less than `low` and never more than `high`. Games do this with positions, and controllers with the power of a motor.
+'''
+start = '''
+int clamp(int x, int low, int high) {
+    return x;
+}
+'''
+solution = '''
+int clamp(int x, int low, int high) {
+    if (x < low) {
+        return low;
+    }
+    if (x > high) {
+        return high;
+    }
+    return x;
+}
+'''
+hints = ["There are three cases. Deal with the two unusual ones first and leave the function with `return`."]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "In between it stays", kind = "returns", call = { name = "clamp", args = [5, 0, 10] }, value = 5 },
+    { name = "Too low", kind = "returns", call = { name = "clamp", args = [-3, 0, 10] }, value = 0 },
+    { name = "Too high", kind = "returns", call = { name = "clamp", args = [99, 0, 10] }, value = 10 },
+    { name = "Exactly at the end", kind = "returns", call = { name = "clamp", args = [10, 0, 10] }, value = 10 },
+]
+
+[[problem]]
+id = "leap"
+topic = "control"
+level = 1
+title = "Is there a February 29?"
+text = '''
+Give back 1 if `year` is a leap year, and 0 if not.
+
+Every fourth year is one. Every hundredth is not, except that every four hundredth is one after all.
+'''
+start = '''
+int leap(int year) {
+    return year % 4 == 0;
+}
+'''
+solution = '''
+int leap(int year) {
+    if (year % 400 == 0) {
+        return 1;
+    }
+    if (year % 100 == 0) {
+        return 0;
+    }
+    return year % 4 == 0;
+}
+'''
+hints = ["Begin with the rarest rule. If `year` can be divided by 400, you know the answer and need not look any further."]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "2028 is one", kind = "returns", call = { name = "leap", args = [2028] }, value = 1 },
+    { name = "2027 is not", kind = "returns", call = { name = "leap", args = [2027] }, value = 0 },
+    { name = "1900 was not", kind = "returns", call = { name = "leap", args = [1900] }, value = 0 },
+    { name = "2000 was", kind = "returns", call = { name = "leap", args = [2000] }, value = 1 },
+]
+
+[[problem]]
+id = "digit-sum"
+topic = "control"
+level = 1
+title = "Add up the digits"
+text = '''
+Give back the sum of the digits of `n`, which is never negative. For 1907 that is 17.
+'''
+start = '''
+int digit_sum(int n) {
+    int sum = 0;
+
+    return sum;
+}
+'''
+solution = '''
+int digit_sum(int n) {
+    int sum = 0;
+    while (n > 0) {
+        sum += n % 10;
+        n /= 10;
+    }
+    return sum;
+}
+'''
+hints = ["`n % 10` is the last digit, and `n / 10` is the number without it.", "Do both in a loop until nothing is left of `n`."]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "Four digits", kind = "returns", call = { name = "digit_sum", args = [1907] }, value = 17 },
+    { name = "A single one", kind = "returns", call = { name = "digit_sum", args = [8] }, value = 8 },
+    { name = "Zeros in between", kind = "returns", call = { name = "digit_sum", args = [1000001] }, value = 2 },
+    { name = "Zero", kind = "returns", call = { name = "digit_sum", args = [0] }, value = 0 },
+]
+
+[[problem]]
+id = "triangle"
+topic = "control"
+level = 2
+title = "What kind of triangle?"
+text = '''
+You get three lengths. Give back how many of the sides are the same: 3, 2, or 1 if they are all different.
+
+If no triangle can be made of them, give back 0. Two sides together have to be longer than the third.
+'''
+start = '''
+int triangle(int a, int b, int c) {
+    return 1;
+}
+'''
+solution = '''
+int triangle(int a, int b, int c) {
+    if (a + b <= c || a + c <= b || b + c <= a) {
+        return 0;
+    }
+    if (a == b && b == c) {
+        return 3;
+    }
+    if (a == b || b == c || a == c) {
+        return 2;
+    }
+    return 1;
+}
+'''
+hints = [
+    "First find out whether it is a triangle at all. There are three ways in which it can fail.",
+    "`a == b == c` does not ask what you mean. Write two comparisons with `&&`.",
+]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "All the same", kind = "returns", call = { name = "triangle", args = [4, 4, 4] }, value = 3 },
+    { name = "The first and the last are the same", kind = "returns", call = { name = "triangle", args = [5, 3, 5] }, value = 2 },
+    { name = "All different", kind = "returns", call = { name = "triangle", args = [3, 4, 5] }, value = 1 },
+    { name = "One side is too long", kind = "returns", call = { name = "triangle", args = [9, 2, 3] }, value = 0 },
+    { name = "It just does not close", kind = "returns", call = { name = "triangle", args = [2, 5, 3] }, value = 0 },
+]
+
+[[problem]]
+id = "common-divisor"
+topic = "control"
+level = 2
+title = "The oldest algorithm"
+text = '''
+Give back the largest number that divides both `a` and `b`. Both are at least 1.
+
+Euclid knew how, some 2,300 years ago: replace the larger number by what is left when you divide it by the smaller one. Go on until one of them is 0. The other one is the answer.
+'''
+start = '''
+int common(int a, int b) {
+    return 1;
+}
+'''
+solution = '''
+int common(int a, int b) {
+    while (b != 0) {
+        int left = a % b;
+        a = b;
+        b = left;
+    }
+    return a;
+}
+'''
+hints = [
+    "In each round, `a` becomes `b`, and `b` becomes `a % b`. You need a variable to keep one of them.",
+    "It does not matter which one is larger at the start. If it is the wrong way round, the first round swaps them.",
+]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "12 and 18", kind = "returns", call = { name = "common", args = [12, 18] }, value = 6 },
+    { name = "The larger one first", kind = "returns", call = { name = "common", args = [100, 75] }, value = 25 },
+    { name = "Nothing in common", kind = "returns", call = { name = "common", args = [17, 5] }, value = 1 },
+    { name = "Large numbers, little work", kind = "work", call = { name = "common", args = [1836311903, 1134903170] }, instructions = 2000 },
+]
