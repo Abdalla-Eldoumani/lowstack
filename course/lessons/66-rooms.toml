@@ -2,6 +2,7 @@ id = "rooms"
 title = "255 rooms in one byte"
 minutes = 12
 can = "explain what a clock is for in a chip, and get a long row of different numbers out of one byte."
+terms = ["LFSR", "shift register", "clock", "flip-flop", "sequential logic"]
 after = ["adder"]
 
 [programs]
