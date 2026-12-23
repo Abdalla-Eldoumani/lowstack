@@ -12,7 +12,7 @@ We are four students at the University of Calgary, and this is our project in CP
 - **Practice.** 47 kinds of question, with new names and numbers every time. When an answer is wrong in a way that many people are wrong, Lowstack says which idea is behind it and asks again some days later.
 - **Your own code.** Paste a program and run it forwards and backwards. A write past the end of an array, which a normal run would hide, stops with an explanation.
 - **Classes.** An instructor sets a task and students hand in. In the lab, a short check asks every student about the program they handed in themselves. The results leave as a file for Brightspace or Canvas.
-- **Roadmaps** into four kinds of job, with the skills that employers asked for in 316 job postings we counted on December 22, 2026.
+- **Roadmaps** into four kinds of job, with the skills that employers asked for in 303 job postings from 75 companies, counted on December 22, 2026.
 
 ## Try it
 
