@@ -2,6 +2,7 @@ id = "count-work"
 title = "The loop that starts over"
 minutes = 11
 can = "tell how the work of a program grows with its input, and get rid of a loop inside a loop."
+terms = ["big O", "time complexity", "quadratic and linear", "nested loops"]
 after = ["same-text", "arrays"]
 
 [programs]
