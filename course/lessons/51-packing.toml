@@ -1,0 +1,105 @@
+id = "packing"
+title = "A struct is not a message"
+minutes = 11
+can = "turn a number into bytes for another computer, and back."
+ideas = ["bytes-are-positive"]
+after = ["byte-order", "fields"]
+
+[programs]
+minus = '''
+#include <stdio.h>
+
+int main(void) {
+    char message[3] = "\x02\xc8";
+    int length = message[1];
+    printf("%d\n", length);
+    return 0;
+}
+'''
+wire = '''
+int main(void) {
+    unsigned int n = 1000;
+    unsigned char out[4];
+    out[0] = n >> 24;
+    out[1] = n >> 16;
+    out[2] = n >> 8;
+    out[3] = n;
+    return 0;
+}
+'''
+
+[[step]]
+kind = "predict"
+title = "The second byte"
+text = "Two bytes arrived from the network, `02` and `c8`. The second one says how long the message is. `c8` is 200 in decimal. What does this print?"
+program = "minus"
+ask = { kind = "prints", line = 6 }
+note = "A message of -56 bytes. Whatever comes from outside belongs into an `unsigned char`, and then this cannot happen."
+
+[[step]]
+kind = "read"
+title = "Why not just send the struct?"
+text = '''
+It is tempting. The data is in a struct already, so why not send its bytes as they are?
+
+It works for as long as both sides are the same computer with the same compiler. Otherwise three things can differ. The gaps between the members are not the same everywhere. An `int` may have another size. And as you have seen, some machines keep the low byte first and others the high byte.
+
+So the people who built the Internet agreed on one order for everybody. The byte that counts most goes first, just as you write a number on paper. It is called **network byte order**, and it is the opposite of what your computer does.
+'''
+
+[[step]]
+kind = "watch"
+title = "1000, ready to travel"
+text = "The program sends the top byte first. Compare the bytes of `n` with those of `out`."
+program = "wire"
+until = { line = 0 }
+panel = "bytes"
+notice = "`n` is kept as `e8 03 00 00` and `out` reads `00 00 03 e8`. Nobody had to ask what kind of machine this is, because shifting works on the number and not on its bytes. The same lines are right everywhere."
+
+[[step]]
+kind = "write"
+title = "There and back"
+text = '''
+Write `put16`, which stores a number from 0 to 65535 in two bytes, the high one first. Then write `get32`, which reads four bytes and gives the number they stand for.
+'''
+start = '''
+void put16(unsigned char *to, unsigned int n) {
+    to[0] = n;
+}
+
+unsigned int get32(const unsigned char *from) {
+    return from[0];
+}
+'''
+solution = '''
+void put16(unsigned char *to, unsigned int n) {
+    to[0] = n >> 8;
+    to[1] = n;
+}
+
+unsigned int get32(const unsigned char *from) {
+    return (unsigned int)from[0] << 24 | from[1] << 16 | from[2] << 8 | from[3];
+}
+'''
+hints = [
+    "Storing a number in an `unsigned char` keeps its lowest 8 bits. To send the ones above, shift them down first.",
+    "On the way back, each byte has to go up to its place, and `|` puts them together.",
+    "The first byte goes up by 24. Make it an `unsigned int` before you shift it, or a byte of 128 and more runs into the sign.",
+]
+note = "Port numbers, lengths and addresses in every packet are written with two functions like these. In C programs they are often called `htons` and `ntohl`, which stands for \"host to network, short\" and \"network to host, long\"."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "Port 443", kind = "leaves", call = { name = "put16", args = [[0, 0], 443] }, arg = 0, want = [1, 187] },
+    { name = "The largest one", kind = "leaves", call = { name = "put16", args = [[0, 0], 65535] }, arg = 0, want = [255, 255] },
+    { name = "1000 comes back", kind = "returns", call = { name = "get32", args = [[0, 0, 3, 232]] }, value = 1000 },
+    { name = "So does the address 10.1.2.3", kind = "returns", call = { name = "get32", args = [[10, 1, 2, 3]] }, value = 167838211 },
+    { name = "And one with the top bit set", kind = "returns", call = { name = "get32", args = [[255, 255, 255, 254]] }, value = -2 },
+    { name = "Nothing goes wrong on the way", kind = "clean" },
+]
+
+[[source]]
+fact = "Headers are sent with the most significant octet of a number first."
+from = "RFC 791, Internet Protocol, Appendix B"
+url = "https://www.rfc-editor.org/rfc/rfc791#appendix-B"
