@@ -2,19 +2,19 @@
 
 import css from '@/components/class/class.module.css'
 import { Gate } from '@/components/class/Gate'
-import { type AssignmentView, useFetched, useParam } from '@/lib/api'
+import { type AssignmentView, useFetched } from '@/lib/api'
 import type { Taught } from '@/lib/course'
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { ForInstructor } from './ForInstructor'
 import { ForStudent } from './ForStudent'
 
 export function Assignment({ taught }: { taught: Taught[] }) {
-  const id = useParam('id')
-  if (id === undefined) return <main id="main" className={`page ${css.main}`} />
-  return <Gate why="This assignment belongs to a class.">{() => <Load id={id ?? ''} taught={taught} />}</Gate>
+  return <Gate why="This assignment belongs to a class.">{() => <Load taught={taught} />}</Gate>
 }
 
-function Load({ id, taught }: { id: string; taught: Taught[] }) {
+function Load({ taught }: { taught: Taught[] }) {
+  const id = useSearchParams().get('id') ?? ''
   const { data: a, error, again } = useFetched<AssignmentView>(`/assignments/${encodeURIComponent(id)}`)
   if (error) {
     return (
