@@ -1,0 +1,139 @@
+id = "recursion"
+title = "Every call has its own copy"
+minutes = 8
+can = "follow a function that calls itself, and say what each waiting call is holding."
+after = ["frames"]
+
+[programs]
+sum = '''
+#include <stdio.h>
+
+int sum(int n) {
+    if (n == 0) {
+        return 0;
+    }
+    int rest = sum(n - 1);
+    return n + rest;
+}
+
+int main(void) {
+    printf("%d\n", sum(3));
+    return 0;
+}
+'''
+order = '''
+#include <stdio.h>
+
+void show(int n) {
+    if (n == 0) {
+        return;
+    }
+    show(n - 1);
+    printf("%d ", n);
+}
+
+int main(void) {
+    show(4);
+    printf("\n");
+    return 0;
+}
+'''
+
+[[step]]
+kind = "watch"
+title = "Going down"
+text = '''
+`sum(3)` needs `sum(2)`, which needs `sum(1)`, which needs `sum(0)`. Run until the last one is about to answer.
+'''
+program = "sum"
+until = { line = 5 }
+notice = "Four calls of the same function, four variables called `n`, and each has its own value. None of the first three has finished line 7 yet: `rest` has no value in any of them."
+
+[[step]]
+kind = "predict"
+title = "How many are waiting?"
+text = "Stop at the bottom for a moment."
+program = "sum"
+ask = { kind = "depth", line = 5 }
+
+[[step]]
+kind = "watch"
+title = "Coming back up"
+text = "Now let the answers travel back. Watch `rest` get its value in one call after another."
+program = "sum"
+from = { line = 5 }
+until = { line = 0 }
+notice = "Each call wakes up on line 7, right where it stopped, with its own `n` still in place. That is what the pile of memory is for: it remembers where everybody was."
+
+[[step]]
+kind = "predict"
+title = "Before or after?"
+text = '''
+Here the `printf` comes after the call to itself. Which number appears first?
+'''
+program = "order"
+ask = { kind = "prints", line = 8, time = 1 }
+note = "All four calls get stuck on line 7 before any of them reaches the `printf`. The last one to start is the first to get there, so the output is 1 2 3 4. Put the `printf` above the call and it would be 4 3 2 1."
+
+[[step]]
+kind = "write"
+title = "Power, the clever way"
+text = '''
+Write `power(b, e)`, which gives b to the power e.
+
+You could multiply e times. Try to do better: when e is even, `power(b, e)` is `power(b, e / 2)` squared. That way 2 to the 30 takes six calls instead of thirty.
+'''
+start = '''
+#include <stdio.h>
+
+int power(int b, int e) {
+
+    return 0;
+}
+
+int main(void) {
+    printf("%d\n", power(2, 30));
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+int power(int b, int e) {
+    if (e == 0) {
+        return 1;
+    }
+    int half = power(b, e / 2);
+    if (e % 2 == 0) {
+        return half * half;
+    }
+    return half * half * b;
+}
+
+int main(void) {
+    printf("%d\n", power(2, 30));
+    return 0;
+}
+'''
+hints = [
+    "Start with the case that needs no further call. Anything to the power 0 is 1.",
+    "Keep the result of `power(b, e / 2)` in a variable. If you write the call twice, all the savings are gone.",
+    "For an odd e, `e / 2` drops the half, so you are one factor of b short. Multiply it in.",
+]
+note = "Cryptography does exactly this with numbers hundreds of digits long. The slow way would not finish before the sun burns out."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "2 to the 30", kind = "returns", call = { name = "power", args = [2, 30] }, value = 1073741824 },
+    { name = "3 to the 5", kind = "returns", call = { name = "power", args = [3, 5] }, value = 243 },
+    { name = "Anything to the power 0", kind = "returns", call = { name = "power", args = [7, 0] }, value = 1 },
+    { name = "A negative base", kind = "returns", call = { name = "power", args = [-2, 3] }, value = -8 },
+    { name = "It stops, and fits in memory", kind = "clean" },
+]
+
+[[step]]
+kind = "own"
+title = "About your own program"
+text = "Three questions about your `power`."
+count = 3
