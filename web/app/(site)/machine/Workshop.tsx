@@ -1,0 +1,194 @@
+'use client'
+
+import { Editor } from '@/components/Editor'
+import { ending, Findings } from '@/components/Findings'
+import { LiveBoard } from '@/components/LiveBoard'
+import { Quiz } from '@/components/Quiz'
+import { Moment, Timeline } from '@/components/Views'
+import type { Lang } from '@/lib/engine'
+import { save, useSaved } from '@/lib/progress'
+import { pack, unpack } from '@/lib/share'
+import { useEngine, useRun } from '@/lib/useMachine'
+import { usePlay } from '@/lib/usePlay'
+import { useEffect, useId, useState } from 'react'
+import css from './Workshop.module.css'
+
+export interface Example {
+  name: string
+  lang: Lang
+  source: string
+}
+
+const FIRST = `#include <stdio.h>
+
+int main(void) {
+    int a[4] = {5, 2, 8, 1};
+    int *best = &a[0];
+    for (int i = 1; i < 4; i++) {
+        if (a[i] > *best) {
+            best = &a[i];
+        }
+    }
+    printf("%d\\n", *best);
+    return 0;
+}
+`
+
+/** Any program, on the machine. */
+export function Workshop({ examples }: { examples: Example[] }) {
+  const { ready, failed, retry } = useEngine()
+  const kept = useSaved().code
+  const lang: Lang = kept['own/lang'] === 'asm' ? 'asm' : 'c'
+  const source = kept[`own/${lang}`] ?? (lang === 'c' ? FIRST : '')
+  const [input, setInput] = useState('')
+  const [ran, setRan] = useState<{ source: string; lang: Lang; input: string; asked: number } | null>(null)
+  const [quiz, setQuiz] = useState(0)
+  const [covered, setCovered] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const id = useId()
+
+  const { machine, problem, wire } = useRun(ready && ran !== null, ran?.source ?? '', ran?.lang ?? 'c', { stdin: ran?.input ?? '' })
+  const { step, go } = usePlay(0)
+  const fresh = ran?.source === source && ran.lang === lang && ran.input === input
+  const change = (text: string, to = lang) => save((s) => ({ code: { ...s.code, [`own/${to}`]: text, 'own/lang': to } }))
+
+  useEffect(() => {
+    unpack(window.location.hash).then((shared) => {
+      if (!shared) return
+      change(shared.source, shared.lang)
+      setRan({ ...shared, input: '', asked: 0 })
+      window.history.replaceState(null, '', window.location.pathname)
+    })
+    // Only when the page opens with a program in its address.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const run = () => {
+    if (!ready) return
+    setQuiz(0)
+    go(0)
+    setRan({ source, lang, input, asked: Date.now() })
+  }
+  const copy = async () => {
+    const hash = await pack({ lang, source })
+    const link = `${window.location.origin}${window.location.pathname}#${hash}`
+    try {
+      await navigator.clipboard.writeText(link)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2500)
+    } catch {
+      window.history.replaceState(null, '', `#${hash}`)
+    }
+  }
+
+  const o = machine?.overview
+  const end = o && ran && ending(o.end, ran.lang)
+  return (
+    <main id="main" className={css.main}>
+      <div className={css.write}>
+        <h1>Your own code</h1>
+        <p>
+          Paste a program and look at every value it ever held. It is run here in the page, so it is never sent anywhere.
+        </p>
+        <div className={css.tools}>
+          <fieldset className={css.lang}>
+            <legend className="unseen">Language</legend>
+            {(['c', 'asm'] as const).map((l) => (
+              <label key={l}>
+                <input type="radio" name="lang" checked={lang === l} onChange={() => save((s) => ({ code: { ...s.code, 'own/lang': l } }))} />
+                {l === 'c' ? 'C' : 'RISC-V assembly'}
+              </label>
+            ))}
+          </fieldset>
+          <label className={css.pick}>
+            <span className="unseen">Load an example</span>
+            <select
+              className="field"
+              value=""
+              onChange={(e) => {
+                const x = examples[Number(e.target.value)]
+                if (x) change(x.source, x.lang)
+              }}
+            >
+              <option value="" disabled>
+                Load an example
+              </option>
+              {examples.map((x, i) => (
+                <option key={x.name} value={i}>
+                  {x.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <Editor
+          key={lang}
+          value={source}
+          change={(t) => change(t)}
+          lang={lang}
+          label="Your program"
+          problem={fresh ? problem : null}
+          scopes={fresh ? o?.scopes : undefined}
+          wire={fresh ? wire : undefined}
+          now={fresh && machine ? machine.state(step).line : 0}
+          send={run}
+        />
+        {/scanf|getchar|fgets|ecall/.test(source) && (
+          <div className={css.input}>
+            <label htmlFor={id}>What it gets when it asks for input</label>
+            <textarea id={id} className="field machine" rows={2} value={input} onChange={(e) => setInput(e.target.value)} />
+          </div>
+        )}
+        <div className={css.keys}>
+          <button type="button" className="key" onClick={run} aria-disabled={!ready}>
+            {ready ? 'Run it' : 'Starting the machine'}
+          </button>
+          {fresh && machine && (
+            <button type="button" className="key second" onClick={() => setQuiz(((ran?.asked ?? 0) % 100_000) + 1)}>
+              Ask me about it
+            </button>
+          )}
+          <button type="button" className="quiet" onClick={copy}>
+            Copy a link to this program
+          </button>
+          <span role="status">{copied && 'Copied. The program is inside the link.'}</span>
+        </div>
+      </div>
+
+      <div className={css.see}>
+        {failed ? (
+          <div className="flow">
+            <p>The machine did not load. Check your connection.</p>
+            <button type="button" className="key second small" onClick={retry}>
+              Try again
+            </button>
+          </div>
+        ) : problem && ran ? (
+          <div className={css.problem} role="alert">
+            <h2>Line {problem.line} is not C yet</h2>
+            <p>{problem.message}</p>
+            {problem.hint && <p>{problem.hint}</p>}
+          </div>
+        ) : machine && o ? (
+          <>
+            {!fresh && <p className={css.old}>You have changed the program since this run.</p>}
+            <Findings findings={o.findings} open={(f) => go(f.step)} />
+            {end && <p>{end}</p>}
+            {o.board && <LiveBoard source={ran?.source ?? ''} lang={ran?.lang ?? 'c'} />}
+            {quiz > 0 && <Quiz key={quiz} machine={machine} seed={quiz} look={go} cover={setCovered} />}
+            {covered ? (
+              <p className={css.empty}>The pictures are back as soon as you have answered.</p>
+            ) : (
+              <>
+                <Timeline machine={machine} step={step} go={go} wire={wire} />
+                <Moment machine={machine} step={step} wire={wire} />
+              </>
+            )}
+          </>
+        ) : (
+          <p className={css.empty}>Run the program, and this is where you see what it did.</p>
+        )}
+      </div>
+    </main>
+  )
+}
