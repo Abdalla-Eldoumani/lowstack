@@ -82,3 +82,58 @@ start:  lui   t0, 0x12345
 forward:
         sgt   a0, a1, a2
         lw    fp, 0(fp)
+        flw       ft0, 4(sp)
+        fld       fs11, -8(s0)
+        fsw       fa0, 12(a1)
+        fsd       ft11, -16(s0)
+        fadd.s    ft0, ft1, ft2
+        fsub.s    fa0, fa1, fa2
+        fmul.s    fs0, fs1, fs2
+        fdiv.s    ft8, ft9, ft10
+        fsqrt.s   ft3, ft4
+        fsgnj.s   ft5, ft6, ft7
+        fsgnjn.s  ft5, ft6, ft7
+        fsgnjx.s  ft5, ft6, ft7
+        fmin.s    fa3, fa4, fa5
+        fmax.s    fa3, fa4, fa5
+        feq.s     t0, fa6, fa7
+        flt.s     t1, fa6, fa7
+        fle.s     t2, fa6, fa7
+        fcvt.w.s  a0, ft0
+        fcvt.w.s  a0, ft0, rtz
+        fcvt.wu.s a1, ft1, rup
+        fcvt.s.w  ft2, a2
+        fcvt.s.wu ft3, a3, rdn
+        fmv.x.w   a4, ft4
+        fmv.w.x   ft5, a5
+        fadd.d    ft0, ft1, ft2
+        fadd.d    ft0, ft1, ft2, rne
+        fsub.d    fa0, fa1, fa2
+        fmul.d    fs0, fs1, fs2
+        fdiv.d    ft8, ft9, ft10
+        fsqrt.d   ft3, ft4, rmm
+        fsgnj.d   ft5, ft6, ft7
+        fsgnjn.d  ft5, ft6, ft7
+        fsgnjx.d  ft5, ft6, ft7
+        fmin.d    fa3, fa4, fa5
+        fmax.d    fa3, fa4, fa5
+        feq.d     t0, fa6, fa7
+        flt.d     t1, fa6, fa7
+        fle.d     t2, fa6, fa7
+        fcvt.w.d  a0, ft0
+        fcvt.w.d  a0, ft0, rtz
+        fcvt.wu.d a1, ft1
+        fcvt.d.w  ft2, a2
+        fcvt.d.wu ft3, a3
+        fcvt.s.d  ft4, ft5
+        fcvt.d.s  ft6, ft7
+        fmv.s     fa0, fs3
+        fmv.d     fa0, fs4
+        fneg.s    fa1, fs5
+        fneg.d    fa1, fs6
+        fabs.s    fa2, fs7
+        fabs.d    fa2, fs8
+        fgt.s     t3, fs9, fs10
+        fgt.d     t3, fs9, fs10
+        fge.s     t4, f0, f1
+        fge.d     t4, f30, f31
