@@ -1,0 +1,130 @@
+id = "rooms"
+title = "255 rooms in one byte"
+minutes = 12
+can = "explain what a clock is for in a chip, and get a long row of different numbers out of one byte."
+after = ["adder"]
+
+[programs]
+swap = '''
+#include <stdio.h>
+
+int main(void) {
+    int a = 1;
+    int b = 2;
+    a = b;
+    b = a;
+    printf("%d %d\n", a, b);
+    return 0;
+}
+'''
+row = '''
+#include <stdio.h>
+
+int main(void) {
+    int in = 1;
+    int a = 0, b = 0, c = 0;
+    for (int tick = 0; tick < 4; tick++) {
+        int next_a = in;
+        int next_b = a;
+        int next_c = b;
+        a = next_a;
+        b = next_b;
+        c = next_c;
+        in = 0;
+        printf("%d%d%d\n", a, b, c);
+    }
+    return 0;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "A chip has no next line"
+text = '''
+A program does one line after the other. A chip does not. All its parts work at the same time, all the time, and if you change something at one end, the change runs through the wires like a rumour.
+
+To keep order there is a clock. It ticks, some billion times a second in a fast chip. Between two ticks, everything is worked out from the old values. On the tick, all parts that remember something take over their new value, all at the same moment.
+
+Such a part is called a **flip-flop**, and it remembers a single bit.
+'''
+
+[[step]]
+kind = "predict"
+title = "Two lines, one after the other"
+text = "Somebody wants to swap two values and writes it down like this. What is printed?"
+program = "swap"
+ask = { kind = "prints", line = 8 }
+note = "In C you need a third variable. In a chip you do not. Two flip-flops that are wired to each other swap on every tick, because each of them takes the value that the other one had before."
+
+[[step]]
+kind = "watch"
+title = "Hand it on"
+text = "To write a chip down in C, first work out all the new values from the old ones. Then replace them. Here three flip-flops stand in a row, and each hands its bit to the next."
+program = "row"
+until = { line = 0 }
+notice = "The 1 moves one place with every tick and falls out at the end. This is called a shift register. It turns bits that come over a single wire into a whole byte."
+
+[[step]]
+kind = "write"
+title = "The jungle in a byte"
+text = '''
+In 1982 a game called Pitfall! had 255 different rooms, and its cartridge had room for about 4,000 bytes in all. The rooms were not stored. They were worked out from a shift register of eight bits, whose end is wired back to its beginning.
+
+Write `next`. Move all bits one place to the left. The new bit 0 is bit 7, bit 5, bit 4 and bit 3 of the old number, combined with `^`. Keep eight bits.
+'''
+start = '''
+#include <stdio.h>
+
+int next(int room) {
+    return room;
+}
+
+int main(void) {
+    int room = 0xc4;
+    int seen = 0;
+    do {
+        room = next(room);
+        seen++;
+    } while (room != 0xc4 && seen < 1000);
+    printf("%d rooms\n", seen);
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+int next(int room) {
+    int in = (room >> 7 ^ room >> 5 ^ room >> 4 ^ room >> 3) & 1;
+    return (room << 1 | in) & 0xff;
+}
+
+int main(void) {
+    int room = 0xc4;
+    int seen = 0;
+    do {
+        room = next(room);
+        seen++;
+    } while (room != 0xc4 && seen < 1000);
+    printf("%d rooms\n", seen);
+    return 0;
+}
+'''
+hints = [
+    "`room >> 7` brings bit 7 to the place of bit 0. Do the same with the other three.",
+    "Combine the four with `^`, and keep only the lowest bit with `& 1`.",
+    "After `room << 1` there is a zero at the right for the new bit, and a ninth bit at the left that has to go.",
+]
+note = "255 numbers, each of them once, and then it starts again from the beginning. Only 0 is missing, because out of nothing but zeros comes a zero. The game reads the bits of each number: some say which trees there are, others whether there is a pit or a crocodile. Chips use the same trick to test themselves and to make noise."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "After the first room comes 0x89", kind = "returns", call = { name = "next", args = [0xc4] }, value = 0x89 },
+    { name = "A number that has a zero coming in", kind = "returns", call = { name = "next", args = [0x89] }, value = 0x12 },
+    { name = "All 255 rooms", kind = "prints", text = "255 rooms" },
+]
+
+[[source]]
+fact = "The rooms of Pitfall! come from a shift register of eight bits with this feedback, starting with 0xC4, and there are 255 of them."
+from = "Jack Evoniuk, Pitfall: building a world in 50 bytes"
+url = "https://evoniuk.github.io/posts/pitfall.html"
