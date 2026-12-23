@@ -66,7 +66,16 @@ function AllClasses({ me, again }: { me: Me; again: () => void }) {
           <h2>Join a class</h2>
           <div>
             <label htmlFor={`${id}c`}>The code from your instructor</label>
-            <input id={`${id}c`} name="code" className="field machine" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={12} required />
+            <input
+              id={`${id}c`}
+              name="code"
+              className="field machine"
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              maxLength={12}
+              required
+            />
           </div>
           <div className={css.row}>
             <button type="submit" className="key">
@@ -113,11 +122,7 @@ function Account({ me, again }: { me: Me; again: () => void }) {
         </a>
         {sure ? (
           <>
-            <button
-              type="button"
-              className="key small"
-              onClick={() => api('DELETE', '/me').then(again, (e: unknown) => setError(said(e)))}
-            >
+            <button type="button" className="key small" onClick={() => api('DELETE', '/me').then(again, (e: unknown) => setError(said(e)))}>
               Yes, delete {me.user.email} and all of it
             </button>
             <button type="button" className="quiet" onClick={() => setSure(false)}>
@@ -194,7 +199,11 @@ function OneClass({ id, me }: { id: string; me: Me }) {
           )}
         </div>
         {c.assignments.length === 0 ? (
-          <p>{c.teaches ? 'None yet. Make the first one: it can be a task from our lessons, or your own.' : 'Your instructor has not set any yet.'}</p>
+          <p>
+            {c.teaches
+              ? 'None yet. Make the first one: it can be a task from our lessons, or your own.'
+              : 'Your instructor has not set any yet.'}
+          </p>
         ) : (
           <ul className={css.list}>
             {c.assignments.map((a) => (
@@ -203,7 +212,11 @@ function OneClass({ id, me }: { id: string; me: Me }) {
                 <span>
                   {[
                     a.due ? `due ${when(a.due)}` : 'no due date',
-                    c.teaches ? `${a.handedIn} of ${students.length} handed in` : a.mine ? `you pass ${a.mine.replace('/', ' of ')} checks` : 'not handed in yet',
+                    c.teaches
+                      ? `${a.handedIn} of ${students.length} handed in`
+                      : a.mine
+                        ? `you pass ${a.mine.replace('/', ' of ')} checks`
+                        : 'not handed in yet',
                     c.teaches ? (a.checked ? `${a.checked} lab checks done` : null) : a.sat ? 'lab check done' : null,
                     a.open ? 'lab check open now' : null,
                   ]
@@ -241,7 +254,11 @@ function OneClass({ id, me }: { id: string; me: Me }) {
                       {p.id !== me.user.id &&
                         (asked === `out ${p.id}` ? (
                           <span className={css.row}>
-                            <button type="button" className="key small" onClick={() => act(api('DELETE', `/classes/${c.id}/people/${p.id}`))}>
+                            <button
+                              type="button"
+                              className="key small"
+                              onClick={() => act(api('DELETE', `/classes/${c.id}/people/${p.id}`))}
+                            >
                               Yes, remove {p.name} and their work
                             </button>
                             <button type="button" className="quiet" onClick={() => setAsked(null)}>
