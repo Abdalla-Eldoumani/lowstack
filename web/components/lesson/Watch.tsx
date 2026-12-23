@@ -63,7 +63,16 @@ function InSteps({ step: s, source, lang, run, focus, done }: Props) {
       lang={lang}
       focus={focus}
       notice={seen && <Rich text={s.notice} />}
-      read={<Code source={source} lang={lang} scopes={machine.overview.scopes} wire={run.wire} now={machine.state(step).line} label="The program" />}
+      read={
+        <Code
+          source={source}
+          lang={lang}
+          scopes={machine.overview.scopes}
+          wire={run.wire}
+          now={machine.state(step).line}
+          label="The program"
+        />
+      }
       act={
         <>
           {machine.overview.board && <Board overview={machine.overview} events={s.inputs.events ?? []} at={machine.state(step).micros} />}
@@ -127,7 +136,11 @@ function OnBoard({ step: s, source, lang, run, focus, done }: Props) {
         seen ? (
           <JobBar job="Read what happened, then go on." action="Continue" act={done} other={{ name: 'Run it again', act: start }} />
         ) : (
-          <JobBar job="Run the program and keep an eye on the lights." action={running ? 'Skip ahead' : 'Run it'} act={running ? finish : start} />
+          <JobBar
+            job="Run the program and keep an eye on the lights."
+            action={running ? 'Skip ahead' : 'Run it'}
+            act={running ? finish : start}
+          />
         )
       }
     />
