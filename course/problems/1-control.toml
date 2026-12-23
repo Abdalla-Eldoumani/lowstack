@@ -1,5 +1,6 @@
 [[problem]]
 id = "clamp"
+after = "conditions"
 topic = "control"
 level = 1
 title = "Not too low, not too high"
@@ -34,6 +35,7 @@ checks = [
 
 [[problem]]
 id = "leap"
+after = "conditions"
 topic = "control"
 level = 1
 title = "Is there a February 29?"
@@ -70,6 +72,7 @@ checks = [
 
 [[problem]]
 id = "digit-sum"
+after = "switch"
 topic = "control"
 level = 1
 title = "Add up the digits"
@@ -105,6 +108,7 @@ checks = [
 
 [[problem]]
 id = "triangle"
+after = "conditions"
 topic = "control"
 level = 2
 title = "What kind of triangle?"
@@ -148,6 +152,7 @@ checks = [
 
 [[problem]]
 id = "common-divisor"
+after = "switch"
 topic = "control"
 level = 2
 title = "The oldest algorithm"
