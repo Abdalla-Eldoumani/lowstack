@@ -37,7 +37,12 @@ export function Own({ step: s, task, lang, ready, focus, done }: Props) {
         lang={lang}
         focus={focus}
         bar={
-          <JobBar job={ready ? 'Go on to the next step.' : 'Starting the machine.'} action="Continue" act={() => ready && done()} waiting={!ready} />
+          <JobBar
+            job={ready ? 'Go on to the next step.' : 'Starting the machine.'}
+            action="Continue"
+            act={() => ready && done()}
+            waiting={!ready}
+          />
         }
       />
     )
