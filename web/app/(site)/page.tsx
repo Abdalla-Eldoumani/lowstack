@@ -1,3 +1,4 @@
+import { Dots } from '@/components/Dots'
 import { Hero } from '@/components/Hero'
 import { LiveBoard } from '@/components/LiveBoardSection'
 import { course, outline } from '@/lib/content'
@@ -25,26 +26,34 @@ export default function Page() {
       </section>
 
       <section className={`page ${css.part}`}>
-        <h2>It ends with things you can touch</h2>
+        <h2>A screen is a piece of memory</h2>
         <div className={css.words}>
           <p>
-            {outline.length} lessons go from the first pointer to the processor’s own instructions, and then to a board with lights and
-            buttons. This one is running a real program. Switch it on and hold a button down.
+            Store a number at the right address, and a dot lights up. That is all this program does. Switch the board on, hold a button down
+            and draw something.
           </p>
           <p>
+            {outline.length} lessons begin with a single variable and go on to games, networks, robots and the inside of a processor. There
+            are {course.problems.length} small programs to write as well, and questions that are new every time.
+          </p>
+          <p className={css.links}>
             <Link href="/learn/">See all lessons</Link>
+            <Link href="/practice/">Go straight to practice</Link>
           </p>
         </div>
         <LiveBoard />
       </section>
 
       <section className={`page ${css.part}`}>
-        <h2>Four jobs that need this</h2>
-        <ul className={css.jobs}>
+        <h2>What are you curious about?</h2>
+        <div className={css.words}>
+          <p>Pick one, and see what to learn for it, in which order, and what to build on the way.</p>
+        </div>
+        <ul className={css.fields}>
           {course.sectors.map((s) => (
             <li key={s.id}>
+              <Dots rows={s.picture} />
               <Link href={`/roadmaps/${s.id}/`}>{s.title}</Link>
-              <p>{s.short}</p>
             </li>
           ))}
         </ul>
