@@ -35,9 +35,11 @@
   flex-direction: column;
   align-self: start;
   gap: var(--s5);
-  max-height: calc(100dvh - var(--top) - var(--bar));
-  margin-top: calc(-1 * var(--s6));
-  padding-block: var(--s6) var(--s4);
+  max-height: calc(100dvh - var(--top) - var(--before, 0rem) - var(--bar));
+  /* A little wider than what is in it, so that the frame around a field with the focus is not cut off. */
+  margin: calc(-1 * var(--s6)) -4px 0;
+  padding: var(--s6) 4px var(--s4);
+  overflow: auto;
 }
 .left .text {
   flex: none;
@@ -54,6 +56,7 @@
 .alone .left {
   position: static;
   max-height: none;
+  overflow: visible;
 }
 
 /* The editor and the list of what it has to pass. */
@@ -79,6 +82,7 @@
     max-height: none;
     margin: 0;
     padding: 0;
+    overflow: visible;
   }
   .left .read {
     min-height: 0;
