@@ -3,8 +3,9 @@
 
 use lowstack_engine::grade::{grade as run_checks, Exercise};
 use lowstack_engine::ideas::IDEAS;
-use lowstack_engine::machine::{Inputs, Limits, Run};
+use lowstack_engine::machine::{End, Inputs, Limits, Run};
 use lowstack_engine::questions::{Ask, Question};
+use lowstack_engine::view::Overview;
 use lowstack_engine::{build_for, Lang};
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
@@ -77,6 +78,8 @@ impl Live {
 #[wasm_bindgen]
 pub struct Machine {
     run: Run,
+    /// What a busy board did after its log was full. Its lights need no log.
+    whole: Option<Run>,
 }
 
 #[wasm_bindgen]
@@ -87,11 +90,18 @@ impl Machine {
         let inputs: Inputs = if inputs.is_empty() { Inputs::default() } else { read(inputs)? };
         let program = build_for(source, lang(language), &inputs).map_err(|p| JsValue::from_str(&json(&p)))?;
         let limits = Limits { millis: if millis > 0 { millis } else { Limits::default().millis }, ..Limits::default() };
-        Ok(Machine { run: Run::new(program, inputs, limits, true) })
+        let run = Run::new(program.clone(), inputs.clone(), limits, true);
+        let busy = run.end == End::Steps && run.overview().board && millis > 0;
+        let whole = busy.then(|| Run::new(program, inputs, Limits { forget: true, ..limits }, false));
+        Ok(Machine { run, whole })
+    }
+
+    fn seen(&self) -> &Run {
+        self.whole.as_ref().unwrap_or(&self.run)
     }
 
     pub fn overview(&self) -> String {
-        json(&self.run.overview())
+        json(&Overview { steps: self.run.steps.len() - 1, ..self.seen().overview() })
     }
     pub fn warnings(&self) -> String {
         json(&self.run.p.warnings)
@@ -107,7 +117,7 @@ impl Machine {
     }
     /// Every change on the screen: microseconds, dot, colour, and so on.
     pub fn dots(&self) -> Vec<u32> {
-        self.run.dots.iter().flat_map(|d| [d.0 as u32, d.1, d.2 as u32]).collect()
+        self.seen().dots.iter().flat_map(|d| [d.0 as u32, d.1, d.2 as u32]).collect()
     }
     /// The source line of every step, for finding the next stop without asking for each state.
     pub fn lines(&self) -> Vec<u32> {
