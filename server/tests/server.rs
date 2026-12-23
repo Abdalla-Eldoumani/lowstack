@@ -154,6 +154,28 @@ async fn accounts() {
 }
 
 #[tokio::test]
+async fn a_new_password_ends_every_other_session() {
+    let w = world().await;
+    let ada = w.person("ada").await;
+    let mut elsewhere = w.stranger();
+    let old = json!({ "email": "ada@example.ca", "password": "correct horse battery" });
+    let (_, headers, _) = elsewhere.raw(Method::POST, "/login", Some(old.clone())).await;
+    elsewhere.cookie = headers[header::SET_COOKIE].to_str().unwrap().split(';').next().unwrap().to_string();
+    assert_eq!(elsewhere.get("/me").await.1["user"]["name"], "ada");
+
+    let change = |old: &str, new: &str| json!({ "old": old, "new": new });
+    assert_eq!(ada.post("/password", change("not this one", "a staple is new")).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(ada.post("/password", change("correct horse battery", "short")).await.0, StatusCode::BAD_REQUEST);
+    ada.does("/password", change("correct horse battery", "a staple is new")).await;
+
+    assert_eq!(ada.get("/me").await.1["user"]["name"], "ada", "whoever changed it stays signed in");
+    assert_eq!(elsewhere.get("/me").await.1["user"], Value::Null);
+    assert_eq!(w.stranger().post("/login", old).await.0, StatusCode::BAD_REQUEST);
+    let new = json!({ "email": "ada@example.ca", "password": "a staple is new" });
+    assert_eq!(w.stranger().post("/login", new).await.0, StatusCode::OK);
+}
+
+#[tokio::test]
 async fn guessing_a_password_is_slowed_down() {
     let w = world().await;
     w.person("ada").await;
