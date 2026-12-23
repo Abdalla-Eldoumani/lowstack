@@ -63,7 +63,7 @@ test('a lab, from the task to the grades', async ({ browser }) => {
   await teacher.getByLabel('Hidden').nth(1).check()
   await write(teacher, 'Your solution', LARGEST)
   await teacher.getByRole('button', { name: 'Run the checks on it' }).click()
-  await expect(teacher.getByText('All of them pass.')).toBeVisible()
+  await expect(teacher.getByText('All of them pass.', { exact: true })).toBeVisible()
   await accessible(teacher)
   await teacher.getByRole('button', { name: 'Give it to the class' }).click()
   await expect(teacher.getByRole('heading', { name: 'Largest of n numbers' })).toBeVisible()
@@ -131,6 +131,74 @@ test('a lab, from the task to the grades', async ({ browser }) => {
   const eve = await person(browser, 'Eve Other')
   await eve.goto(address)
   await expect(eve.getByRole('heading', { name: 'There is no such assignment' })).toBeVisible()
+  expect(wrong).toEqual([])
+})
+
+test('tests that call a function, for a program without main', async ({ browser }) => {
+  const teacher = await person(browser, 'Nadia Petrov')
+  await teacher.getByLabel('Name of the course').fill('Systems Programming')
+  await teacher.getByLabel('Term').fill('Fall 2027')
+  await teacher.getByRole('button', { name: 'Make the class' }).click()
+  const code = (await teacher.getByText(/^[A-Z0-9]{6}$/).textContent()) ?? ''
+  await teacher.getByRole('link', { name: 'New assignment' }).click()
+  await teacher.getByLabel('Title').fill('Two functions')
+  await teacher.getByLabel('What students have to do').fill('Write `mean` and `reverse`.')
+  await teacher.getByLabel('Test 1').selectOption('calls a function and looks at what it gives back')
+  await teacher.getByLabel('The call').fill('mean({7, 8, 9, 6}, n)')
+  await teacher.getByLabel('What it should give back').fill('7.5')
+  await teacher.getByRole('button', { name: 'Add a test' }).click()
+  await teacher.getByLabel('Test 2').selectOption('calls a function and looks at what it did to an array or a text')
+  await teacher.getByLabel('The call').nth(1).fill('reverse({1, 2, 3}, 3)')
+  await teacher.getByLabel('What should be in it afterwards').fill('{3, 2, 1}')
+  const functions = `double mean(const int *a, int n) {
+    int sum = 0;
+    for (int i = 0; i < n; i++)
+        sum += a[i];
+    return (double)sum / n;
+}
+
+void reverse(int *a, int n) {
+    for (int i = 0; i < n / 2; i++) {
+        int t = a[i];
+        a[i] = a[n - 1 - i];
+        a[n - 1 - i] = t;
+    }
+}
+`
+  await write(teacher, 'Your solution', functions)
+  const run = teacher.getByRole('button', { name: 'Run the checks on it' })
+  await run.click()
+  await expect(teacher.getByText('Write the call as in C, with the values in it')).toBeVisible()
+  await accessible(teacher)
+  await teacher.getByLabel('The call').first().fill('mean({7, 8, 9, 6}, 4)')
+  await run.click()
+  await expect(teacher.getByText('All of them pass.', { exact: true })).toBeVisible()
+  await teacher.getByRole('button', { name: 'Give it to the class' }).click()
+  await expect(teacher.getByRole('heading', { name: 'Two functions' })).toBeVisible()
+  const address = teacher.url()
+
+  const student = await person(browser, 'Tomas Berg')
+  await student.getByLabel('The code from your instructor').fill(code)
+  await student.getByRole('button', { name: 'Join' }).click()
+  await student.getByRole('link', { name: 'Two functions' }).click()
+  await write(student, 'Your program', functions.replace('(double)sum', 'sum'))
+  await student.getByRole('button', { name: 'Try the checks' }).click()
+  await expect(student.getByText('mean({7, 8, 9, 6}, 4) should give 7.5, and gives 7.0.')).toBeVisible()
+  await expect(student.getByText('reverse({1, 2, 3}, 3) leaves {3, 2, 1}')).toBeVisible()
+  await write(student, 'Your program', functions)
+  await student.getByRole('button', { name: 'Hand in' }).click()
+  await expect(student.getByText(/3 of 3 checks pass/)).toBeVisible()
+
+  await teacher.goto(address)
+  await teacher.getByLabel('Questions').fill('1')
+  await teacher.getByRole('button', { name: 'Open it' }).click()
+  const word = (await teacher.getByText(/^[A-Z0-9]{5}$/).textContent()) ?? ''
+  await student.reload()
+  await student.getByRole('link', { name: 'Take the check' }).click()
+  await student.getByLabel('The code your instructor has given you').fill(word)
+  await student.getByRole('button', { name: 'Begin' }).click()
+  await expect(student.getByRole('heading', { name: 'Question 1 of 1' })).toBeVisible()
+  await expect(student.getByText('mean({7, 8, 9, 6}, 4)')).toBeVisible()
   expect(wrong).toEqual([])
 })
 
