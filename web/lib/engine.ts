@@ -166,7 +166,19 @@ export interface StackBytes {
 }
 
 export type AskKind =
-  'value' | 'target' | 'changes' | 'caller' | 'next' | 'times' | 'prints' | 'address' | 'byte' | 'size' | 'depth' | 'culprit'
+  | 'value'
+  | 'target'
+  | 'changes'
+  | 'caller'
+  | 'next'
+  | 'times'
+  | 'prints'
+  | 'address'
+  | 'byte'
+  | 'size'
+  | 'depth'
+  | 'culprit'
+  | 'returns'
 
 export interface Ask {
   kind?: AskKind
@@ -238,11 +250,12 @@ export interface Report {
 /** Address, text, source line, and whether it is a label. */
 export type Listing = [number, string, number, boolean][]
 
+export const ENGINE = new URL('../generated/engine.wasm', import.meta.url)
 let ready: Promise<void> | null = null
 
 /** Fetches and starts the engine. Safe to call from everywhere, it happens once. */
 export function loadEngine(): Promise<void> {
-  ready ??= init({ module_or_path: new URL('../generated/engine.wasm', import.meta.url) }).then(
+  ready ??= init({ module_or_path: ENGINE }).then(
     () => undefined,
     (e: unknown) => {
       // A failed download may work the next time somebody presses the button.
