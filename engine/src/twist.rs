@@ -6,8 +6,9 @@ use crate::ast::*;
 use crate::types::Ty;
 
 /// Every idea that can be acted out, here or in the code generator.
-pub const TWISTS: [&str; 21] = [
+pub const TWISTS: [&str; 22] = [
     "only-what-it-names",
+    "stays-inside",
     "locals-last",
     "mine-after-free",
     "free-clears",
@@ -35,6 +36,7 @@ pub fn rewrite(u: &Unit, idea: &str, src: &str) -> Option<Unit> {
     if matches!(
         idea,
         "only-what-it-names"
+            | "stays-inside"
             | "locals-last"
             | "mine-after-free"
             | "by-reference"
