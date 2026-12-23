@@ -3,6 +3,7 @@
 import css from '@/components/class/class.module.css'
 import { Gate } from '@/components/class/Gate'
 import { api, type ClassView, type Me, said, useFetched, useParam, when } from '@/lib/api'
+import { Wide } from '@/components/Wide'
 import Link from 'next/link'
 import { useId, useState } from 'react'
 
@@ -232,7 +233,7 @@ function OneClass({ id, me }: { id: string; me: Me }) {
       {c.people && (
         <section className={css.part}>
           <h2>People</h2>
-          <div className={css.wide}>
+          <Wide label="People in this class">
             <table className={css.table}>
               <thead>
                 <tr>
@@ -284,7 +285,7 @@ function OneClass({ id, me }: { id: string; me: Me }) {
                 ))}
               </tbody>
             </table>
-          </div>
+          </Wide>
           <div>
             {asked === 'class' ? (
               <span className={css.row}>
