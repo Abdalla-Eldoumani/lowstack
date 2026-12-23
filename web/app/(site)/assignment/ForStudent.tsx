@@ -86,7 +86,8 @@ export function ForStudent({ a, again }: { a: AssignmentView; again: () => void 
           <Checks checks={a.exercise.checks} report={report ?? (same && !mine.report.problem ? mine.report : null)} />
           {hidden > 0 && (
             <p className={css.soft}>
-              {hidden === 1 ? 'One more check is' : `${hidden} more checks are`} not shown. {unseen(hidden, same ? mine.report.hiddenPassed : null)}
+              {hidden === 1 ? 'One more check is' : `${hidden} more checks are`} not shown.{' '}
+              {unseen(hidden, same ? mine.report.hiddenPassed : null)}
             </p>
           )}
         </div>
