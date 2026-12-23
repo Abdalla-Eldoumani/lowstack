@@ -1,0 +1,178 @@
+[[problem]]
+id = "a-bar"
+topic = "board"
+level = 1
+title = "A bar for the volume"
+text = '''
+Give back what has to go into `LEDS` so that the lowest `n` lights are on. For 3 that is 7, which is `00000111`. `n` goes from 0 to 8.
+'''
+start = '''
+int bar(int n) {
+    return n;
+}
+'''
+solution = '''
+int bar(int n) {
+    return (1 << n) - 1;
+}
+'''
+hints = ["`1 << n` is a one with `n` zeros after it. What is one less than that?"]
+[problem.exercise]
+lang = "c"
+checks = [
+    { name = "Three lights", kind = "returns", call = { name = "bar", args = [3] }, value = 7 },
+    { name = "None", kind = "returns", call = { name = "bar", args = [0] }, value = 0 },
+    { name = "All eight", kind = "returns", call = { name = "bar", args = [8] }, value = 255 },
+]
+
+[[problem]]
+id = "there-and-back"
+topic = "board"
+level = 2
+title = "There and back again"
+text = '''
+A single light walks from light 0 to light 7 and back, forever. Each one is on for 100 milliseconds. The lights at the two ends are not on twice as long.
+'''
+start = '''
+#include "board.h"
+
+int main(void) {
+    while (1) {
+        for (int i = 0; i < 8; i++) {
+            LEDS = 1 << i;
+            sleep_ms(100);
+        }
+    }
+}
+'''
+solution = '''
+#include "board.h"
+
+int main(void) {
+    while (1) {
+        for (int i = 0; i < 7; i++) {
+            LEDS = 1 << i;
+            sleep_ms(100);
+        }
+        for (int i = 7; i > 0; i--) {
+            LEDS = 1 << i;
+            sleep_ms(100);
+        }
+    }
+}
+'''
+hints = [
+    "Use two loops, one for the way there and one for the way back.",
+    "Each end belongs to one of the loops only. The first goes from 0 to 6, and the second from 7 to 1.",
+]
+[problem.exercise]
+lang = "c"
+millis = 2000
+checks = [
+    { name = "The way there", kind = "leds", at = [[50, 1], [350, 8], [750, 128]] },
+    { name = "And back", kind = "leds", at = [[850, 64], [1350, 2], [1450, 1], [1550, 2]] },
+]
+
+[[problem]]
+id = "count-the-presses"
+topic = "board"
+level = 2
+title = "Count the presses"
+text = '''
+Show on the lights, as a binary number, how often button 0 was pressed. If somebody keeps it down, that is still only one press.
+'''
+start = '''
+#include "board.h"
+
+int main(void) {
+    int count = 0;
+    while (1) {
+        if (BUTTONS & 1) {
+            count++;
+        }
+        LEDS = count;
+        sleep_ms(10);
+    }
+}
+'''
+solution = '''
+#include "board.h"
+
+int main(void) {
+    int count = 0;
+    int before = 0;
+    while (1) {
+        int now = BUTTONS & 1;
+        if (now && !before) {
+            count++;
+        }
+        before = now;
+        LEDS = count;
+        sleep_ms(10);
+    }
+}
+'''
+hints = [
+    "You are not looking for a button that is down. You are looking for the moment in which it goes down.",
+    "Remember what the button was like the last time you looked. It has just been pressed if it is down now and was not before.",
+]
+[problem.exercise]
+lang = "c"
+millis = 1500
+inputs = { events = [{ ms = 200, buttons = 1 }, { ms = 500, buttons = 0 }, { ms = 700, buttons = 1 }, { ms = 750, buttons = 0 }, { ms = 1000, buttons = 1 }] }
+checks = [
+    { name = "Nothing yet", kind = "leds", at = [[100, 0]] },
+    { name = "One long press", kind = "leds", at = [[300, 1], [600, 1]] },
+    { name = "Three in all", kind = "leds", at = [[850, 2], [1400, 3]] },
+]
+
+[[problem]]
+id = "sos"
+topic = "board"
+level = 2
+title = "Three short, three long"
+text = '''
+Send SOS with light 0: three short, three long, three short. Short is 100 milliseconds and long is 300. After each one the light is off for 100. Then the program ends.
+'''
+start = '''
+#include "board.h"
+
+void flash(int ms) {
+    LEDS = 1;
+    sleep_ms(ms);
+}
+
+int main(void) {
+    flash(100);
+    return 0;
+}
+'''
+solution = '''
+#include "board.h"
+
+void flash(int ms) {
+    LEDS = 1;
+    sleep_ms(ms);
+    LEDS = 0;
+    sleep_ms(100);
+}
+
+int main(void) {
+    for (int i = 0; i < 9; i++) {
+        flash(i / 3 == 1 ? 300 : 100);
+    }
+    return 0;
+}
+'''
+hints = [
+    "Let `flash` do everything that belongs to one of them: on, wait, off, wait.",
+    "Then it is three loops with three rounds each, or one loop with nine.",
+]
+[problem.exercise]
+lang = "c"
+millis = 3000
+checks = [
+    { name = "The first S", kind = "leds", at = [[50, 1], [150, 0], [250, 1], [350, 0], [450, 1], [550, 0]] },
+    { name = "The O", kind = "leds", at = [[650, 1], [850, 1], [950, 0], [1050, 1], [1350, 0], [1650, 1], [1750, 0]] },
+    { name = "The second S", kind = "leds", at = [[1850, 1], [1950, 0], [2250, 1], [2350, 0], [2600, 0]] },
+]
