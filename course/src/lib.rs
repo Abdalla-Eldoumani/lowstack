@@ -43,6 +43,8 @@ pub struct Lesson {
     pub minutes: u32,
     /// Ends the sentence "After this you can".
     pub can: String,
+    /// What the same things are called in textbooks and course outlines.
+    pub terms: Vec<String>,
     /// The wrong ideas it takes apart. Whoever is caught by one of them is sent here.
     #[serde(default)]
     pub ideas: Vec<String>,
@@ -175,6 +177,8 @@ pub struct Drill {
 #[serde(deny_unknown_fields)]
 pub struct Task {
     pub id: String,
+    /// The lesson after which you know everything that it takes.
+    pub after: String,
     pub topic: String,
     /// 1 is a few lines, 2 takes some thought, 3 takes a good idea.
     pub level: u8,
@@ -353,9 +357,14 @@ impl Course {
                 u.lessons.iter().filter(|l| !ids.contains(l)).map(|l| format!("unit {}: there is no lesson {l}", u.id)),
             );
         }
+        let order: Vec<String> = self.units.iter().flat_map(|u| u.lessons.clone()).collect();
+        let place = |id: &String| order.iter().position(|o| o == id);
         let mut taken: BTreeMap<String, String> = BTreeMap::new();
         for l in &mut self.lessons {
             let id = l.id.clone();
+            if l.terms.is_empty() {
+                t.push(format!("{id}: nobody who searches for a word from a textbook will find it"));
+            }
             for i in &l.ideas {
                 if idea(i).is_none() {
                     t.push(format!("{id}: there is no idea {i}"));
@@ -367,13 +376,16 @@ impl Course {
             t.extend(
                 l.after
                     .iter()
-                    .filter(|a| !ids.contains(a))
-                    .map(|a| format!("{id}: there is no lesson {a} to come after")),
+                    .filter(|a| !ids.contains(a) || place(a) >= place(&id))
+                    .map(|a| format!("{id}: there is no lesson {a} before it")),
             );
             t.extend(l.check().into_iter().map(|e| format!("{id}: {e}")));
         }
         for (i, p) in self.problems.iter_mut().enumerate() {
-            let e = settle(&mut p.start, &mut p.solution, &mut p.exercise, &p.hints, false);
+            let mut e = settle(&mut p.start, &mut p.solution, &mut p.exercise, &p.hints, false);
+            if !ids.contains(&p.after) {
+                e.push(format!("there is no lesson {} to come after", p.after));
+            }
             t.extend(e.into_iter().map(|e| format!("problem {} (number {}): {e}", p.id, i + 1)));
         }
         let mut names: Vec<_> = self.problems.iter().map(|p| &p.id).collect();
