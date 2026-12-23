@@ -16,7 +16,9 @@
   color: var(--ink);
   font-size: 1.35rem;
   font-weight: 850;
-  font-variation-settings: 'MONO' 0, 'CASL' 1;
+  font-variation-settings:
+    'MONO' 0,
+    'CASL' 1;
   letter-spacing: -0.02em;
   text-decoration: none;
 }
