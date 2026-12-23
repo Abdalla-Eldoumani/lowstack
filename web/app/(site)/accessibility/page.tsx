@@ -25,6 +25,7 @@ export default function Page() {
         <li>A colour is never the only sign. Every wire has its name next to it, and right and wrong have a mark and a word.</li>
         <li>Text and controls have a contrast of at least 4.5 to 1 in both the light and the dark version.</li>
         <li>If your device asks for less motion, runs jump to where they end instead of playing.</li>
+        <li>An instructor can give a student more time in every lab check, up to three times as much. Other students are not told.</li>
         <li>
           Text can be enlarged to 200 percent, and pages fit a phone without scrolling sideways. Code and tables scroll in their own box.
         </li>
