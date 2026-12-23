@@ -1,0 +1,1450 @@
+//! Questions about a run, with answers read off the machine. The wrong options are not random:
+//! each is what the line would give under one of the ideas in `ideas.rs`.
+
+use crate::ast::{BinOp, Expr, EK};
+use crate::findings::{count, ordinal};
+use crate::ideas::{idea, Idea};
+use crate::isa::{Fmt, Op, REGS};
+use crate::machine::{Obj, Run};
+use crate::program::*;
+use crate::types::Ty;
+use crate::view::{show_value, PointState};
+use crate::Lang;
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    /// What a variable, or a register, holds after a line.
+    Value,
+    /// What a pointer points to after a line.
+    Target,
+    /// Which variable a line changes.
+    Changes,
+    /// What a caller's variable holds after a call.
+    Caller,
+    /// Which line runs next.
+    Next,
+    /// How often a line runs.
+    Times,
+    /// What a line prints.
+    Prints,
+    /// The address after pointer arithmetic.
+    Address,
+    /// A byte of a number in memory.
+    Byte,
+    /// How big a struct is.
+    Size,
+    /// How many calls of a function are waiting.
+    Depth,
+    /// Which line gave a variable its value.
+    Culprit,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Form {
+    Choice,
+    Number,
+    Text,
+    Line,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Wrong {
+    pub text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub idea: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Question {
+    pub kind: Kind,
+    pub form: Form,
+    pub prompt: String,
+    pub line: u32,
+    /// The moment to show with the question.
+    pub step: usize,
+    /// The moment that shows the answer.
+    pub shows: usize,
+    pub answer: String,
+    pub wrong: Vec<Wrong>,
+    pub why: String,
+}
+
+/// A question picked by hand: a kind, a line, and the variable if there is a choice.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Ask {
+    pub kind: Option<Kind>,
+    pub line: u32,
+    /// Which time the line runs, from 1.
+    pub time: u32,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Verdict {
+    pub right: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub idea: Option<&'static Idea>,
+}
+
+impl Question {
+    /// Marks an answer. Numbers may be typed in decimal, hex or as a character.
+    pub fn mark(&self, given: &str) -> Verdict {
+        let same = |a: &str, b: &str| match self.form {
+            Form::Number | Form::Line => number(a).is_some() && number(a) == number(b),
+            Form::Text => tidy(a) == tidy(b),
+            Form::Choice => a.trim() == b.trim(),
+        };
+        let right = same(given, &self.answer);
+        let idea = self.wrong.iter().find(|w| !right && same(given, &w.text)).and_then(|w| idea(w.idea.as_deref()?));
+        Verdict { right, idea }
+    }
+
+    /// The answer and the wrong options in an order fixed by `seed`.
+    pub fn options(&self, seed: u64) -> Vec<String> {
+        let mut all: Vec<String> =
+            std::iter::once(self.answer.clone()).chain(self.wrong.iter().map(|w| w.text.clone())).collect();
+        let mut dice = Dice(seed ^ 0x5bd1_e995);
+        for i in (1..all.len()).rev() {
+            all.swap(i, dice.below(i as u64 + 1) as usize);
+        }
+        // Numbers in order are easier to scan, and give nothing away.
+        if all.iter().all(|a| number(a).is_some()) {
+            all.sort_by_key(|a| number(a));
+        }
+        all
+    }
+}
+
+fn number(s: &str) -> Option<i64> {
+    let s = s.trim().trim_start_matches("line ").trim();
+    if let Some(c) = s.strip_prefix('\'').and_then(|s| s.strip_suffix('\'')) {
+        return Some(match c {
+            "\\0" => 0,
+            "\\n" => 10,
+            "\\t" => 9,
+            _ => c.bytes().next().filter(|_| c.len() == 1)? as i64,
+        });
+    }
+    let (neg, d) = s.strip_prefix('-').map_or((false, s), |d| (true, d));
+    let v = match d.strip_prefix("0x").or(d.strip_prefix("0X")) {
+        Some(h) => i64::from_str_radix(h, 16).ok()?,
+        None => d.parse().ok()?,
+    };
+    Some(if neg { -v } else { v })
+}
+
+fn tidy(s: &str) -> String {
+    let s = s.replace("\\n", "\n");
+    let s = s.trim().trim_matches('"').trim();
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+pub struct Dice(pub u64);
+impl Dice {
+    pub fn below(&mut self, n: u64) -> u64 {
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let x = (self.0 ^ self.0 >> 30).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        let x = (x ^ x >> 27).wrapping_mul(0x94d0_49bb_1331_11eb);
+        (x ^ x >> 31) % n.max(1)
+    }
+}
+
+/// Collects wrong options, dropping repeats and anything that is right after all.
+struct Options {
+    answer: String,
+    wrong: Vec<Wrong>,
+}
+impl Options {
+    fn new(answer: String) -> Options {
+        Options { answer, wrong: vec![] }
+    }
+    fn add(&mut self, text: impl Into<String>, idea: &str) {
+        let text = text.into();
+        let clash = |t: &str| t == text || number(t).is_some() && number(t) == number(&text);
+        if !text.is_empty() && !clash(&self.answer) && !self.wrong.iter().any(|w| clash(&w.text)) {
+            self.wrong.push(Wrong { text, idea: Some(idea.to_string()).filter(|i| !i.is_empty()) });
+        }
+    }
+    /// Options with an idea behind them first, at most three.
+    fn done(mut self) -> Vec<Wrong> {
+        self.wrong.sort_by_key(|w| w.idea.is_none());
+        self.wrong.truncate(3);
+        self.wrong
+    }
+}
+
+impl Run {
+    // ---- choosing
+
+    /// The question an author asked for.
+    pub fn ask(&mut self, a: &Ask) -> Option<Question> {
+        let kind = a.kind?;
+        if matches!(kind, Kind::Size | Kind::Times) {
+            return self.make(kind, self.occurrences(a.line).first().copied().unwrap_or(0), &a.name);
+        }
+        let all = self.occurrences(a.line);
+        if a.time > 0 {
+            return self.make(kind, *all.get(a.time as usize - 1)?, &a.name);
+        }
+        all.into_iter().find_map(|k| self.make(kind, k, &a.name))
+    }
+
+    /// `n` questions that suit this run, as different from each other as it allows.
+    pub fn quiz(&mut self, seed: u64, n: usize) -> Vec<Question> {
+        use Kind::*;
+        let mut dice = Dice(seed);
+        let last = self.steps.len() - 1;
+        let mut found: Vec<(u64, Question)> = vec![];
+        let kinds = [Value, Target, Changes, Caller, Next, Times, Prints, Address, Byte, Size, Depth, Culprit];
+        // One candidate per kind and statement, at a time picked by the dice.
+        let mut by_point: Vec<(u32, Vec<usize>)> = vec![];
+        for k in 0..last.min(5000) {
+            let point = self.steps[k].point;
+            match by_point.iter_mut().find(|p| p.0 == point) {
+                Some(p) => p.1.push(k),
+                None => by_point.push((point, vec![k])),
+            }
+        }
+        for (_, ks) in by_point.iter().take(120) {
+            // Early rounds are the ones a person can follow by hand.
+            let k = ks[dice.below(ks.len().min(5) as u64) as usize];
+            for kind in kinds {
+                if let Some(q) = self.make(kind, k, "") {
+                    let ideas = q.wrong.iter().filter(|w| w.idea.is_some()).count() as u64;
+                    let rare = match kind {
+                        Caller | Culprit | Changes => 5,
+                        Target | Address | Depth | Byte => 4,
+                        Value | Prints => 2,
+                        Times | Size => 1,
+                        Next => 0,
+                    };
+                    found.push((ideas * 6 + rare * 3 + dice.below(9), q));
+                }
+            }
+        }
+        found.sort_by_key(|f| std::cmp::Reverse(f.0));
+        let mut out: Vec<Question> = vec![];
+        for most in 1..=n.max(1) {
+            for (_, q) in &found {
+                let used = out.iter().filter(|o| o.kind == q.kind).count();
+                // Counting rounds and following jumps are fine once or twice, and dull after that.
+                let cap = if matches!(q.kind, Times | Next | Size) { most.min(1 + n / 8) } else { most };
+                if out.len() < n
+                    && used < cap
+                    && !out.iter().any(|o| o.prompt == q.prompt || o.line == q.line && most == 1)
+                {
+                    out.push(q.clone());
+                }
+            }
+        }
+        out.sort_by_key(|q| q.step);
+        out
+    }
+
+    /// Steps at which a statement on this line starts.
+    fn occurrences(&self, line: u32) -> Vec<usize> {
+        (0..self.steps.len() - 1)
+            .filter(|k| self.point(*k).is_some_and(|p| p.span.line == line && p.kind != PointKind::Resume))
+            .collect()
+    }
+
+    fn point(&self, k: usize) -> Option<&Point> {
+        self.p.points.get(self.steps.get(k)?.point as usize)
+    }
+
+    /// "Line 7 is about to run for the third time."
+    fn about(&self, k: usize) -> String {
+        let point = self.steps[k].point;
+        let line = self.span_at(k).line;
+        let same: Vec<usize> = (0..self.steps.len() - 1).filter(|i| self.steps[*i].point == point).collect();
+        if same.len() < 2 {
+            return format!("Line {line} is about to run.");
+        }
+        format!(
+            "Line {line} is about to run for the {} time.",
+            ordinal(same.iter().position(|i| *i == k).unwrap_or(0) + 1)
+        )
+    }
+
+    /// The step at which the statement started at `k` is finished, calls and all.
+    fn finish(&self, k: usize) -> usize {
+        let frame = self.steps[k].frame;
+        (k + 1..self.steps.len() - 1)
+            .find(|m| {
+                self.steps[*m].frame == frame && self.point(*m).is_some_and(|p| p.kind != PointKind::Resume)
+                    || self.frames.get(frame as usize).is_some_and(|f| f.left.is_some_and(|l| (l as usize) < *m))
+            })
+            .unwrap_or(self.steps.len() - 1)
+    }
+
+    fn make(&mut self, kind: Kind, k: usize, name: &str) -> Option<Question> {
+        let p = self.point(k)?;
+        if p.kind == PointKind::Resume {
+            return None;
+        }
+        self.seek(k);
+        if self.p.lang == Lang::Asm {
+            return match kind {
+                Kind::Value => self.asm_value(k),
+                Kind::Changes => self.asm_changes(k),
+                Kind::Next => self.next_line(k),
+                Kind::Times => self.times(k),
+                _ => None,
+            };
+        }
+        match kind {
+            Kind::Value => self.value(k),
+            Kind::Target => self.target(k),
+            Kind::Changes => self.changes_what(k),
+            Kind::Caller => self.caller(k, name),
+            Kind::Next => self.next_line(k),
+            Kind::Times => self.times(k),
+            Kind::Prints => self.prints(k),
+            Kind::Address => self.new_address(k),
+            Kind::Byte => self.byte_of(k, name),
+            Kind::Size => self.size_of(k, name),
+            Kind::Depth => self.depth(k),
+            Kind::Culprit => self.culprit(k, name),
+        }
+    }
+
+    // ---- C
+
+    /// The variable a statement stores in, and the value it works out if it is a plain `=`.
+    fn stored(&self, k: usize) -> Option<(&Expr, Option<&Expr>)> {
+        let e = self.p.exprs.get(&(self.steps[k].point as usize))?;
+        match &e.k {
+            EK::Assign(l, r) => Some((l, Some(r))),
+            EK::AssignOp { lhs, .. } | EK::IncDec { lhs, .. } => Some((lhs, None)),
+            _ => None,
+        }
+    }
+
+    fn value(&mut self, k: usize) -> Option<Question> {
+        let (lhs, rhs) = self.stored(k)?;
+        if !lhs.ty.is_int() || rhs.is_some_and(|r| crate::parser::fold(r).is_some()) {
+            return None;
+        }
+        let (ty, sp) = (lhs.ty.clone(), lhs.sp);
+        let (lhs, rhs) = (lhs.clone(), rhs.cloned());
+        let whole = self.p.exprs[&(self.steps[k].point as usize)].clone();
+        let at = self.address_of(&lhs)?;
+        let name = match lhs.k {
+            EK::Local(_) | EK::Global(_) => self.name_at(&lhs)?,
+            _ => self.p.text(sp).to_string(),
+        };
+        let was = self.is_set(at, ty.size(&self.p.structs)).then(|| self.show(&ty, at));
+        // What each wrong idea would store here.
+        let mut guesses: Vec<(String, &str)> = vec![];
+        let counts = matches!(whole.k, EK::IncDec { .. });
+        for id in [
+            "one-byte-step",
+            "counts-from-one",
+            "new-value-first",
+            "keeps-fraction",
+            "left-to-right",
+            "address-for-value",
+            "value-for-address",
+            "minus-is-small",
+            "bits-are-logic",
+            "and-gives-value",
+            "digit-is-number",
+            "remainder-is-quotient",
+            "shift-multiplies",
+        ] {
+            let source = rhs.as_ref().unwrap_or(&whole);
+            // A stray read can give any number at all, and an absurd one is no temptation.
+            if let Some(v) = self.eval(source, Some(id)).filter(|v| v.abs() < 100_000 && !counts) {
+                let text = if id == "address-for-value" && self.eval(source, None) != Some(v) && v > 0x5fff {
+                    format!("{v:#06x}")
+                } else {
+                    show_value(&ty, v as u32)
+                };
+                guesses.push((text, id));
+            }
+        }
+        if let (EK::AssignOp { rhs, .. }, None) = (&whole.k, &rhs) {
+            if let Some(v) = self.eval(rhs, None) {
+                guesses.push((show_value(&ty, v as u32), "adds-is-sets"));
+            }
+        }
+        if ty.size(&self.p.structs) < 4 {
+            let step = if let EK::IncDec { delta, post: true, .. } = whole.k { delta as i64 } else { 0 };
+            if let Some(v) = self.eval(rhs.as_ref().unwrap_or(&whole), Some("never-wraps")) {
+                guesses.push(((v + step).to_string(), "never-wraps"));
+            }
+        }
+        let facts = self.facts(rhs.as_ref().unwrap_or(&whole));
+        let plain = self.eval(rhs.as_ref().unwrap_or(&whole), None).map(|v| show_value(&ty, v as u32));
+        let called = rhs
+            .as_ref()
+            .map(strip_cast)
+            .filter(|r| matches!(r.k, EK::Call { .. }))
+            .map(|r| self.p.text(r.sp).to_string());
+        let end = self.finish(k);
+        self.seek(end);
+        let answer = self.show(&ty, at);
+        let mut o = Options::new(answer.clone());
+        // Side effects can make an expression do more than `eval` follows. Then its guesses mean nothing.
+        let followed = plain.as_ref() == Some(&answer) || counts;
+        for (text, id) in guesses
+            .into_iter()
+            .filter(|g| followed && Some(&g.0) != plain.as_ref() || g.1 == "never-wraps" || g.1 == "adds-is-sets")
+        {
+            o.add(text, id);
+        }
+        let blank = o.wrong.is_empty();
+        o.add(was.unwrap_or_default(), "");
+        if let Ok(v) = answer.parse::<i64>() {
+            for d in [1, -1, 2] {
+                o.add((v + d).to_string(), "");
+            }
+        }
+        if blank
+            && rhs.as_ref().is_some_and(|r| matches!(r.k, EK::Local(_) | EK::Global(_)))
+            && self.point(k)?.kind == PointKind::Decl
+        {
+            return None;
+        }
+        let line = self.span_at(k).line;
+        let text = self.p.text(self.span_at(k)).trim_end_matches(';').to_string();
+        Some(Question {
+            kind: Kind::Value,
+            form: if number(&answer).is_some() { Form::Number } else { Form::Choice },
+            prompt: format!("{} What does {name} hold after it?", self.about(k)),
+            line,
+            step: k,
+            shows: end,
+            why: match called {
+                Some(call) => format!("{call} gives back {answer}, and that goes into {name}."),
+                None => format!("{text}{facts}. That leaves {answer} in {name}."),
+            },
+            answer,
+            wrong: o.done(),
+        })
+    }
+
+    /// ": i is 2 and a[i] is 3 at that moment"
+    fn facts(&self, e: &Expr) -> String {
+        self.facts_of(std::slice::from_ref(e))
+    }
+    fn facts_of(&self, es: &[Expr]) -> String {
+        let mut names: Vec<(String, String)> = vec![];
+        es.iter().for_each(|e| self.leaves(e, &mut names));
+        names.dedup();
+        names.truncate(4);
+        let said: Vec<String> = names.iter().map(|(n, v)| format!("{n} is {v}")).collect();
+        match said.as_slice() {
+            [] => String::new(),
+            [one] => format!(": {one} at that moment"),
+            [most @ .., last] => format!(": at that moment {} and {last}", most.join(", ")),
+        }
+    }
+
+    fn leaves(&self, e: &Expr, out: &mut Vec<(String, String)>) {
+        match &e.k {
+            EK::Local(_) | EK::Global(_) | EK::Member(..) | EK::Deref(_) => {
+                if let EK::Deref(p) = &e.k {
+                    if let EK::PtrAdd { i, .. } = &p.k {
+                        self.leaves(i, out);
+                    }
+                }
+                let Some(at) = self.address_of(e) else { return };
+                let size = e.ty.size(&self.p.structs);
+                if e.ty.is_int() && self.is_set(at, size) {
+                    let t = self.p.text(e.sp).to_string();
+                    if !out.iter().any(|o| o.0 == t) {
+                        out.push((t, self.show(&e.ty, at)));
+                    }
+                }
+            }
+            EK::Neg(x) | EK::BitNot(x) | EK::LogNot(x) | EK::Cast(x) => self.leaves(x, out),
+            EK::Bin(_, a, b) | EK::LogAnd(a, b) | EK::LogOr(a, b) | EK::Comma(a, b) => {
+                self.leaves(a, out);
+                self.leaves(b, out);
+            }
+            EK::Cond(a, b, c) => [a, b, c].into_iter().for_each(|x| self.leaves(x, out)),
+            EK::Assign(_, r) => self.leaves(r, out),
+            EK::AssignOp { lhs, rhs, .. } => {
+                self.leaves(lhs, out);
+                self.leaves(rhs, out);
+            }
+            EK::IncDec { lhs, .. } => self.leaves(lhs, out),
+            EK::Call { args, .. } => args.iter().for_each(|a| self.leaves(a, out)),
+            _ => {}
+        }
+    }
+
+    fn target(&mut self, k: usize) -> Option<Question> {
+        let (lhs, rhs) = self.stored(k)?;
+        if !lhs.ty.is_ptr() {
+            return None;
+        }
+        let name = self.p.text(lhs.sp).to_string();
+        let name = if matches!(lhs.k, EK::Local(_)) { self.name_at(lhs)? } else { name };
+        let at = self.address_of(lhs)?;
+        let rhs = rhs.cloned();
+        let was = self.points(self.peek(at, 4), self.peek_obj(at), k).filter(|_| self.is_set(at, 4)).map(|p| p.to);
+        let others = self.names_in_view(k);
+        let end = self.finish(k);
+        self.seek(end);
+        let to = self.points(self.peek(at, 4), self.peek_obj(at), end)?;
+        if to.state == PointState::Wild {
+            return None;
+        }
+        let answer = to.to.clone();
+        let mut o = Options::new(answer.clone());
+        // p = q makes p point where q points, not at q.
+        if let Some(r) = rhs.as_ref().filter(|r| r.ty.is_ptr() && matches!(r.k, EK::Local(_) | EK::Global(_))) {
+            o.add(self.p.text(r.sp), "address-for-value");
+        }
+        // p++ moves by a whole element.
+        if let Some(w) = was {
+            o.add(w, if rhs.is_none() { "one-byte-step" } else { "" });
+        }
+        if let (Some(i), true) = (index_in(&answer), answer.ends_with(']')) {
+            let base = &answer[..answer.rfind('[').unwrap_or(0)];
+            o.add(format!("{base}[{}]", i + 1), "counts-from-one");
+            if i > 0 {
+                o.add(format!("{base}[{}]", i - 1), "");
+            }
+        }
+        if to.state != PointState::Null {
+            o.add("NULL", "");
+        }
+        others.into_iter().for_each(|n| o.add(n, ""));
+        let text = self.p.text(self.span_at(k)).trim_end_matches(';').to_string();
+        Some(Question {
+            kind: Kind::Target,
+            form: Form::Choice,
+            prompt: format!("{} What does {name} point to after it?", self.about(k)),
+            line: self.span_at(k).line,
+            step: k,
+            shows: end,
+            why: if to.state == PointState::Null {
+                format!("{text} stores 0 in {name}, and a pointer that holds 0 points to nothing.")
+            } else {
+                format!("{text} stores {:#06x} in {name}, which is the address of {answer}.", to.addr)
+            },
+            answer,
+            wrong: o.done(),
+        })
+    }
+
+    fn changes_what(&mut self, k: usize) -> Option<Question> {
+        let (lhs, _) = self.stored(k)?;
+        // Only worth asking when the line does not name what it changes.
+        let pointer = reached_through(lhs)?.clone();
+        let text = self.p.text(lhs.sp).to_string();
+        let at = self.address_of(lhs)?;
+        let name = self.p.text(pointer.sp).to_string();
+        let o_at = self.address_of(&pointer).unwrap_or(0);
+        let to = self.peek_obj(o_at);
+        // A heap block has no name to give as an answer.
+        if matches!(self.root(to), Obj::Block(_)) {
+            return None;
+        }
+        let answer = self.points(at, to, k).filter(|p| p.state == PointState::Ok).map(|p| p.to)?;
+        if answer == text {
+            return None;
+        }
+        let mut o = Options::new(answer.clone());
+        o.add(name.clone(), "moves-pointer");
+        if let (Some(i), true) = (index_in(&answer), answer.ends_with(']')) {
+            let base = &answer[..answer.rfind('[').unwrap_or(0)];
+            o.add(format!("{base}[{}]", i + 1), "counts-from-one");
+        }
+        self.names_in_view(k).into_iter().for_each(|n| o.add(n, ""));
+        o.add("nothing", "never-reaches");
+        let end = self.finish(k);
+        Some(Question {
+            kind: Kind::Changes,
+            form: Form::Choice,
+            prompt: format!("{} Which variable does it change?", self.about(k)),
+            line: self.span_at(k).line,
+            step: k,
+            shows: end,
+            why: format!("{name} holds the address of {answer}, so {text} is another way to write {answer}. {name} itself stays as it is."),
+            answer,
+            wrong: o.done(),
+        })
+    }
+
+    /// Variables given to a call: does the caller's copy change?
+    fn caller(&mut self, k: usize, want: &str) -> Option<Question> {
+        let e = self.p.exprs.get(&(self.steps[k].point as usize))?.clone();
+        let call = find_call(&e)?;
+        let EK::Call { args, .. } = &call.k else { return None };
+        let frame = self.steps[k].frame;
+        let inner = (0..self.frames.len())
+            .find(|i| self.frames[*i].entered as usize == k && self.frames[*i].parent == Some(frame))?;
+        let left = self.frames[inner].left? as usize;
+        let func = self.frames[inner].func;
+        let f_name = self.p.funcs[func].name.clone();
+        let params: Vec<LocalVar> = self.p.funcs[func].locals.iter().filter(|l| l.param).cloned().collect();
+        for (a, p) in args.iter().zip(&params) {
+            let arg = strip_cast(a);
+            // Either the variable itself, or its address.
+            let (var, by_address) = match &arg.k {
+                EK::Local(_) if arg.ty.is_int() => (arg.clone(), false),
+                EK::Addr(x) if matches!(x.k, EK::Local(_)) && x.ty.is_int() => ((**x).clone(), true),
+                _ => continue,
+            };
+            let name = self.p.text(var.sp).to_string();
+            if !want.is_empty() && want != name {
+                continue;
+            }
+            self.seek(k);
+            let at = self.address_of(&var)?;
+            if !self.is_set(at, var.ty.size(&self.p.structs)) {
+                continue;
+            }
+            let before = self.show(&var.ty, at);
+            self.seek(left);
+            let copy = self.show(&p.ty, self.frames[inner].top.wrapping_add(p.off as u32));
+            let end = self.finish(k);
+            self.seek(end);
+            let answer = self.show(&var.ty, at);
+            // Nothing to get wrong if the function leaves its copy alone.
+            if !by_address && copy == before || by_address && answer == before {
+                continue;
+            }
+            let mut o = Options::new(answer.clone());
+            if by_address {
+                o.add(before.clone(), "never-reaches");
+            } else {
+                o.add(copy.clone(), "by-reference");
+            }
+            for q in args.iter().map(strip_cast) {
+                if let (EK::Local(_), true) = (&q.k, q.ty.is_int()) {
+                    let v = self.address_of(q).map(|a| self.show(&q.ty, a)).unwrap_or_default();
+                    o.add(v, if by_address { "" } else { "by-reference" });
+                }
+            }
+            o.add("0", "");
+            let why = if by_address {
+                format!("{f_name} was given the address of {name}, so * in {f_name} reaches {name} itself. It went from {before} to {answer}.")
+            } else {
+                format!("{f_name} was given the value {before}, not {name}. Its own {} became {copy}, and disappeared when {f_name} returned.", p.name)
+            };
+            return Some(Question {
+                kind: Kind::Caller,
+                form: Form::Number,
+                prompt: format!("{} When {f_name} has finished, what does {name} hold?", self.about(k)),
+                line: self.span_at(k).line,
+                step: k,
+                shows: end,
+                answer,
+                wrong: o.done(),
+                why,
+            });
+        }
+        None
+    }
+
+    fn prints(&mut self, k: usize) -> Option<Question> {
+        let e = self.p.exprs.get(&(self.steps[k].point as usize))?.clone();
+        let EK::Call { args, .. } = &e.k else { return None };
+        let end = self.finish(k);
+        // Only what this line prints itself, so nothing from functions it calls.
+        if end != k + 1 {
+            return None;
+        }
+        let (from, to) = (self.steps[k].out as usize, self.steps[end].out as usize);
+        let out = String::from_utf8_lossy(self.out.get(from..to)?).trim_end_matches('\n').to_string();
+        if out.is_empty() || out.len() > 40 || out.contains('\n') || args.len() < 2 {
+            return None;
+        }
+        let mut o = Options::new(out.clone());
+        for a in args[1..].iter().filter(|a| a.ty.is_int()) {
+            let Some(right) = self.eval(a, None).map(|v| show_plain(&a.ty, v)) else { continue };
+            for id in [
+                "counts-from-one",
+                "new-value-first",
+                "keeps-fraction",
+                "left-to-right",
+                "address-for-value",
+                "bits-are-logic",
+                "and-gives-value",
+                "remainder-is-quotient",
+                "one-byte-step",
+            ] {
+                if let Some(v) = self.eval(a, Some(id)).filter(|v| v.abs() < 100_000) {
+                    let bad = show_plain(&a.ty, v);
+                    if bad != right && out.matches(&right).count() == 1 {
+                        o.add(out.replacen(&right, &bad, 1), id);
+                    }
+                }
+            }
+        }
+        let facts = self.facts_of(&args[1..]);
+        if o.wrong.is_empty() && facts.is_empty() {
+            return None;
+        }
+        Some(Question {
+            kind: Kind::Prints,
+            form: Form::Text,
+            prompt: format!("{} What does it print?", self.about(k)),
+            line: self.span_at(k).line,
+            step: k,
+            shows: end,
+            why: format!("It prints {out}{facts}."),
+            answer: out,
+            wrong: o.done(),
+        })
+    }
+
+    fn new_address(&mut self, k: usize) -> Option<Question> {
+        let e = self.p.exprs.get(&(self.steps[k].point as usize))?.clone();
+        // p++, p += n, p = q + n
+        let (base, n, scale) = match &e.k {
+            EK::IncDec { lhs, delta, .. } if lhs.ty.is_ptr() => {
+                ((**lhs).clone(), delta.signum() as i64, delta.unsigned_abs())
+            }
+            EK::AssignOp { op, lhs, rhs, scale, .. } if lhs.ty.is_ptr() => {
+                let n = self.eval(rhs, None)?;
+                ((**lhs).clone(), if *op == BinOp::Sub { -n } else { n }, *scale)
+            }
+            EK::Assign(_, r) => match &strip_cast(r).k {
+                EK::PtrAdd { p, i, scale, sub } if matches!(p.k, EK::Local(_)) => {
+                    let n = self.eval(i, None)?;
+                    ((**p).clone(), if *sub { -n } else { n }, *scale)
+                }
+                _ => return None,
+            },
+            _ => return None,
+        };
+        if scale < 2 || n == 0 {
+            return None;
+        }
+        let from = self.peek(self.address_of(&base)?, 4);
+        let (name, el) = (self.p.text(base.sp).to_string(), base.ty.pointee()?.show(&self.p.structs));
+        let to = from.wrapping_add((n as u32).wrapping_mul(scale));
+        let hex = |v: u32| format!("{v:#06x}");
+        let mut o = Options::new(hex(to));
+        o.add(hex(from.wrapping_add(n as u32)), "one-byte-step");
+        o.add(hex(from), "");
+        o.add(hex(from.wrapping_add(((2 * n) as u32).wrapping_mul(scale))), "");
+        let to_name = match &e.k {
+            EK::Assign(l, _) => self.p.text(l.sp).to_string(),
+            _ => name.clone(),
+        };
+        let to_name = to_name
+            .trim_start_matches(|c: char| c != '*' && !c.is_whitespace())
+            .trim_start_matches([' ', '*'])
+            .to_string();
+        let shown = if let EK::Assign(l, _) = &e.k { self.name_at(l).unwrap_or(to_name) } else { name.clone() };
+        Some(Question {
+            kind: Kind::Address,
+            form: Form::Number,
+            prompt: format!("{} {name} holds {}. What address does {shown} hold after it?", self.about(k), hex(from)),
+            line: self.span_at(k).line,
+            step: k,
+            shows: self.finish(k),
+            why: format!("{name} points to {el}, and one {el} is {} wide. Moving by {n} is {n} × {scale} = {} bytes, so {} becomes {}.", count(scale, "byte"), n * scale as i64, hex(from), hex(to)),
+            answer: hex(to),
+            wrong: o.done(),
+        })
+    }
+
+    fn byte_of(&mut self, k: usize, want: &str) -> Option<Question> {
+        let end = self.finish(k);
+        self.seek(end);
+        let frame = self.steps[k].frame as usize;
+        let f = self.frames.get(frame)?;
+        let l = self.p.funcs[f.func].locals.iter().find(|l| {
+            let at = f.top.wrapping_add(l.off as u32);
+            let v = self.peek(at, 4);
+            let named = if want.is_empty() { v & 0xff != v >> 24 && v as i32 > 0xffff } else { l.name == want };
+            named && matches!(l.ty, Ty::Int | Ty::UInt) && self.is_set(at, 4) && self.touched(k, at, 4)
+        })?;
+        let at = f.top.wrapping_add(l.off as u32);
+        let v = self.peek(at, 4);
+        let byte = |b: u32| format!("{b:#04x}");
+        let mut o = Options::new(byte(v & 0xff));
+        o.add(byte(v >> 24), "big-end-first");
+        o.add(byte(v >> 8 & 0xff), "");
+        o.add(byte(v >> 16 & 0xff), "");
+        Some(Question {
+            kind: Kind::Byte,
+            form: Form::Choice,
+            prompt: format!("After line {}, {} is {v:#010x}. It takes up the 4 bytes from {at:#06x} on. Which byte is at {at:#06x}?", self.span_at(k).line, l.name),
+            line: self.span_at(k).line,
+            step: end,
+            shows: end,
+            why: format!("The lowest byte goes at the lowest address. In memory {} reads {:02x} {:02x} {:02x} {:02x}.", l.name, v & 255, v >> 8 & 255, v >> 16 & 255, v >> 24),
+            answer: byte(v & 0xff),
+            wrong: o.done(),
+        })
+    }
+
+    fn size_of(&mut self, k: usize, want: &str) -> Option<Question> {
+        let s = self
+            .p
+            .structs
+            .iter()
+            .find(|s| {
+                s.complete
+                    && !s.is_union
+                    && (want.is_empty() || s.name == want)
+                    && s.fields.len() > 1
+                    && s.name != "{...}"
+            })?
+            .clone();
+        let sum: u32 = s.fields.iter().map(|f| f.ty.size(&self.p.structs)).sum();
+        if sum == s.size {
+            return None;
+        }
+        let line = self.p.source.lines().position(|l| l.contains(&format!("struct {}", s.name)))? as u32 + 1;
+        let mut o = Options::new(s.size.to_string());
+        o.add(sum.to_string(), "no-padding");
+        o.add((s.fields.len() * 4).to_string(), "");
+        o.add((s.size + 4).to_string(), "");
+        o.add(s.fields.len().to_string(), "");
+        let mut parts = vec![];
+        let mut at = 0;
+        for f in &s.fields {
+            if f.off > at {
+                parts.push(format!("{} unused", f.off - at));
+            }
+            at = f.off + f.ty.size(&self.p.structs);
+            parts.push(format!("{} for {}", at - f.off, f.name));
+        }
+        if s.size > at {
+            parts.push(format!("{} unused at the end", s.size - at));
+        }
+        Some(Question {
+            kind: Kind::Size,
+            form: Form::Number,
+            prompt: format!("How many bytes does one struct {} take up?", s.name),
+            line,
+            step: k,
+            shows: k,
+            why: format!("In order: {}. That is {} in all.", parts.join(", "), s.size),
+            answer: s.size.to_string(),
+            wrong: o.done(),
+        })
+    }
+
+    fn depth(&mut self, k: usize) -> Option<Question> {
+        let chain = self.chain(k);
+        let func = self.frames[*chain.last()? as usize].func;
+        let same = chain.iter().filter(|i| self.frames[**i as usize].func == func).count();
+        // Ask at the deepest point, where the first call to return is about to.
+        let deepest = self.frames.iter().filter(|f| f.func == func).map(|f| f.depth).max()?;
+        if same < 3 || self.frames[*chain.last()? as usize].depth != deepest || self.point(k)?.kind != PointKind::Return
+        {
+            return None;
+        }
+        let name = self.p.funcs[func].name.clone();
+        let mut o = Options::new(same.to_string());
+        o.add("1", "one-call-only");
+        o.add((same - 1).to_string(), "");
+        o.add((same + 1).to_string(), "");
+        Some(Question {
+            kind: Kind::Depth,
+            form: Form::Number,
+            prompt: format!("{} Counting this one, how many calls of {name} have started and not yet returned?", self.about(k)),
+            line: self.span_at(k).line,
+            step: k,
+            shows: k,
+            why: format!("Each {name} waits for the one it called. There are {same} of them on the stack, each with its own variables."),
+            answer: same.to_string(),
+            wrong: o.done(),
+        })
+    }
+
+    /// A variable that something reached without naming it: which line was it?
+    fn culprit(&mut self, k: usize, want: &str) -> Option<Question> {
+        let hit = self
+            .findings
+            .iter()
+            .find(|f| f.step as usize == k && matches!(f.kind, "past-end" | "before-start") && f.at.is_some())?
+            .clone();
+        let at = hit.at?.0;
+        let name = self.whose(at)?;
+        if name.starts_with("the ") || !want.is_empty() && want != name {
+            return None;
+        }
+        let line = hit.line;
+        let end = self.finish(k);
+        let before = self.peek(at & !3, 4);
+        self.seek(end);
+        if self.peek(at & !3, 4) == before {
+            return None;
+        }
+        let root = name.split(['[', '.', ' ']).next()?.to_string();
+        let mut o = Options::new(format!("line {line}"));
+        for (i, l) in self.p.source.lines().enumerate() {
+            let n = i as u32 + 1;
+            let names = l.split(|c: char| !c.is_alphanumeric() && c != '_').any(|w| w == root);
+            if names && n != line {
+                o.add(format!("line {n}"), "count-is-last-index");
+            }
+        }
+        for n in [line + 1, line.saturating_sub(1), line + 2] {
+            o.add(format!("line {n}"), "");
+        }
+        Some(Question {
+            kind: Kind::Culprit,
+            form: Form::Line,
+            prompt: format!(
+                "While the program runs, {name} gets a value nobody meant to give it. Which line does that?"
+            ),
+            line,
+            step: 0,
+            shows: end,
+            answer: format!("line {line}"),
+            wrong: o.done(),
+            why: format!("{} {}", hit.message, hit.detail),
+        })
+    }
+
+    // ---- both languages
+
+    fn next_line(&mut self, k: usize) -> Option<Question> {
+        let here = self.point(k)?.clone();
+        let asks = match self.p.lang {
+            Lang::C => {
+                matches!(here.kind, PointKind::Cond(_))
+                    || self.frames.iter().any(|f| f.entered as usize == k && f.parent.is_some())
+            }
+            Lang::Asm => self.p.ins[((self.steps[k].pc - TEXT) / 4) as usize].fmt() == Fmt::Branch,
+        };
+        let next = self.span_at(k + 1).line;
+        if !asks || next == 0 || next == here.span.line {
+            return None;
+        }
+        let calls = self.frames.iter().any(|f| f.entered as usize == k && f.parent.is_some());
+        let mut o = Options::new(format!("line {next}"));
+        // The line this same condition led to on another round.
+        if let Some(m) = (0..self.steps.len() - 1)
+            .find(|m| self.steps[*m].point == self.steps[k].point && self.steps[*m].taken != self.steps[k].taken)
+        {
+            o.add(
+                format!("line {}", self.span_at(m + 1).line),
+                if self.p.lang == Lang::Asm { "branch-inverted" } else { "one-too-many" },
+            );
+        }
+        let mut lines: Vec<u32> = self.p.points.iter().map(|p| p.span.line).filter(|l| *l > 0).collect();
+        lines.sort_unstable();
+        lines.dedup();
+        let after = lines.iter().copied().find(|l| *l > here.span.line);
+        if let Some(l) = after {
+            o.add(
+                format!("line {l}"),
+                if calls {
+                    "call-is-a-line"
+                } else if self.p.lang == Lang::Asm {
+                    "branch-inverted"
+                } else {
+                    ""
+                },
+            );
+        }
+        for l in lines.iter().copied().filter(|l| *l > here.span.line).skip(1).take(3) {
+            o.add(format!("line {l}"), "");
+        }
+        self.seek(k + 1);
+        let why = self.story(k);
+        Some(Question {
+            kind: Kind::Next,
+            form: Form::Line,
+            prompt: format!("{} Which line runs after it?", self.about(k)),
+            line: here.span.line,
+            step: k,
+            shows: k + 1,
+            answer: format!("line {next}"),
+            wrong: o.done(),
+            why,
+        })
+    }
+
+    fn times(&mut self, k: usize) -> Option<Question> {
+        let here = self.point(k)?.clone();
+        let count_of = |r: &Run, line: u32, cond: bool| {
+            (0..r.steps.len() - 1)
+                .filter(|i| {
+                    r.point(*i).is_some_and(|p| {
+                        p.span.line == line
+                            && p.kind != PointKind::Resume
+                            && matches!(p.kind, PointKind::Cond(_)) == cond
+                    })
+                })
+                .count()
+        };
+        let loop_test = matches!(here.kind, PointKind::Cond(CondKind::For | CondKind::While));
+        let line = here.span.line;
+        let n = count_of(self, line, loop_test);
+        let per_round = self
+            .p
+            .points
+            .iter()
+            .filter(|p| {
+                p.span.line == line && p.kind != PointKind::Resume && matches!(p.kind, PointKind::Cond(_)) == loop_test
+            })
+            .count()
+            .max(1);
+        if per_round != 1
+            || !(2..=30).contains(&n)
+            || matches!(self.end, crate::machine::End::Steps | crate::machine::End::Loop | crate::machine::End::Time)
+        {
+            return None;
+        }
+        let mut o = Options::new(n.to_string());
+        o.add((n - 1).to_string(), "one-too-many");
+        o.add((n + 1).to_string(), "one-too-many");
+        o.add((n * 2).to_string(), "");
+        let what = self.p.text(here.span).to_string();
+        let (prompt, why) = if loop_test {
+            let misses = (0..self.steps.len() - 1)
+                .filter(|i| self.steps[*i].point == self.steps[k].point && self.steps[*i].taken == Some(false))
+                .count();
+            (
+                format!("In the whole run, how many times is {what} on line {line} tested?"),
+                format!(
+                    "It is tested {n} times: {} it is true and the body runs, and {} it is false and the loop ends.",
+                    times_word(n - misses),
+                    times_word(misses)
+                ),
+            )
+        } else {
+            (
+                format!("In the whole run, how many times does line {line} run?"),
+                format!("Counting every call and every round, line {line} runs {n} times."),
+            )
+        };
+        Some(Question {
+            kind: Kind::Times,
+            form: Form::Number,
+            prompt,
+            line,
+            step: 0,
+            shows: k,
+            answer: n.to_string(),
+            wrong: o.done(),
+            why,
+        })
+    }
+
+    // ---- assembly
+
+    fn asm_value(&mut self, k: usize) -> Option<Question> {
+        let ins = self.p.ins[((self.steps[k].pc - TEXT) / 4) as usize];
+        let is_la =
+            self.p.meta[((self.steps[k].pc - TEXT) / 4) as usize + 1].make != Make::Nothing && ins.op == Op::Lui;
+        if ins.rd == 0
+            || ins.rd == crate::isa::RA
+            || matches!(ins.fmt(), Fmt::Branch | Fmt::Store | Fmt::Sys | Fmt::J | Fmt::Jalr)
+            || ins.op == Op::Addi && ins.rs1 == 0
+            || ins.op == Op::Lui && !is_la
+        {
+            return None;
+        }
+        let (a, b, imm) = (self.reg(ins.rs1), self.reg(ins.rs2), ins.imm);
+        let was = self.reg(ins.rd);
+        let show = |v: u32, r: &Run| {
+            if (DATA..STACK_TOP).contains(&v) && r.reg_obj(ins.rd) != Obj::Nothing || ins.rd == crate::isa::SP {
+                format!("{v:#06x}")
+            } else {
+                (v as i32).to_string()
+            }
+        };
+        let mut guesses: Vec<(String, &str)> = vec![];
+        match ins.op {
+            Op::Lw | Op::Lh | Op::Lb | Op::Lhu | Op::Lbu if ins.rs1 != ins.rd || self.span_len(k) == 1 => {
+                let at = a.wrapping_add(imm as u32);
+                guesses.push((format!("{at:#06x}"), "load-gives-address"));
+                if imm > 0 && ins.op == Op::Lw && self.is_set(a.wrapping_add(imm as u32 * 4), 4) {
+                    guesses
+                        .push(((self.peek(a.wrapping_add(imm as u32 * 4), 4) as i32).to_string(), "offset-is-index"));
+                }
+                if imm == 0 && self.is_set(at + 4, 4) {
+                    guesses.push(((self.peek(at + 4, 4) as i32).to_string(), "counts-from-one"));
+                }
+            }
+            Op::Slli => guesses.push(((a.wrapping_mul(imm as u32) as i32).to_string(), "shift-multiplies")),
+            Op::Addi if self.reg_obj(ins.rs1) != Obj::Nothing && imm % 4 == 0 => {
+                guesses.push((format!("{:#06x}", a.wrapping_add(imm as u32 / 4)), "one-byte-step"))
+            }
+            Op::Rem | Op::Remu if b != 0 => guesses.push(((a as i32 / b as i32).to_string(), "remainder-is-quotient")),
+            Op::Div if b != 0 && a as i32 > 0 && b as i32 > 0 => {
+                guesses.push((((2 * a + b) / (2 * b)).to_string(), "keeps-fraction"))
+            }
+            _ => {}
+        }
+        self.seek(k + 1);
+        let v = self.reg(ins.rd);
+        let answer = show(v, self);
+        if is_la && self.is_set(v, 4) {
+            guesses.push(((self.peek(v, 4) as i32).to_string(), "la-gives-value"));
+        }
+        let mut o = Options::new(answer.clone());
+        guesses.into_iter().for_each(|(t, i)| o.add(t, i));
+        for (v, idea) in [(was, ""), (a, ""), (v.wrapping_add(1), ""), (v.wrapping_add(4), "")] {
+            o.add(
+                if answer.starts_with("0x") && v > 0xfff { format!("{v:#06x}") } else { (v as i32).to_string() },
+                idea,
+            );
+        }
+        let name = REGS[ins.rd as usize];
+        let text = self.asm_text(k);
+        let why = format!("{text}: {}", self.asm_why(&ins, a, b, v));
+        Some(Question {
+            kind: Kind::Value,
+            form: Form::Number,
+            prompt: format!("{} What does {name} hold after it?", self.about(k)),
+            line: self.span_at(k).line,
+            step: k,
+            shows: k + 1,
+            answer,
+            wrong: o.done(),
+            why,
+        })
+    }
+
+    fn span_len(&self, k: usize) -> usize {
+        let i = ((self.steps[k].pc - TEXT) / 4) as usize;
+        self.p.meta[i + 1..].iter().take_while(|m| m.point == 0).count() + 1
+    }
+
+    fn asm_text(&self, k: usize) -> String {
+        self.p.text(self.span_at(k)).split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    fn asm_why(&self, ins: &crate::isa::Ins, a: u32, b: u32, v: u32) -> String {
+        let n = |r: u8| REGS[r as usize];
+        let (x, y) = (a as i32, b as i32);
+        match ins.fmt() {
+            Fmt::Load => {
+                let at = a.wrapping_add(ins.imm as u32);
+                let place = self.whose(at).map_or(String::new(), |w| format!(", which is {w}"));
+                format!(
+                    "{} holds {a:#06x}. Adding {} gives {at:#06x}{place}, and {} is stored there.",
+                    n(ins.rs1),
+                    ins.imm,
+                    v as i32
+                )
+            }
+            Fmt::R => {
+                format!("{} is {x} and {} is {y}, so {} becomes {}.", n(ins.rs1), n(ins.rs2), n(ins.rd), v as i32)
+            }
+            Fmt::U => format!("{} becomes the address of the label, {v:#06x}.", n(ins.rd)),
+            _ if self.reg_obj(ins.rd) != Obj::Nothing || ins.rd == crate::isa::SP => {
+                format!("{} is {a:#06x}, so {} becomes {v:#06x}.", n(ins.rs1), n(ins.rd))
+            }
+            _ => format!("{} is {x}, so {} becomes {}.", n(ins.rs1), n(ins.rd), v as i32),
+        }
+    }
+
+    fn asm_changes(&mut self, k: usize) -> Option<Question> {
+        let ins = self.p.ins[((self.steps[k].pc - TEXT) / 4) as usize];
+        if ins.fmt() != Fmt::Store {
+            return None;
+        }
+        let at = self.reg(ins.rs1).wrapping_add(ins.imm as u32);
+        let mem = |a: u32| format!("the word at {a:#06x}");
+        let mut o = Options::new(mem(at));
+        o.add(REGS[ins.rs2 as usize], "store-is-load");
+        o.add(REGS[ins.rs1 as usize], "");
+        if ins.imm != 0 {
+            o.add(mem(at.wrapping_add(ins.imm as u32 * 3)), "offset-is-index");
+        } else {
+            o.add(mem(at + 4), "");
+        }
+        Some(Question {
+            kind: Kind::Changes,
+            form: Form::Choice,
+            prompt: format!(
+                "{} {} holds {:#06x}. What does this line change?",
+                self.about(k),
+                REGS[ins.rs1 as usize],
+                self.reg(ins.rs1)
+            ),
+            line: self.span_at(k).line,
+            step: k,
+            shows: k + 1,
+            answer: mem(at),
+            wrong: o.done(),
+            why: format!(
+                "{}: it copies {} into memory at {} + {}. No register changes.",
+                self.asm_text(k),
+                REGS[ins.rs2 as usize],
+                REGS[ins.rs1 as usize],
+                ins.imm
+            ),
+        })
+    }
+
+    // ---- working things out, rightly or wrongly
+
+    /// Names of the variables that can be seen from step `k`.
+    fn names_in_view(&self, k: usize) -> Vec<String> {
+        let visible = self.visible_at(k);
+        let chain = self.chain(k);
+        let Some(top) = chain.last().map(|i| &self.frames[*i as usize]) else { return vec![] };
+        let mut names: Vec<String> = self.p.funcs[top.func]
+            .locals
+            .iter()
+            .enumerate()
+            .filter(|(i, l)| visible >> i & 1 == 1 && !l.hidden && !matches!(l.ty, Ty::Struct(_)))
+            .map(|(_, l)| l.name.clone())
+            .collect();
+        names.reverse();
+        if let Some(up) = chain.iter().rev().nth(1).map(|i| &self.frames[*i as usize]) {
+            let f = &self.p.funcs[up.func];
+            names.extend(
+                f.locals.iter().filter(|l| !l.hidden && l.ty.is_int()).map(|l| format!("{} in {}", l.name, f.name)),
+            );
+        }
+        names
+    }
+
+    fn name_at(&self, e: &Expr) -> Option<String> {
+        match &e.k {
+            EK::Local(i) => {
+                let f = self.frames.get(self.steps[self.at].frame as usize)?;
+                self.p.funcs[f.func].locals.get(*i).map(|l| l.name.clone())
+            }
+            EK::Global(i) => self.p.globals.get(*i).map(|g| g.name.clone()),
+            _ => Some(self.p.text(e.sp).to_string()),
+        }
+    }
+
+    /// Where an expression's value is kept, at the moment the machine shows.
+    fn address_of(&self, e: &Expr) -> Option<u32> {
+        self.address_with(e, None)
+    }
+
+    fn address_with(&self, e: &Expr, idea: Option<&str>) -> Option<u32> {
+        match &e.k {
+            EK::Local(i) => {
+                let f = self.frames.get(self.steps[self.at].frame as usize)?;
+                Some(f.top.wrapping_add(self.p.funcs[f.func].locals.get(*i)?.off as u32))
+            }
+            EK::Global(i) => Some(self.p.globals.get(*i)?.addr),
+            EK::Str(i) => Some(self.p.strings.get(*i)?.0),
+            EK::Member(x, off) => Some(self.address_with(x, idea)? + off),
+            EK::Deref(p) => self.eval(p, idea).map(|v| v as u32),
+            _ => None,
+        }
+    }
+
+    /// The value of an expression at this moment. With an idea, the value someone who holds it
+    /// would work out. `None` when it cannot be told without running, or the idea has no say.
+    fn eval(&self, e: &Expr, idea: Option<&str>) -> Option<i64> {
+        let is = |i: &str| idea == Some(i);
+        let ev = |x: &Expr| self.eval(x, idea);
+        let v = match &e.k {
+            EK::Num(v) => {
+                let t = self.p.text(e.sp);
+                match t.strip_prefix('\'').and_then(|t| t.bytes().next()) {
+                    Some(c) if is("digit-is-number") && c.is_ascii_digit() => (c - b'0') as i64,
+                    _ => *v,
+                }
+            }
+            EK::Local(_) | EK::Global(_) | EK::Member(..) | EK::Deref(_) => {
+                if let (EK::Deref(p), true) = (&e.k, is("address-for-value")) {
+                    // Reads the pointer and stops there.
+                    if !matches!(p.k, EK::PtrAdd { .. } | EK::Decay(_)) {
+                        return self.eval(p, None);
+                    }
+                }
+                let at = self.address_with(e, idea)?;
+                let size = e.ty.size(&self.p.structs).min(4);
+                if !self.is_set(at, size) {
+                    return None;
+                }
+                let v = self.peek(at, size);
+                match e.ty {
+                    Ty::Char => v as i8 as i64,
+                    Ty::Short => v as i16 as i64,
+                    Ty::Int => v as i32 as i64,
+                    _ => v as i64,
+                }
+            }
+            EK::Addr(x) => {
+                if is("value-for-address") && x.ty.is_int() {
+                    return self.eval(x, None);
+                }
+                self.address_with(x, idea)? as i64
+            }
+            EK::Decay(x) => self.address_with(x, idea)? as i64,
+            EK::Neg(x) => -ev(x)?,
+            EK::BitNot(x) => !ev(x)?,
+            EK::LogNot(x) => (ev(x)? == 0) as i64,
+            EK::Cast(x) => {
+                let v = ev(x)?;
+                if is("never-wraps") {
+                    v
+                } else {
+                    match e.ty {
+                        Ty::Bool => (v != 0) as i64,
+                        Ty::Char => v as i8 as i64,
+                        Ty::UChar => v as u8 as i64,
+                        Ty::Short => v as i16 as i64,
+                        Ty::UShort => v as u16 as i64,
+                        Ty::Int => v as i32 as i64,
+                        _ => v as u32 as i64,
+                    }
+                }
+            }
+            EK::PtrAdd { p, i, scale, sub } => {
+                let (b, n) = (ev(p)?, ev(i)?);
+                let n = if is("counts-from-one") && matches!(p.k, EK::Decay(_)) { n - 1 } else { n };
+                let by = n * if is("one-byte-step") && *scale > 1 { 1 } else { *scale as i64 };
+                b + if *sub { -by } else { by }
+            }
+            EK::PtrDiff { a, b, scale } => {
+                let d = ev(a)? - ev(b)?;
+                if is("one-byte-step") {
+                    d
+                } else {
+                    d / *scale as i64
+                }
+            }
+            EK::LogAnd(a, b) => {
+                let (x, y) = (ev(a)?, ev(b)?);
+                if is("and-gives-value") {
+                    if x != 0 {
+                        y
+                    } else {
+                        x
+                    }
+                } else {
+                    (x != 0 && y != 0) as i64
+                }
+            }
+            EK::LogOr(a, b) => {
+                let (x, y) = (ev(a)?, ev(b)?);
+                if is("and-gives-value") {
+                    if x != 0 {
+                        x
+                    } else {
+                        y
+                    }
+                } else {
+                    (x != 0 || y != 0) as i64
+                }
+            }
+            EK::Cond(c, x, y) => {
+                if ev(c)? != 0 {
+                    ev(x)?
+                } else {
+                    ev(y)?
+                }
+            }
+            EK::IncDec { lhs, delta, post } => {
+                let v = self.eval(lhs, None)?;
+                if *post && !is("new-value-first") {
+                    v
+                } else {
+                    v + *delta as i64
+                }
+            }
+            EK::AssignOp { op, lhs, rhs, .. } => self.arith(*op, ev(lhs)?, ev(rhs)?, lhs.ty.is_unsigned(), idea)?,
+            EK::Bin(op, a, b) => {
+                // a + b * c, taken in the order it is written.
+                if let (true, BinOp::Add | BinOp::Sub, EK::Bin(inner @ (BinOp::Mul | BinOp::Div | BinOp::Rem), x, y)) =
+                    (is("left-to-right"), op, &b.k)
+                {
+                    if !self.p.text(b.sp).starts_with('(') {
+                        let first = self.arith(*op, ev(a)?, ev(x)?, false, None)?;
+                        return self.arith(*inner, first, ev(y)?, false, None);
+                    }
+                }
+                self.arith(*op, ev(a)?, ev(b)?, a.ty == Ty::UInt, idea)?
+            }
+            _ => return None,
+        };
+        Some(v)
+    }
+
+    fn arith(&self, op: BinOp, a: i64, b: i64, unsigned: bool, idea: Option<&str>) -> Option<i64> {
+        let is = |i: &str| idea == Some(i);
+        let (a, b) = if unsigned && !is("minus-is-small") {
+            (a as u32 as i64, b as u32 as i64)
+        } else if unsigned {
+            (a as i32 as i64, b as i32 as i64)
+        } else {
+            (a, b)
+        };
+        let v = match op {
+            BinOp::Add => a + b,
+            BinOp::Sub => a - b,
+            BinOp::Mul => a.wrapping_mul(b),
+            BinOp::Div | BinOp::Rem if b == 0 => return None,
+            BinOp::Div if is("keeps-fraction") && a > 0 && b > 0 => (2 * a + b) / (2 * b),
+            BinOp::Div => a / b,
+            BinOp::Rem if is("remainder-is-quotient") => a / b,
+            BinOp::Rem => a % b,
+            BinOp::And if is("bits-are-logic") => (a != 0 && b != 0) as i64,
+            BinOp::Or if is("bits-are-logic") => (a != 0 || b != 0) as i64,
+            BinOp::And => a & b,
+            BinOp::Or => a | b,
+            BinOp::Xor => a ^ b,
+            BinOp::Shl if is("shift-multiplies") => a * b,
+            BinOp::Shl => a << (b & 31),
+            BinOp::Shr => a >> (b & 31),
+            BinOp::Lt => (a < b) as i64,
+            BinOp::Le => (a <= b) as i64,
+            BinOp::Gt => (a > b) as i64,
+            BinOp::Ge => (a >= b) as i64,
+            BinOp::Eq => (a == b) as i64,
+            BinOp::Ne => (a != b) as i64,
+        };
+        Some(if unsigned { v as u32 as i64 } else { v as i32 as i64 })
+    }
+}
+
+fn times_word(n: usize) -> String {
+    match n {
+        1 => "once".into(),
+        2 => "twice".into(),
+        n => format!("{n} times"),
+    }
+}
+
+fn show_plain(ty: &Ty, v: i64) -> String {
+    if *ty == Ty::UInt {
+        (v as u32).to_string()
+    } else {
+        v.to_string()
+    }
+}
+
+fn index_in(name: &str) -> Option<u32> {
+    name.strip_suffix(']')?.rsplit('[').next()?.parse().ok()
+}
+
+fn strip_cast(e: &Expr) -> &Expr {
+    match &e.k {
+        EK::Cast(x) => strip_cast(x),
+        _ => e,
+    }
+}
+
+/// The pointer variable an lvalue goes through: `p` in `*p`, `p->x` and `p[i]`.
+fn reached_through(e: &Expr) -> Option<&Expr> {
+    match &e.k {
+        EK::Member(x, _) => reached_through(x),
+        EK::Deref(p) => match &p.k {
+            EK::Local(_) | EK::Global(_) => Some(p),
+            EK::PtrAdd { p, .. } if matches!(p.k, EK::Local(_) | EK::Global(_)) => Some(p),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn find_call(e: &Expr) -> Option<&Expr> {
+    match &e.k {
+        EK::Call { .. } => Some(e),
+        EK::Assign(_, r) | EK::Cast(r) => find_call(r),
+        _ => None,
+    }
+}
