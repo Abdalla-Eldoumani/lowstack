@@ -328,8 +328,16 @@ impl Run {
     }
 
     fn put(&mut self, at: u32, obj: u32, s: &[u8], who: &str) -> Res<()> {
+        let said = self.findings.len();
         self.range(at, obj, s.len() as u32, true, who)?;
-        s.iter().enumerate().for_each(|(k, c)| self.write(at + k as u32, 1, *c as u32, 0));
+        let mut room = u32::MAX;
+        if self.limits.believes == "only-what-it-names" && self.findings.len() > said {
+            self.findings.truncate(said);
+            room = self.extent(Obj::unpack(obj)).map_or(0, |(lo, n)| lo + n);
+        }
+        for (k, c) in s.iter().enumerate().filter(|(k, _)| at + (*k as u32) < room) {
+            self.write(at + k as u32, 1, *c as u32, 0);
+        }
         Ok(())
     }
     fn put_text(&mut self, at: u32, obj: u32, s: &[u8], who: &str) -> Res<()> {
