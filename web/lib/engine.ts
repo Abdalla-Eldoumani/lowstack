@@ -26,9 +26,7 @@ export interface Inputs {
   trial?: Call | null
 }
 
-export type End =
-  | { kind: 'exit'; code: number }
-  | { kind: 'fault' | 'loop' | 'idle' | 'steps' | 'time' | 'output' | 'input' }
+export type End = { kind: 'exit'; code: number } | { kind: 'fault' | 'loop' | 'idle' | 'steps' | 'time' | 'output' | 'input' }
 
 export interface Finding {
   kind: string
@@ -156,18 +154,7 @@ export interface StackBytes {
 }
 
 export type AskKind =
-  | 'value'
-  | 'target'
-  | 'changes'
-  | 'caller'
-  | 'next'
-  | 'times'
-  | 'prints'
-  | 'address'
-  | 'byte'
-  | 'size'
-  | 'depth'
-  | 'culprit'
+  'value' | 'target' | 'changes' | 'caller' | 'next' | 'times' | 'prints' | 'address' | 'byte' | 'size' | 'depth' | 'culprit'
 
 export interface Ask {
   kind?: AskKind
@@ -342,8 +329,7 @@ export const checkSource = (source: string, lang: Lang): Problem | null => {
   const p = wasm.check(source, lang)
   return p ? JSON.parse(p) : null
 }
-export const grade = (source: string, exercise: Exercise): Report =>
-  JSON.parse(wasm.grade(source, JSON.stringify(exercise)))
+export const grade = (source: string, exercise: Exercise): Report => JSON.parse(wasm.grade(source, JSON.stringify(exercise)))
 export const mark = (q: Question, given: string): Verdict => JSON.parse(wasm.mark(JSON.stringify(q), given))
 export const options = (q: Question, seed: number): string[] => JSON.parse(wasm.options(JSON.stringify(q), seed))
 /** What the lights show in a run somebody is pressing buttons in, and when that run ended. */
