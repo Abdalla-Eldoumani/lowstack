@@ -28,7 +28,9 @@
   gap: var(--s3);
   font-size: 1.15rem;
   font-weight: 650;
-  font-variation-settings: 'MONO' 0, 'CASL' 1;
+  font-variation-settings:
+    'MONO' 0,
+    'CASL' 1;
   line-height: 1.3;
 }
 .job p {
@@ -55,7 +57,9 @@
   color: var(--ink);
   font-size: 1.08rem;
   font-weight: 750;
-  transition: transform var(--quick) var(--out), background-color var(--quick);
+  transition:
+    transform var(--quick) var(--out),
+    background-color var(--quick);
 }
 .good .main,
 .bad .main {
