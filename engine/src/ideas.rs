@@ -234,6 +234,11 @@ pub const IDEAS: &[Idea] = &[
         truth: "It compares two addresses, so it asks whether both are kept in the same place. To compare the letters, call `strcmp`. It gives 0 when they are all the same.",
     },
     Idea {
+        id: "same-is-one",
+        says: "`strcmp` gives 1 when the two texts are the same.",
+        truth: "It gives 0, because there is no difference between them. So `if (strcmp(a, b))` runs when they are not the same. Write `if (strcmp(a, b) == 0)`.",
+    },
+    Idea {
         id: "counts-the-zero",
         says: "`strlen` counts the zero at the end.",
         truth: "It counts the letters in front of the zero. The text still takes up one byte more than that, so an array to hold it has to be `strlen(s) + 1` long.",
