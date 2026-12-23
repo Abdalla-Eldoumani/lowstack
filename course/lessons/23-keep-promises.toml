@@ -1,0 +1,168 @@
+id = "keep-promises"
+title = "Registers other people use"
+minutes = 11
+can = "choose registers that survive a call, and write a function that others can call safely."
+after = ["calls", "walk-array"]
+lang = "asm"
+
+[programs]
+gone = '''
+main:
+    addi sp, sp, -16
+    sw   ra, 12(sp)
+    li   t0, 100
+    li   a0, 7
+    call square
+    add  a0, a0, t0
+    lw   ra, 12(sp)
+    addi sp, sp, 16
+    ret
+
+square:
+    mul  t0, a0, a0
+    mv   a0, t0
+    ret
+'''
+kept = '''
+main:
+    addi sp, sp, -16
+    sw   ra, 12(sp)
+    sw   s0, 8(sp)
+    li   s0, 100
+    li   a0, 7
+    call square
+    add  a0, a0, s0
+    lw   s0, 8(sp)
+    lw   ra, 12(sp)
+    addi sp, sp, 16
+    ret
+
+square:
+    mul  t0, a0, a0
+    mv   a0, t0
+    ret
+'''
+
+[[step]]
+kind = "predict"
+title = "7 squared, plus 100"
+text = '''
+`main` keeps 100 in `t0`, has 7 squared, and adds the two. Look at both functions before you answer.
+'''
+program = "gone"
+ask = { kind = "value", line = 7 }
+note = "Nobody did anything forbidden here. There is an agreement about registers, and `main` relied on something that the agreement does not promise."
+
+[[step]]
+kind = "read"
+title = "The agreement"
+text = '''
+There is one set of registers for the whole program, so everybody has to agree on who may do what.
+
+**t0 to t6 and a0 to a7** are free for all. Any function may overwrite them and need not say so. After a call, treat them as lost.
+
+**s0 to s11, and sp**, have to look untouched. A function may use them, but then it must first store the old values on the stack and put them back before it returns.
+
+So if you need a value after a call, keep it in an `s` register, and save that register for your own caller first. This is called the calling convention. It is why code from different compilers, and even different languages, can call each other.
+'''
+program = "kept"
+at = { line = 7 }
+
+[[step]]
+kind = "watch"
+title = "The same sum, kept safe"
+text = "`main` uses `s0` now. Watch it during the call, and watch where its old value goes."
+program = "kept"
+until = { line = 0 }
+notice = "Two extra instructions, one to store and one to load. That is the price. A function that calls nobody can stay with the t registers and pay nothing."
+
+[[step]]
+kind = "write"
+title = "A loop with a call inside"
+text = '''
+`sum_squares` gets an array in `a0` and its length in `a1`. It should call `square` for each element and return the sum.
+
+Saving and restoring is done for you. Write the part in the middle, and choose where the address, the count and the sum are kept.
+'''
+start = '''
+sum_squares:
+    addi sp, sp, -16
+    sw   ra, 12(sp)
+    sw   s0, 8(sp)
+    sw   s1, 4(sp)
+    sw   s2, 0(sp)
+
+
+
+    lw   s2, 0(sp)
+    lw   s1, 4(sp)
+    lw   s0, 8(sp)
+    lw   ra, 12(sp)
+    addi sp, sp, 16
+    ret
+
+square:
+    mul  t0, a0, a0
+    mv   a0, t0
+    li   t1, 0
+    li   a1, 0
+    ret
+'''
+solution = '''
+sum_squares:
+    addi sp, sp, -16
+    sw   ra, 12(sp)
+    sw   s0, 8(sp)
+    sw   s1, 4(sp)
+    sw   s2, 0(sp)
+
+    mv   s0, a0
+    mv   s1, a1
+    li   s2, 0
+next:
+    blez s1, done
+    lw   a0, 0(s0)
+    call square
+    add  s2, s2, a0
+    addi s0, s0, 4
+    addi s1, s1, -1
+    j    next
+done:
+    mv   a0, s2
+
+    lw   s2, 0(sp)
+    lw   s1, 4(sp)
+    lw   s0, 8(sp)
+    lw   ra, 12(sp)
+    addi sp, sp, 16
+    ret
+
+square:
+    mul  t0, a0, a0
+    mv   a0, t0
+    li   t1, 0
+    li   a1, 0
+    ret
+'''
+hints = [
+    "Three things have to survive the call: where you are in the array, how many are left, and the sum so far. That is why three s registers were saved.",
+    "Begin with `mv s0, a0`, `mv s1, a1` and `li s2, 0`. After that you never need the old `a0` and `a1`.",
+    "In the loop: load into `a0`, call, add `a0` to the sum, then move on by 4.",
+]
+note = "`square` wipes `t1` and `a1` for no reason at all. It is allowed to. The next version of somebody else's function may do the same, and your program will still work."
+
+[step.exercise]
+lang = "asm"
+checks = [
+    { name = "3, 4 and 12 give 169", kind = "returns", call = { name = "sum_squares", args = [[3, 4, 12], 3] }, value = 169 },
+    { name = "Negative numbers", kind = "returns", call = { name = "sum_squares", args = [[-5, 5], 2] }, value = 50 },
+    { name = "An empty array gives 0", kind = "returns", call = { name = "sum_squares", args = [[7], 0] }, value = 0 },
+    { name = "It calls square", kind = "uses", word = "call" },
+    { name = "Every promise is kept", kind = "clean" },
+]
+
+[[step]]
+kind = "own"
+title = "About your own program"
+text = "Three questions about your loop."
+count = 3
