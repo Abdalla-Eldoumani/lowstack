@@ -147,6 +147,6 @@ checks = [
 ]
 
 [[source]]
-fact = "TCP is a stream of bytes. It may cut what it is given into pieces wherever it likes."
-from = "RFC 9293, Transmission Control Protocol, section 3.8"
-url = "https://www.rfc-editor.org/rfc/rfc9293#section-3.8"
+fact = "TCP is a stream of bytes. Where it cuts them into pieces has nothing to do with where a program did."
+from = "RFC 9293, Transmission Control Protocol, sections 2.2 and 3.7"
+url = "https://www.rfc-editor.org/rfc/rfc9293#section-3.7"
