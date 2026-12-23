@@ -39,3 +39,15 @@ id = "attack"
 title = "When someone wants it to break"
 intro = "The same mistakes as before, seen by a person who is looking for them."
 lessons = ["return-address", "too-much-said"]
+
+[[unit]]
+id = "pictures"
+title = "Pictures and games"
+intro = "A screen is a piece of memory that somebody looks at. Draw on it, make things move, and end up with a game that you wrote yourself."
+lessons = ["picture", "line", "moving", "life", "game"]
+
+[[unit]]
+id = "finding"
+title = "Finding things fast"
+intro = "Count what a program has to do, and then make it do less. Halving, sorting into drawers, trees, and the memory that is close by."
+lessons = ["count-work", "binary-search", "hash-table", "tree", "cache"]
