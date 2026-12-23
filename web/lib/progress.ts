@@ -60,6 +60,55 @@ export function forget() {
   readers.forEach((r) => r())
 }
 
+/** Everything this browser remembers, to be carried to another one. */
+export const take = () => JSON.stringify({ lowstack: 1, ...read() })
+
+type Rec = Record<string, unknown>
+const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v)
+/** The entries of a list that look as they should. */
+const good = <T>(list: unknown, looks: (v: unknown) => v is T) =>
+  Object.entries(isRec(list) ? list : {}).filter((e): e is [string, T] => looks(e[1]))
+const isPlace = (v: unknown): v is Saved['lessons'][string] => isRec(v) && typeof v.at === 'number' && typeof v.far === 'number'
+const isMemo = (v: unknown): v is Memo => isRec(v) && [v.gap, v.due, v.missed, v.right].every((n) => typeof n === 'number')
+const isNumber = (v: unknown) => typeof v === 'number'
+const isText = (v: unknown) => typeof v === 'string'
+
+/** Goes on from what `take` wrote on another computer. What was done on either of them stays done. */
+export function put(text: string): boolean {
+  let file: unknown
+  try {
+    file = JSON.parse(text)
+  } catch {
+    return false
+  }
+  if (!isRec(file) || file.lowstack !== 1) return false
+  const { lessons, ideas, drills, solved, code } = file
+  const longer = (mine: Record<string, Memo>, theirs: unknown) => {
+    const all = { ...mine }
+    for (const [id, m] of good(theirs, isMemo)) {
+      const old = all[id]
+      if (!old || m.missed + m.right > old.missed + old.right) all[id] = m
+    }
+    return all
+  }
+  save((mine) => {
+    const places = { ...mine.lessons }
+    for (const [id, p] of good(lessons, isPlace)) {
+      const old = places[id]
+      const done = Boolean(old?.done || p.done)
+      places[id] = { ...(old && old.far > p.far ? old : p), done }
+    }
+    return {
+      lessons: places,
+      ideas: longer(mine.ideas, ideas),
+      drills: longer(mine.drills, drills),
+      solved: { ...Object.fromEntries(good(solved, isNumber)), ...mine.solved },
+      code: { ...mine.code, ...Object.fromEntries(good(code, isText)) },
+    }
+  })
+  return true
+}
+
 const subscribe = (r: () => void) => {
   readers.add(r)
   return () => readers.delete(r)
