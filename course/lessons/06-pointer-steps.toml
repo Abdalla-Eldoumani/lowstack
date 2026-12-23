@@ -1,0 +1,141 @@
+id = "pointer-steps"
+title = "p + 1 is not the next address"
+minutes = 8
+can = "work out where a pointer lands after arithmetic, and read a loop that walks with a pointer instead of an index."
+after = ["arrays"]
+
+[programs]
+step = '''
+#include <stdio.h>
+
+int main(void) {
+    int a[4] = {10, 20, 30, 40};
+    int *p = a;
+    p = p + 1;
+    printf("%d\n", *p);
+    p += 2;
+    printf("%d\n", *p);
+    return 0;
+}
+'''
+walk = '''
+#include <stdio.h>
+
+int main(void) {
+    short s[4] = {1, 2, 3, 4};
+    short *p = s;
+    short *end = s + 4;
+    int total = 0;
+    while (p != end) {
+        total += *p++;
+    }
+    printf("%d\n", total);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "predict"
+title = "One step"
+text = '''
+`p` holds the address of the first element. The next line adds 1.
+'''
+program = "step"
+ask = { kind = "address", line = 6 }
+note = "C multiplies for you. It knows `p` points to ints, so it moves by whole ints. If it moved by one byte, `p` would point into the middle of a number."
+
+[[step]]
+kind = "watch"
+title = "Watch the arrow jump"
+text = '''
+Run to the end and follow the arrow from `p`. Compare the address before and after each move.
+'''
+program = "step"
+from = { line = 5 }
+until = { line = 0 }
+notice = "This is what brackets are made of: `a[i]` means `*(a + i)`, exactly. The compiler turns the one into the other."
+
+[[step]]
+kind = "predict"
+title = "Smaller elements"
+text = '''
+A `short` takes 2 bytes. This loop walks over four of them until it meets `end`.
+
+What is the total?
+'''
+program = "walk"
+ask = { kind = "prints", line = 11 }
+
+[[step]]
+kind = "read"
+title = "Pointing just past the end"
+text = '''
+`end` points to `s[4]`, and there is no `s[4]`. That is allowed. C lets you point to the place right after an array, so that a loop has somewhere to stop.
+
+What you may not do is follow it. `p != end` compares two addresses, and that is fine. `*end` would read a number that is not yours.
+'''
+program = "walk"
+at = { line = 8 }
+
+[[step]]
+kind = "write"
+title = "Walk it yourself"
+text = '''
+Count how often `want` appears between `from` and `to`. The element at `to` does not belong to the range.
+
+Use the pointers. No index variable, and no square brackets.
+'''
+start = '''
+#include <stdio.h>
+
+int count(const int *from, const int *to, int want) {
+
+    return 0;
+}
+
+int main(void) {
+    int dice[6] = {4, 6, 1, 6, 6, 2};
+    printf("%d\n", count(dice, dice + 6, 6));
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+int count(const int *from, const int *to, int want) {
+    int n = 0;
+    while (from != to) {
+        if (*from == want) {
+            n++;
+        }
+        from++;
+    }
+    return n;
+}
+
+int main(void) {
+    int dice[6] = {4, 6, 1, 6, 6, 2};
+    printf("%d\n", count(dice, dice + 6, 6));
+    return 0;
+}
+'''
+hints = [
+    "Keep going while `from` has not reached `to`.",
+    "`*from` is the element you are looking at. `from++` moves on to the next.",
+    "If you move `from` only when it matches, the loop never ends. Move it every round.",
+]
+note = "Counting ranges this way, with the end left out, means the length is simply `to - from`, and an empty range needs no special case."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "There are three sixes in the throw", kind = "prints", text = "3" },
+    { name = "It uses the pointers, not an index", kind = "avoids", word = "for" },
+    { name = "Nothing goes wrong in memory", kind = "clean" },
+]
+
+[[step]]
+kind = "own"
+title = "About your own program"
+text = "Three questions about your loop."
+count = 3
