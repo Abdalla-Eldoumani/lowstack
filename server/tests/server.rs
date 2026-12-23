@@ -350,6 +350,37 @@ async fn time_runs_out() {
 }
 
 #[tokio::test]
+async fn some_people_get_more_time() {
+    let w = world().await;
+    let (teacher, student, class, a) = class(&w).await;
+    let code = ready(&teacher, &student, &a).await;
+    let who = teacher.get(&format!("/assignments/{a}")).await.1["students"][0]["id"].clone();
+    let path = format!("/classes/{class}/people/{who}");
+    let minutes = async || student.get(&format!("/assignments/{a}")).await.1["check"]["minutes"].clone();
+    let left = |s: &Value| s["until"].as_i64().unwrap() - s["now"].as_i64().unwrap();
+
+    assert_eq!(minutes().await, 5);
+    assert_eq!(student.send(Method::PUT, &path, json!({ "extra": 100 })).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(teacher.send(Method::PUT, &path, json!({ "extra": 301 })).await.0, StatusCode::BAD_REQUEST);
+    assert_eq!(teacher.send(Method::PUT, &path, json!({ "extra": 50 })).await.0, StatusCode::OK);
+    assert_eq!(minutes().await, 8, "seven and a half, rounded up");
+    let seen = teacher.get(&format!("/assignments/{a}")).await.1;
+    assert_eq!((&seen["check"]["minutes"], &seen["check"]["longer"]), (&json!(5), &json!(1)));
+
+    let now = student.does(&format!("/assignments/{a}/sitting"), json!({ "code": code })).await;
+    assert!((475..=480).contains(&left(&now)), "{now}");
+    // Somebody was forgotten and is in the middle of it.
+    assert_eq!(teacher.send(Method::PUT, &path, json!({ "extra": 100 })).await.0, StatusCode::OK);
+    let now = student.get(&format!("/sittings/{}", now["id"].as_str().unwrap())).await.1;
+    assert!((590..=600).contains(&left(&now)), "{now}");
+
+    assert_eq!(student.get("/me/export").await.1["classes"][0]["moreTimePercent"], 100);
+    let people = teacher.get(&format!("/classes/{class}")).await.1["people"].clone();
+    assert_eq!((&people[0]["extra"], &people[1]["extra"]), (&json!(0), &json!(100)));
+    assert!(!student.get(&format!("/assignments/{a}")).await.1.to_string().contains("longer"));
+}
+
+#[tokio::test]
 async fn grades_go_into_other_gradebooks() {
     let w = world().await;
     let (teacher, student, class, a) = class(&w).await;
