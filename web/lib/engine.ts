@@ -208,6 +208,9 @@ export interface Check {
   /** For the screen: the moment, and the picture, with a digit for every dot. */
   ms?: number
   rows?: string[]
+  /** What it runs, if it needs a run of its own. */
+  call?: Call
+  stdin?: string
 }
 
 export interface Exercise {
@@ -347,6 +350,21 @@ export class Machine implements Look {
 export const isProblem = (m: Machine | Problem): m is Problem => !(m instanceof Machine)
 
 export const grade = (source: string, exercise: Exercise): Report => JSON.parse(wasm.grade(source, JSON.stringify(exercise)))
+
+/** The instructions that the longest of the checks takes. A program for the board has no such number, it runs until it is switched off. */
+export function longest(source: string, ex: Exercise): number | null {
+  if (ex.millis) return null
+  let most = 0
+  for (const { call, stdin } of ex.checks) {
+    if (!call && stdin === undefined) continue
+    const m = Machine.run(source, ex.lang, { ...ex.inputs, trial: null, call: call ?? null, stdin: stdin ?? ex.inputs?.stdin })
+    if (isProblem(m)) return null
+    most = Math.max(most, m.overview.work.instructions)
+    m.free()
+  }
+  return most || null
+}
+
 export const mark = (q: Question, given: string): Verdict => JSON.parse(wasm.mark(JSON.stringify(q), given))
 export const options = (q: Question, seed: number): string[] => JSON.parse(wasm.options(JSON.stringify(q), seed))
 
