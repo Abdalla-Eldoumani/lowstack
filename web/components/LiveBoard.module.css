@@ -1,0 +1,5 @@
+.live {
+  display: grid;
+  justify-items: start;
+  gap: var(--s3);
+}
