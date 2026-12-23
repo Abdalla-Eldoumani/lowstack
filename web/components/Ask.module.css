@@ -87,14 +87,3 @@ fieldset:disabled .choice.wrong {
   color: var(--soft);
   font-size: 0.94rem;
 }
-
-.explain blockquote {
-  margin-inline: 0;
-  padding-left: var(--s4);
-  border-left: 4px solid var(--ink);
-  font-size: 1.15rem;
-  font-weight: 650;
-  font-variation-settings:
-    'MONO' 0,
-    'CASL' 1;
-}
