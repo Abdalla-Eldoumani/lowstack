@@ -7,7 +7,7 @@ use std::io::{Read, Write};
 fn main() {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let mut flag = |f: &str| args.iter().position(|a| a == f).map(|i| args.remove(i)).is_some();
-    let (listing, story, quiz) = (flag("-S"), flag("-v"), flag("-q"));
+    let (listing, story, quiz, wires) = (flag("-S"), flag("-v"), flag("-q"), flag("-w"));
     let file = args.first().expect("a file to run");
     let source = std::fs::read_to_string(file).expect("the file to be readable");
     let lang = if file.ends_with(".s") { Lang::Asm } else { Lang::C };
@@ -41,6 +41,15 @@ fn main() {
             let text = source.lines().nth((s.line as usize).wrapping_sub(1)).unwrap_or("").trim();
             println!("{k:4} {:3} | {text}", s.line);
         }
+    }
+    if wires {
+        for l in run.lanes(0, 200) {
+            println!("{} {} in {:?}, steps {} to {}", l.id, l.name, l.func, l.from, l.to);
+            for c in &l.changes {
+                println!("    {:3} {} {:?} {:?}", c.0, if c.2 { &c.1 } else { "?" }, c.3, c.4);
+            }
+        }
+        return;
     }
     if quiz {
         for q in run.quiz(7, 12) {
