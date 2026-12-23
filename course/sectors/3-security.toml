@@ -1,0 +1,58 @@
+id = "security"
+title = "Security close to the machine"
+short = "Finding the mistake before somebody with worse intentions does."
+what = '''
+You read programs with one question in mind: what happens if this is not what it claims to be? A length, a name, a file, an update. When you find something, you prove that it is real, and then you help to repair it.
+'''
+day = [
+    "Read somebody else's code, and look for the number that nobody checks.",
+    "Let a fuzzer run overnight, and sort through what crashed in the morning.",
+    "Take apart a program for which there is no source.",
+    "Write down what you found, so that a busy developer understands it and repairs it this week.",
+]
+honest = '''
+Only 10 of the 65 postings ask for C. Most security work is about web services and cloud systems, in Python and Go. If you want to work on memory mistakes, search for the words vulnerability research, product security and firmware.
+
+One rule stands above all of this. Only test what belongs to you, or what you have been invited to test. Anything else is a crime in Canada, under section 342.1 of the Criminal Code.
+'''
+
+[[stages]]
+title = "Know the mistakes by heart"
+why = "Microsoft counted in 2019 that about seven in ten of its security holes were memory mistakes. There are only a handful of kinds, and you can learn to see each one."
+lessons = ["past-the-end", "strings", "frames", "heap", "dangling", "small-numbers", "return-address", "too-much-said"]
+build = "Take the change that repaired Heartbleed, which is public, and explain it to someone who has never written C. Two pages, with your own drawing of the memory."
+
+[[stages]]
+title = "Read without the source"
+why = "7 of the 65 ask for reverse engineering. What you find in a program you cannot read the source of is assembly."
+lessons = ["registers", "load-store", "branches", "walk-array", "calls", "keep-promises", "from-c"]
+elsewhere = [
+    { topic = "The tool that turns machine code back into something readable", source = "Ghidra", url = "https://github.com/NationalSecurityAgency/ghidra" },
+    { topic = "Hundreds of exercises in a place that was built to be attacked, free, from Arizona State University", source = "pwn.college", url = "https://pwn.college/dojos" },
+]
+build = "Compile ten small programs of your own, throw the source away, and get it back with Ghidra a month later. Write down which things confused you."
+
+[[stages]]
+title = "Let a machine look"
+why = "8 of the 65 name fuzzing: a program that feeds another one with millions of odd inputs until something gives."
+elsewhere = [
+    { topic = "How it works, with code you can run in the browser", source = "The Fuzzing Book", url = "https://www.fuzzingbook.org/" },
+    { topic = "The tool that is used for real", source = "AFL++", url = "https://github.com/AFLplusplus/AFLplusplus" },
+]
+build = "Fuzz a small open-source program that reads files, on your own computer, for one week. Report what you find to its authors in private, and publish it only after they have repaired it."
+
+[[stages]]
+title = "The rest of the job"
+why = "44 of the 65 ask for Python and 30 for Go. The tools you build around your findings are written in them, and most of what you protect is reached over a network."
+build = "A small tool in Python that takes the crashes of your fuzzer, throws out the duplicates and writes a first report."
+
+[asked]
+postings = 65
+companies = 35
+canada = 3
+counted = "2026-12-22"
+reading = "The languages here are those of the people you help, so Python and Go come first. C is rare, and where it does appear, the work is about exactly the mistakes in our lessons."
+skills = [["Python", 44], ["Go", 30], ["Linux", 19], ["C++", 13], ["C", 10], ["Networks", 10], ["Rust", 9], ["Fuzzing", 8], ["Reverse engineering", 7], ["Memory mistakes by name", 4]]
+seen = [
+    { title = "Security Software Engineering Intern 2027", company = "Verkada", place = "San Mateo", url = "https://job-boards.greenhouse.io/verkada/jobs/5213881007" },
+]
