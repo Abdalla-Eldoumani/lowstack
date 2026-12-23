@@ -169,4 +169,12 @@ const DAY = new Intl.DateTimeFormat('en-CA', {
   minute: '2-digit',
   hourCycle: 'h23',
 })
+/** A moment as a field for a date wants it, in the time of this computer. */
+export const toField = (seconds: number | null) => {
+  if (seconds === null) return ''
+  const d = new Date(seconds * 1000)
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+}
+export const fromField = (text: string) => (text ? Math.floor(new Date(text).getTime() / 1000) : null)
+
 export const when = (seconds: number) => DAY.format(new Date(seconds * 1000))
