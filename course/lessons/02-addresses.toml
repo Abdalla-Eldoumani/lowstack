@@ -1,0 +1,109 @@
+id = "addresses"
+title = "Every variable lives somewhere"
+minutes = 7
+can = "say what an address is, print one, and tell how much room a variable takes."
+after = ["one-line-at-a-time"]
+
+[programs]
+two = '''
+#include <stdio.h>
+
+int main(void) {
+    int age = 21;
+    char grade = 'B';
+    printf("%p %p\n", &age, &grade);
+    printf("%d %d\n", (int)sizeof age, (int)sizeof grade);
+    return 0;
+}
+'''
+which = '''
+#include <stdio.h>
+
+int main(void) {
+    int here = 5;
+    int there = 5;
+    int *spot = &there;
+    printf("%d\n", *spot);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "Memory is a street of numbered boxes"
+text = '''
+Each box holds one byte, and each has a number: its address. This machine has 65,536 of them, so four hex digits are enough to name any one, from `0x0000` to `0xffff`.
+
+The compiler gives every variable a place on the street. An `int` needs four boxes next to each other. A `char` needs one. The address of a variable is the number of its first box.
+
+Hex counts to sixteen before it carries, so after `0xefe9` comes `0xefea`, and `0xeff0` is one past `0xefef`.
+'''
+program = "two"
+at = { line = 6 }
+
+[[step]]
+kind = "watch"
+title = "Ask for the address"
+text = '''
+`&age` means "where `age` is", and `sizeof age` means "how many boxes it takes".
+
+Run it to the end and compare what it prints with the addresses in the memory panel.
+'''
+program = "two"
+until = { line = 0 }
+notice = "The two addresses are close together, because both variables belong to `main` and the compiler packs a function's variables side by side. On your own computer the numbers would be longer, and different on every run. The idea is the same."
+
+[[step]]
+kind = "predict"
+title = "Where, or what?"
+text = '''
+`here` and `there` hold the same number. They are still two different places.
+'''
+program = "which"
+ask = { kind = "target", line = 6 }
+note = "Two variables can agree on their value and never on their address. That is what makes an address useful: it says exactly which one you mean."
+
+[[step]]
+kind = "write"
+title = "Move in next door"
+text = '''
+Add a third variable, an `int` called `extra`, and print its address with `%p` on a line of its own.
+
+Then look at the memory panel. Did the compiler put it where you expected?
+'''
+start = '''
+#include <stdio.h>
+
+int main(void) {
+    int first = 1;
+    int second = 2;
+    printf("%p\n", &first);
+    printf("%p\n", &second);
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+int main(void) {
+    int first = 1;
+    int second = 2;
+    int extra = 3;
+    printf("%p\n", &first);
+    printf("%p\n", &second);
+    printf("%p\n", &extra);
+    return 0;
+}
+'''
+hints = [
+    "Declare it like the others, and give it a value: `int extra = 3;`",
+    "`printf` with `%p` expects an address, so it needs `&extra`, not `extra`.",
+]
+note = "Each new variable got a lower address than the one before. A function's variables sit on the stack, and the stack grows downwards. You will meet it properly in a later lesson."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "There is a variable called extra", kind = "uses", word = "extra" },
+    { name = "It prints three addresses", kind = "prints", text = "0xeff4\n0xeff0\n0xefec" },
+]
