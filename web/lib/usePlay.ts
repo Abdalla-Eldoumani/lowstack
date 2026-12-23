@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-const still = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+/** Whether somebody has asked their device for less motion. */
+export const still = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** Slow enough to follow what one step did, and quicker for long runs. */
 export const pace = (steps: number) => Math.max(110, Math.min(700, 9000 / Math.max(steps, 1)))
