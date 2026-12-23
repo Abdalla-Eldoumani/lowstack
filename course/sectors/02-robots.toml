@@ -1,0 +1,82 @@
+id = "robots"
+title = "Robots and vehicles"
+short = "Programs that push back: arms, drones and cars."
+picture = [
+    ".......cc.......",
+    ".......cc.......",
+    "........7.......",
+    "...7777777777...",
+    "..777777777777..",
+    "..7bbb7777bbb7..",
+    "..7b.b7777b.b7..",
+    ".87bbb7777bbb78.",
+    ".87777777777778.",
+    ".87777777777778.",
+    "..77.8.8.8.877..",
+    "..777777777777..",
+    "...7777777777...",
+    ".....888888.....",
+    "...9999999999...",
+    "..999999999999..",
+]
+what = '''
+Your program moves something heavy. It looks at sensors that all lie a little, works out where the thing is and what it should do next, and does this a hundred times a second. If it is wrong, nobody sees an error message. Something falls over.
+'''
+day = [
+    "Watch a recording of the moment in which the robot turned the wrong way, and find out what it thought it saw.",
+    "Tune a controller until the arm stops without shaking.",
+    "Teach a simulator to be as unpleasant as the real world.",
+    "Make sure that the emergency stop works, even when everything else has crashed.",
+]
+honest = '''
+Our lessons cover the program on the small computer: sensors, motors, and doing things on time. The other half of this field is mathematics, above all linear algebra and control theory, and a university course is the best place for that. ROS, a toolbox that is common in research, comes up in only 8 of the 105 postings.
+'''
+
+[[stages]]
+title = "Feel and move"
+why = "A robot is a loop: read the sensors, decide, move, and start again. Everything else is built around it."
+lessons = ["blink", "button", "bounce", "noisy", "thermostat", "stopping"]
+elsewhere = [
+    { topic = "A real board with a RISC-V processor, for about five dollars", source = "Raspberry Pi Pico 2 and its chip, the RP2350", url = "https://www.raspberrypi.com/products/rp2350/" },
+]
+build = "A small car with two wheels that follows a black line on the floor. Write the control yourself, without a library, and film the first ten attempts."
+
+[[stages]]
+title = "Always on time"
+why = "A correct answer that comes too late is a wrong answer. 27 of the 105 name safety standards or call their software safety-critical."
+lessons = ["two-things", "state-machine", "static", "who-runs-next", "pool"]
+elsewhere = [
+    { topic = "Tasks, queues and priorities, chapter by chapter", source = "Mastering the FreeRTOS Real Time Kernel, the kernel's own book", url = "https://github.com/FreeRTOS/FreeRTOS-Kernel-Book" },
+]
+build = "Give the car a second job, such as sending its position over the radio, and prove with a measurement that the steering is never late because of it."
+
+[[stages]]
+title = "Where am I?"
+why = "22 of the 105 ask for Kalman filters or another way to guess a position from several bad measurements."
+lessons = ["fractions", "fixed-point"]
+elsewhere = [
+    { topic = "Kalman filters from the beginning, with exercises, free", source = "Roger Labbe, Kalman and Bayesian Filters in Python", url = "https://github.com/rlabbe/Kalman-and-Bayesian-Filters-in-Python" },
+]
+build = "Let the car drive a square and work out where it is from its wheels and a gyroscope. Measure how far off it is after ten rounds, and then make that number smaller."
+
+[[stages]]
+title = "Fail in a computer first"
+why = "53 of the 105 mention simulation. It is cheaper to crash there, and you can crash ten thousand times in one night."
+elsewhere = [
+    { topic = "A simulator for robots, open source", source = "Webots", url = "https://cyberbotics.com/" },
+    { topic = "How arms move and how to plan their way, with videos, the book is free as a preprint", source = "Lynch and Park, Modern Robotics", url = "https://hades.mech.northwestern.edu/index.php/Modern_Robotics" },
+]
+build = "Let a simulated car park itself. Then change the friction of the floor, and write down what broke."
+
+[asked]
+postings = 105
+companies = 22
+canada = 3
+counted = "2026-12-23"
+reading = "C++ on the robot and Python around it. Half of the postings mention simulation. The mathematics comes up less often than you would think, but whoever asks for it asks first."
+skills = [["C++", 75], ["Python", 58], ["Simulation", 53], ["Safety standards", 27], ["Control theory", 26], ["Kalman filters or state estimation", 22], ["Graphics cards", 21], ["PyTorch or JAX", 20], ["C", 17], ["ROS", 8]]
+common = [["C", 17], ["C++", 75], ["Python", 58], ["Rust", 13], ["Linux", 13], ["Assembly", 1]]
+seen = [
+    { title = "Firmware Engineer Intern, Robotics and Surgery Engineering", company = "Neuralink", place = "South San Francisco", url = "https://boards.greenhouse.io/neuralink/jobs/6648992003?gh_jid=6648992003" },
+    { title = "Controls Engineer Intern, Summer 2027", company = "Zipline", place = "South San Francisco", url = "https://www.zipline.com/open-roles/7903889003?gh_jid=7903889003" },
+]
