@@ -76,14 +76,25 @@ test('a lab, from the task to the grades', async ({ browser }) => {
   await expect(student.getByRole('list', { name: 'Checks' }).getByTitle('does not pass')).toHaveCount(0)
   await accessible(student)
 
-  // The check opens with a code that only people in the room get to see.
+  // This student is allowed twice the time.
   await teacher.reload()
+  await teacher.getByRole('link', { name: 'Computing Machinery' }).click()
+  await Promise.all([
+    teacher.waitForResponse((r) => r.url().includes('/people/') && r.ok()),
+    teacher.getByLabel('Time in lab checks for Bea Lindqvist').selectOption('twice as long'),
+  ])
+  await accessible(teacher)
+
+  // The check opens with a code that only people in the room get to see.
+  await teacher.goto(address)
   await teacher.getByLabel('Questions').fill('2')
   await teacher.getByRole('button', { name: 'Open it' }).click()
   await expect(teacher.getByRole('heading', { name: 'The lab check is open' })).toBeVisible()
+  await expect(teacher.getByText('8 minutes for each student from when they begin. More for 1 of them.')).toBeVisible()
   await accessible(teacher)
   const word = (await teacher.getByText(/^[A-Z0-9]{5}$/).textContent()) ?? ''
   await student.reload()
+  await expect(student.getByText('2 questions about the program you handed in, 16 minutes.')).toBeVisible()
   await student.getByRole('link', { name: 'Take the check' }).click()
   await student.getByLabel('The code your instructor has given you').fill(word)
   await student.getByRole('button', { name: 'Begin' }).click()
