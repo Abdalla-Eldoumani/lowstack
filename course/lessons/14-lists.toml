@@ -1,0 +1,205 @@
+id = "lists"
+title = "A chain of blocks"
+minutes = 11
+can = "build a linked list, walk along it, take something out of it and free all of it."
+after = ["dangling", "structs"]
+
+[programs]
+three = '''
+#include <stdio.h>
+#include <stdlib.h>
+
+struct node {
+    int value;
+    struct node *next;
+};
+
+struct node *push(struct node *head, int value) {
+    struct node *n = malloc(sizeof(struct node));
+    n->value = value;
+    n->next = head;
+    return n;
+}
+
+int main(void) {
+    struct node *list = NULL;
+    list = push(list, 10);
+    list = push(list, 20);
+    list = push(list, 30);
+    for (struct node *n = list; n != NULL; n = n->next) {
+        printf("%d ", n->value);
+    }
+    printf("\n");
+    while (list != NULL) {
+        struct node *next = list->next;
+        free(list);
+        list = next;
+    }
+    return 0;
+}
+'''
+
+[[step]]
+kind = "watch"
+title = "Three blocks, three arrows"
+text = '''
+Each block holds a number and the address of another block. Run until all three are linked, and follow the arrows from `list`.
+'''
+program = "three"
+until = { line = 21 }
+notice = "The blocks happen to sit next to each other here, but nothing depends on it. The order of the list is in the arrows. That is the whole difference from an array: adding at the front takes three lines, and finding the hundredth item takes a hundred steps."
+
+[[step]]
+kind = "predict"
+title = "In which order?"
+text = "The numbers went in as 10, 20, 30. Which one is printed first?"
+program = "three"
+ask = { kind = "prints", line = 22, time = 1 }
+
+[[step]]
+kind = "predict"
+title = "The new one's arrow"
+text = '''
+This is the line that makes a list out of loose blocks. The third call to `push` is running.
+'''
+program = "three"
+ask = { kind = "target", line = 12, time = 3 }
+
+[[step]]
+kind = "read"
+title = "Why the loop keeps `next`"
+text = '''
+Look at the loop that frees the list. It would be shorter to write this:
+
+```
+while (list != NULL) {
+    free(list);
+    list = list->next;
+}
+```
+
+But then `list->next` is read from a block that was given back one line earlier. It would work nearly every time, which is what makes it so hard to find.
+
+So the loop takes out what it still needs, and only then frees.
+'''
+
+[[step]]
+kind = "write"
+title = "Take one out"
+text = '''
+Write `drop`. It removes the first node with the given value and returns the new head of the list. If the value is not in the list, nothing changes.
+
+Remember that the node you remove also has to be freed.
+'''
+start = '''
+#include <stdio.h>
+#include <stdlib.h>
+
+struct node {
+    int value;
+    struct node *next;
+};
+
+struct node *push(struct node *head, int value) {
+    struct node *n = malloc(sizeof(struct node));
+    n->value = value;
+    n->next = head;
+    return n;
+}
+
+struct node *drop(struct node *head, int value) {
+
+    return head;
+}
+
+void show_and_free(struct node *list) {
+    while (list != NULL) {
+        struct node *next = list->next;
+        printf("%d ", list->value);
+        free(list);
+        list = next;
+    }
+    printf("\n");
+}
+
+int main(void) {
+    struct node *list = push(push(push(NULL, 10), 20), 30);
+    list = drop(list, 20);
+    list = drop(list, 30);
+    list = drop(list, 99);
+    show_and_free(list);
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+#include <stdlib.h>
+
+struct node {
+    int value;
+    struct node *next;
+};
+
+struct node *push(struct node *head, int value) {
+    struct node *n = malloc(sizeof(struct node));
+    n->value = value;
+    n->next = head;
+    return n;
+}
+
+struct node *drop(struct node *head, int value) {
+    struct node **link = &head;
+    while (*link != NULL && (*link)->value != value) {
+        link = &(*link)->next;
+    }
+    struct node *gone = *link;
+    if (gone != NULL) {
+        *link = gone->next;
+        free(gone);
+    }
+    return head;
+}
+
+void show_and_free(struct node *list) {
+    while (list != NULL) {
+        struct node *next = list->next;
+        printf("%d ", list->value);
+        free(list);
+        list = next;
+    }
+    printf("\n");
+}
+
+int main(void) {
+    struct node *list = push(push(push(NULL, 10), 20), 30);
+    list = drop(list, 20);
+    list = drop(list, 30);
+    list = drop(list, 99);
+    show_and_free(list);
+    return 0;
+}
+'''
+hints = [
+    "To take out a node, the arrow that leads to it has to skip over it. So you need to be standing on the node before.",
+    "The first node has no node before it. Handle that case on its own: if `head->value == value`, the new head is `head->next`.",
+    "Otherwise walk with `prev` while `prev->next != NULL && prev->next->value != value`. Then save `prev->next`, link around it, and free it.",
+]
+note = "There is a version without the special case. Keep a pointer to the arrow instead of a pointer to the node: `struct node **link = &head;`. The head's arrow and a node's arrow are then the same kind of thing. Linus Torvalds once gave this very function as his example of what good taste in code looks like."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "Only 10 is left", kind = "prints", text = "10" },
+    { name = "Nothing is lost, and nothing is used after it is freed", kind = "clean" },
+]
+
+[[step]]
+kind = "own"
+title = "About your own program"
+text = "Three questions about your `drop`."
+count = 3
+
+[[source]]
+fact = "Linus Torvalds showed the two versions of removing from a list as an example of taste in code."
+from = "TED2016, The mind behind Linux"
+url = "https://www.ted.com/talks/linus_torvalds_the_mind_behind_linux"
