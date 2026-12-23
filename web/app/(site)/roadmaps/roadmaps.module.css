@@ -35,9 +35,6 @@
   display: grid;
   gap: var(--s5);
 }
-.wide {
-  overflow-x: auto;
-}
 .compare table {
   width: 100%;
   min-width: 44rem;
