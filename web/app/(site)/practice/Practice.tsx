@@ -1,6 +1,7 @@
 'use client'
 
 import { Inline } from '@/components/Rich'
+import { Says } from '@/components/Says'
 import type { Idea } from '@/lib/engine'
 import { TOPICS } from '@/lib/practice'
 import { DAY, useSaved } from '@/lib/progress'
@@ -63,9 +64,7 @@ export function Practice({ count, ideas }: { count: Record<string, number>; idea
           <ul className={css.ideas}>
             {mine.map(({ idea, memo }) => (
               <li key={idea.id}>
-                <h3>
-                  <Inline text={idea.says} />
-                </h3>
+                <Says idea={idea} />
                 <p>
                   <Inline text={idea.truth} />
                 </p>
