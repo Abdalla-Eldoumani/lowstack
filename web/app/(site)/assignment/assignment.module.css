@@ -1,0 +1,45 @@
+.desk {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--s5) var(--s7);
+}
+.task,
+.work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--s4);
+}
+
+.call {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3) var(--s6);
+  padding: var(--s4) var(--s5);
+  border: 2px solid var(--ink);
+  border-radius: var(--r-key);
+  background: var(--mark);
+  font-size: 1.12rem;
+}
+p.call {
+  justify-content: flex-start;
+}
+
+.panel {
+  display: grid;
+  gap: var(--s4);
+  padding: var(--s5);
+  border: 2px solid var(--ink);
+  border-radius: var(--r-key);
+}
+.open {
+  background: var(--mark);
+}
+
+@media (max-width: 64rem) {
+  .desk {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
