@@ -1,0 +1,159 @@
+id = "strings"
+title = "Text ends with a zero"
+minutes = 9
+can = "say how C stores text, how long it is, and why copying it into a small array is dangerous."
+after = ["past-the-end"]
+
+[programs]
+word = '''
+#include <stdio.h>
+#include <string.h>
+
+int main(void) {
+    char word[8] = "hello";
+    printf("%d %d\n", (int)strlen(word), (int)sizeof word);
+    word[2] = '\0';
+    printf("%s\n", word);
+    printf("%d\n", (int)strlen(word));
+    return 0;
+}
+'''
+letters = '''
+#include <stdio.h>
+
+int main(void) {
+    char seat[4] = "B7";
+    int row = seat[1] - '0';
+    printf("%d %d\n", seat[1], row);
+    return 0;
+}
+'''
+door = '''
+#include <stdio.h>
+#include <string.h>
+
+int main(void) {
+    int open = 0;
+    char name[8];
+    strcpy(name, "Alexandra");
+    printf("%d\n", open != 0);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "Letters, then nothing"
+text = '''
+C has no type for text. It has arrays of `char`, and an agreement: the text goes on until a byte that is zero, written `'\0'`.
+
+Nothing else says how long it is. `printf`, `strlen` and `strcpy` all start at the address you give them and keep going until they meet that zero.
+
+So `"hello"` takes six bytes, not five.
+'''
+program = "word"
+at = { line = 6 }
+
+[[step]]
+kind = "watch"
+title = "Cut it short"
+text = '''
+Line 7 puts a zero in the middle of the word. Watch what that does to the word, and what it does to the letters after it.
+'''
+program = "word"
+until = { line = 0 }
+notice = "The last three letters are still in memory. Nobody can see them, because every function stops at the first zero. `sizeof` never looked at the contents at all: it is the size of the array, decided when the program was compiled."
+
+[[step]]
+kind = "predict"
+title = "Digits are letters too"
+text = '''
+`seat[1]` holds the character `7`. What does line 6 print for it, and what is `row`?
+'''
+program = "letters"
+ask = { kind = "prints", line = 6 }
+note = "The digits sit next to each other in the code table, '0' at 48 up to '9' at 57. That is why taking away '0' turns a digit into its number."
+
+[[step]]
+kind = "predict"
+title = "A name that is too long"
+text = '''
+`open` starts at 0 and nothing sets it. The name is nine letters, and the array has room for eight characters.
+'''
+program = "door"
+ask = { kind = "prints", line = 8 }
+note = "`strcpy` was given two addresses. It has no way to know how big the array is, so it copied all ten bytes. Bugs of exactly this kind have opened real doors. In November 1988 a worm spread to thousands of machines, and one of its ways in was a program with room for 512 characters. The worm sent it 536."
+
+[[step]]
+kind = "write"
+title = "Copy with a limit"
+text = '''
+Write `copy`, which never writes more than `size` bytes, and always leaves a proper string behind.
+
+If the text is too long, keep as much of it as fits.
+'''
+start = '''
+#include <stdio.h>
+
+void copy(char *to, const char *from, int size) {
+
+}
+
+int main(void) {
+    char name[8];
+    copy(name, "Alexandra", 8);
+    printf("%s\n", name);
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+void copy(char *to, const char *from, int size) {
+    int i = 0;
+    while (from[i] != '\0' && i < size - 1) {
+        to[i] = from[i];
+        i++;
+    }
+    to[i] = '\0';
+}
+
+int main(void) {
+    char name[8];
+    copy(name, "Alexandra", 8);
+    printf("%s\n", name);
+    return 0;
+}
+'''
+hints = [
+    "Copy letter by letter. There are two reasons to stop: the text is over, or the room is.",
+    "Keep one byte for the zero. With `size` 8, at most 7 letters fit.",
+    "After the loop, write the zero: `to[i] = '\\0';`",
+]
+note = "The library has `strncpy` for this, and it is a trap: when the text is too long, it leaves out the zero. `snprintf(to, size, \"%s\", from)` does what you just wrote."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "A long name is cut to seven letters", kind = "prints", text = "Alexand" },
+    { name = "A short name is copied whole", kind = "leaves", call = { name = "copy", args = ["........", "Bo", 8] }, arg = 0, want = "Bo" },
+    { name = "A name that just fits", kind = "leaves", call = { name = "copy", args = ["....", "Ada", 4] }, arg = 0, want = "Ada" },
+    { name = "Room for one byte gives an empty string", kind = "leaves", call = { name = "copy", args = ["....", "Ada", 1] }, arg = 0, want = "" },
+    { name = "It never writes past the end", kind = "clean" },
+]
+
+[[step]]
+kind = "own"
+title = "About your own program"
+text = "Three questions about your `copy`."
+count = 3
+
+[[source]]
+fact = "The worm of November 1988 reached thousands of machines, partly by overrunning the input buffer of fingerd."
+from = "E. H. Spafford, The Internet Worm Program: An Analysis, Purdue University, 1988"
+url = "https://spaf.cerias.purdue.edu/tech-reps/823.pdf"
+
+[[source]]
+fact = "The array had 512 bytes and the worm sent 536."
+from = "Rapid7, The Ghost of Exploits Past: A Deep Dive into the Morris Worm, 2019, and the notes of the MIT team, 1988"
+url = "https://diswww.mit.edu/menelaus/bt/40"
