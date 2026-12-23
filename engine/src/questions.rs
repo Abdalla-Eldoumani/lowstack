@@ -734,7 +734,7 @@ impl Run {
                 let limits = Limits { steps: 20_000, believes: id, ..Limits::default() };
                 let r = Run::new(p, self.inputs.clone(), limits, false);
                 // Reading past an array gives noise, and nobody predicts noise.
-                let harmless = matches!(id, "only-what-it-names" | "locals-last" | "mine-after-free")
+                let harmless = matches!(id, "only-what-it-names" | "stays-inside" | "locals-last" | "mine-after-free")
                     || !r.findings.iter().any(|f| f.level != Level::Note);
                 let sound = matches!(r.end, End::Exit { .. }) && harmless;
                 sound.then(|| r.printed_lines())
@@ -959,6 +959,9 @@ impl Run {
 
     fn next_line(&mut self, k: usize) -> Option<Question> {
         let here = self.point(k)?.clone();
+        if self.p.lang == Lang::Asm && self.asm_text(k) == "ret" {
+            return self.after_ret(k);
+        }
         let asks = match self.p.lang {
             Lang::C => {
                 matches!(here.kind, PointKind::Cond(_))
@@ -981,6 +984,13 @@ impl Run {
                 if self.p.lang == Lang::Asm { "branch-inverted" } else { "one-too-many" },
             );
         }
+        if self.p.lang == Lang::Asm {
+            let i = (self.steps[k].pc - TEXT) / 4;
+            let to = i.wrapping_add_signed(self.p.ins[i as usize].imm / 4) as usize;
+            if let Some(p) = self.p.meta.get(to).filter(|m| m.point > 0).map(|m| &self.p.points[m.point as usize - 1]) {
+                o.add(format!("line {}", p.span.line), "branch-inverted");
+            }
+        }
         let mut lines: Vec<u32> = self.p.points.iter().map(|p| p.span.line).filter(|l| *l > 0).collect();
         lines.sort_unstable();
         lines.dedup();
@@ -1000,6 +1010,9 @@ impl Run {
         for l in lines.iter().copied().filter(|l| *l > here.span.line).skip(1).take(3) {
             o.add(format!("line {l}"), "");
         }
+        if o.wrong.len() < 2 {
+            lines.iter().rev().filter(|l| **l < here.span.line).take(2).for_each(|l| o.add(format!("line {l}"), ""));
+        }
         self.seek(k + 1);
         let why = self.story(k);
         Some(Question {
@@ -1013,6 +1026,46 @@ impl Run {
             answer: format!("line {next}"),
             wrong: o.done(),
             why,
+        })
+    }
+
+    /// `ret` goes where ra says, which is not always where its author thinks.
+    fn after_ret(&mut self, k: usize) -> Option<Question> {
+        const OVER: &str = "none, the program is over";
+        let here = self.span_at(k).line;
+        let next = self.span_at(k + 1).line;
+        let ra = self.reg(crate::isa::RA);
+        let say = |l: u32| if l == 0 { OVER.to_string() } else { format!("line {l}") };
+        let mut o = Options::new(say(next));
+        o.add(OVER, "ret-knows");
+        // Saying that it is the first of many times would give the answer away.
+        let first = !self.steps[..k].iter().any(|s| s.point == self.steps[k].point);
+        let about = if first { format!("Line {here} is about to run.") } else { self.about(k) };
+        let mut lines: Vec<u32> = self.p.points.iter().map(|p| p.span.line).filter(|l| *l > 0).collect();
+        lines.sort_unstable();
+        lines.dedup();
+        // The call itself, the line after this one, and the lines around where it lands.
+        lines
+            .iter()
+            .filter(|l| **l + 1 == next || **l > here || **l == next + 1)
+            .take(3)
+            .for_each(|l| o.add(say(*l), ""));
+        self.seek(k + 1);
+        Some(Question {
+            kind: Kind::Next,
+            form: Form::Choice,
+            blind: false,
+            prompt: format!("{about} Which line runs after it?"),
+            line: here,
+            step: k,
+            shows: k + 1,
+            answer: say(next),
+            wrong: o.done(),
+            why: if next == 0 {
+                "ra still holds the address that main was given at the start, so ret ends the program.".into()
+            } else {
+                format!("ra holds {ra:#06x}, and that is the address of line {next}. The last call put it there.")
+            },
         })
     }
 
@@ -1108,6 +1161,15 @@ impl Run {
             }
         };
         let mut guesses: Vec<(String, &str)> = vec![];
+        if let (Fmt::R, Some((x, y))) = (ins.fmt(), self.before_call(k, ins.rs1, ins.rs2).filter(|v| *v != (a, b))) {
+            let v = match ins.op {
+                Op::Add => Some(x.wrapping_add(y)),
+                Op::Sub => Some(x.wrapping_sub(y)),
+                Op::Mul => Some(x.wrapping_mul(y)),
+                _ => None,
+            };
+            guesses.extend(v.map(|v| ((v as i32).to_string(), "t-survives")));
+        }
         match ins.op {
             Op::Lw | Op::Lh | Op::Lb | Op::Lhu | Op::Lbu if ins.rs1 != ins.rd || self.span_len(k) == 1 => {
                 let at = a.wrapping_add(imm as u32);
@@ -1116,10 +1178,17 @@ impl Run {
                     guesses
                         .push(((self.peek(a.wrapping_add(imm as u32 * 4), 4) as i32).to_string(), "offset-is-index"));
                 }
-                if imm == 0 && self.is_set(at + 4, 4) {
-                    guesses.push(((self.peek(at + 4, 4) as i32).to_string(), "counts-from-one"));
+                if imm == 0 && self.is_set(at.wrapping_sub(4), 4) {
+                    guesses.push(((self.peek(at - 4, 4) as i32).to_string(), "counts-from-one"));
+                }
+                // What is stored next to it.
+                if ins.op == Op::Lw {
+                    for n in [at.wrapping_sub(4), at + 4].into_iter().filter(|n| self.is_set(*n, 4)) {
+                        guesses.push(((self.peek(n, 4) as i32).to_string(), ""));
+                    }
                 }
             }
+            Op::Sub => guesses.push(((b.wrapping_sub(a) as i32).to_string(), "sub-backwards")),
             Op::Slli => guesses.push(((a.wrapping_mul(imm as u32) as i32).to_string(), "shift-multiplies")),
             Op::Addi if self.reg_obj(ins.rs1) != Obj::Nothing && imm % 4 == 0 => {
                 guesses.push((format!("{:#06x}", a.wrapping_add(imm as u32 / 4)), "one-byte-step"))
@@ -1138,11 +1207,11 @@ impl Run {
         }
         let mut o = Options::new(answer.clone());
         guesses.into_iter().for_each(|(t, i)| o.add(t, i));
-        for (v, idea) in [(was, ""), (a, ""), (v.wrapping_add(1), ""), (v.wrapping_add(4), "")] {
-            o.add(
-                if answer.starts_with("0x") && v > 0xfff { format!("{v:#06x}") } else { (v as i32).to_string() },
-                idea,
-            );
+        for v in [was, a, v.wrapping_add(1), v.wrapping_add(4)] {
+            let place = (DATA..STACK_TOP).contains(&v);
+            if place == answer.starts_with("0x") {
+                o.add(if place { format!("{v:#06x}") } else { (v as i32).to_string() }, "");
+            }
         }
         let name = REGS[ins.rd as usize];
         let text = self.asm_text(k);
@@ -1159,6 +1228,18 @@ impl Run {
             wrong: o.done(),
             why,
         })
+    }
+
+    /// What two registers would hold if the last call from this function had left the t registers alone.
+    fn before_call(&mut self, k: usize, a: u8, b: u8) -> Option<(u32, u32)> {
+        let frame = self.steps[k].frame;
+        let call = (0..k).rev().find(|m| self.steps[*m].frame == frame && self.steps[m + 1].frame != frame)?;
+        let now = (self.reg(a), self.reg(b));
+        self.seek(call);
+        let then = (self.reg(a), self.reg(b));
+        self.seek(k);
+        let kept = |r: u8| REGS[r as usize].starts_with('t');
+        Some((if kept(a) { then.0 } else { now.0 }, if kept(b) { then.1 } else { now.1 }))
     }
 
     fn span_len(&self, k: usize) -> usize {
@@ -1201,7 +1282,10 @@ impl Run {
             return None;
         }
         let at = self.reg(ins.rs1).wrapping_add(ins.imm as u32);
-        let mem = |a: u32| format!("the word at {a:#06x}");
+        let mem = |a: u32| match self.whose(a) {
+            Some(n) if !n.contains(' ') => format!("{n}, at {a:#06x}"),
+            _ => format!("the word at {a:#06x}"),
+        };
         let mut o = Options::new(mem(at));
         o.add(REGS[ins.rs2 as usize], "store-is-load");
         o.add(REGS[ins.rs1 as usize], "");
