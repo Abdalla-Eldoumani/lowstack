@@ -60,6 +60,8 @@ export interface Overview {
   micros: number
   board: boolean
   scopes: Scope[]
+  /** How the run began, such as `largest({3, 9}, 2)`, when it did not begin at main. */
+  call: string | null
 }
 
 export interface Points {
@@ -202,6 +204,8 @@ export interface Verdict {
 export interface Check {
   name: string
   kind: string
+  /** For lights: the moments a check looks at, and what it expects. */
+  at?: [number, number][]
 }
 
 export interface Exercise {
@@ -231,7 +235,7 @@ let ready: Promise<void> | null = null
 
 /** Fetches and starts the engine. Safe to call from everywhere, it happens once. */
 export function loadEngine(): Promise<void> {
-  ready ??= init({ module_or_path: `${process.env.BASE_PATH}/engine/engine.wasm` }).then(
+  ready ??= init({ module_or_path: new URL('../generated/engine.wasm', import.meta.url) }).then(
     () => undefined,
     (e: unknown) => {
       // A failed download may work the next time somebody presses the button.
@@ -242,8 +246,17 @@ export function loadEngine(): Promise<void> {
   return ready
 }
 
+/** What the pictures need. A run in the browser has it, and so has one moment sent by the server. */
+export interface Look {
+  readonly lang: Lang
+  readonly overview: Pick<Overview, 'steps' | 'output' | 'scopes'>
+  readonly lines: ArrayLike<number>
+  state(step: number): State
+  lanes(from: number, to: number): Lane[]
+}
+
 /** A program that has been run from beginning to end and can be looked at in any order. */
-export class Machine {
+export class Machine implements Look {
   private m: wasm.Machine
   readonly lang: Lang
   readonly overview: Overview
