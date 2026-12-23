@@ -132,8 +132,12 @@ impl Run {
             let r = t.at as u8;
             let v = self.reg(r);
             let obj = self.reg_obj(r);
-            let plain = if obj != Obj::Nothing || r == SP { format!("{v:#06x}") } else { (v as i32).to_string() };
-            let written = self.flow.wrote(r, k);
+            let plain = match self.way_back(r) {
+                Some(line) => format!("→ {line}"),
+                None if obj != Obj::Nothing || r == SP => format!("{v:#06x}"),
+                None => (v as i32).to_string(),
+            };
+            let written = self.holds(r, k);
             (plain, written, (v, obj))
         } else {
             let set = self.is_set(t.at, t.size);
