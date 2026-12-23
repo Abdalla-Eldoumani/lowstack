@@ -1,0 +1,79 @@
+id = "chips"
+title = "Chips"
+short = "Design the processor itself, or prove that it does what it should."
+picture = [
+    "................",
+    "...7.7.7.7.7....",
+    "...7.7.7.7.7....",
+    "..88888888888...",
+    "778888888888877.",
+    "..8e888888888...",
+    "778888bbbb88877.",
+    "..8888b33b888...",
+    "778888b33b88877.",
+    "..8888bbbb888...",
+    "778888888888877.",
+    "..88888888888...",
+    "778888888888877.",
+    "..88888888888...",
+    "...7.7.7.7.7....",
+    "...7.7.7.7.7....",
+]
+what = '''
+You describe circuits in a language that looks like programming and is not. Everything in it happens at the same time. When the design is finished it goes to a factory, and some months later a chip comes back. You cannot send out an update. So for everyone who designs there is at least one more person who does nothing but look for mistakes.
+'''
+day = [
+    "Describe a small part of a chip, and count how many ticks it needs.",
+    "Let two versions of the same circuit run side by side for a night, and look at the one place where they disagree.",
+    "Find the path on which a signal is a tenth of a billionth of a second too late.",
+    "Argue about whether a feature is worth a square millimetre.",
+]
+honest = '''
+The language of this field is Verilog, or SystemVerilog, and 67 of the 101 postings ask for it. We do not teach it. What we can give you is an idea of what a processor has to do and why, which 35 of them call computer architecture. A course on digital circuits is the usual way in, and many openings ask for a master's degree.
+'''
+
+[[stages]]
+title = "Gates and a clock"
+why = "There are only two kinds of parts: some that work out something, and some that remember a bit until the next tick."
+lessons = ["bits", "adder", "rooms", "vote"]
+elsewhere = [
+    { topic = "Build a whole computer from the simplest gate up, free", source = "Nisan and Schocken, From Nand to Tetris", url = "https://www.nand2tetris.org/" },
+    { topic = "Small exercises in Verilog that check themselves", source = "HDLBits", url = "https://hdlbits.01xz.net/wiki/Main_Page" },
+]
+build = "A stopwatch in Verilog that you can start, stop and set back, running in a simulator, with a picture of its signals."
+
+[[stages]]
+title = "What a processor does all day"
+why = "You cannot build one without having been one. Fetch an instruction, find out what it means, do it, and go on to the next."
+lessons = ["registers", "load-store", "branches", "calls", "small-processor", "decode", "cache"]
+build = "A processor in Verilog that knows twenty RISC-V instructions. Run the same program on it and on the machine on this site, and compare every register after every step."
+
+[[stages]]
+title = "Prove that it works"
+why = "46 of the 101 openings are in testing and verification, more than in design. 40 name UVM, the usual method for it, and 66 want Python."
+elsewhere = [
+    { topic = "Test circuits with programs in Python, open source", source = "cocotb", url = "https://www.cocotb.org/" },
+]
+build = "A test that feeds your adder with a million random pairs and compares each result with Python. Then break the adder in one place, and see how long the test takes to notice."
+
+[[stages]]
+title = "Hold it in your hand"
+why = "42 of the 101 ask for what comes after the design: turning it into real gates that are fast enough."
+elsewhere = [
+    { topic = "Many small designs share one real chip, so that beginners can afford it", source = "Tiny Tapeout", url = "https://tinytapeout.com/" },
+]
+build = "Send one small design to Tiny Tapeout. A chip with your own circuit in it, on your key ring, makes for a good interview."
+
+[asked]
+postings = 101
+companies = 18
+canada = 12
+counted = "2026-12-23"
+reading = "Verilog first, then Python for the tests. This is one of the two fields here with the most openings in Canada, nearly all of them in Toronto."
+skills = [["Verilog or SystemVerilog", 67], ["Python", 66], ["Simulation", 44], ["Synthesis or timing", 42], ["UVM", 40], ["US persons only", 38], ["Computer architecture", 35], ["C++", 28], ["C", 24], ["RISC-V", 12]]
+common = [["C", 24], ["C++", 28], ["Python", 66], ["Rust", 4], ["Linux", 7], ["Assembly", 4]]
+seen = [
+    { title = "Design Verification Engineer, New Grad", company = "SambaNova Systems", place = "San Jose", url = "https://sambanova.ai/sambanova-available-positions/?gh_jid=6236595004" },
+    { title = "Design Verification Intern, Summer 2027", company = "Lightmatter", place = "Mountain View", url = "https://boards.greenhouse.io/lightmatter/jobs/5474684008?gh_jid=5474684008" },
+    { title = "FPGA Intern, Summer 2027", company = "Astranis", place = "San Francisco", url = "https://job-boards.greenhouse.io/astranis/jobs/4704805006" },
+]
