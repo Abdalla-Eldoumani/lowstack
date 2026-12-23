@@ -1,4 +1,4 @@
-import type { End, Finding, Lang } from '@/lib/engine'
+import type { End, Finding, Lang, Problem } from '@/lib/engine'
 import css from './Findings.module.css'
 import { Icon } from './Icon'
 
@@ -22,6 +22,14 @@ export const ending = (end: End, lang: Lang): string | null => {
     case 'idle':
       return null
   }
+}
+
+/** Where to look for what the compiler wrote into the program. */
+export function noted(notes: Problem[]): string {
+  const lines = [...new Set(notes.map((n) => n.line))]
+  const last = lines.pop()
+  if (lines.length === 0) return `The compiler has left a note under line ${last}.`
+  return `The compiler has left notes under lines ${lines.join(', ')} and ${last}.`
 }
 
 /** What the machine noticed. An ordinary computer would have kept quiet about most of it. */
