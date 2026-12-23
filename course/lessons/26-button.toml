@@ -2,6 +2,7 @@ id = "button"
 title = "A button is pressed for a very long time"
 minutes = 10
 can = "react to a button being pressed, once per press, and not once per look."
+terms = ["polling", "edge detection", "digital input"]
 after = ["blink"]
 
 [programs]
