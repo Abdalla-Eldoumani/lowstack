@@ -2,6 +2,7 @@ id = "byte-order"
 title = "Which end comes first"
 minutes = 9
 can = "say in which order the bytes of a number are stored, and read a number that came from a file or a network."
+terms = ["endianness", "little endian", "big endian", "network byte order"]
 ideas = ["big-end-first"]
 after = ["small-numbers", "pointer-steps"]
 
