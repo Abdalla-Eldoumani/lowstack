@@ -1,6 +1,24 @@
 id = "systems"
 title = "Operating systems and drivers"
 short = "The program that every other program depends on."
+picture = [
+    "................",
+    "7777777777777777",
+    "7c7e7a7777777777",
+    "7777777777777777",
+    "7..............7",
+    "7.a............7",
+    "7..a..aaa.aaaa.7",
+    "7.a............7",
+    "7..............7",
+    "7.99.999.9999..7",
+    "7..............7",
+    "7.a............7",
+    "7..a.ff........7",
+    "7.a..ff........7",
+    "7777777777777777",
+    "................",
+]
 what = '''
 You work on the layer that hands out memory, shares the processor between hundreds of programs, and talks to disks and networks on their behalf. A mistake here does not crash one program. It crashes the machine.
 '''
@@ -16,14 +34,14 @@ This is a small field, and the first job in it is hard to get. It has one great 
 
 [[stages]]
 title = "Own every byte"
-why = "30 of the 42 postings ask for C by name, and 34 for work on the kernel or on drivers, which are written in it. There is no memory checker in a kernel to save you, so the rules have to be in your head."
-lessons = ["pointers", "arrays", "past-the-end", "structs", "heap", "dangling", "lists", "bits"]
+why = "33 of the 46 postings ask for C by name, and 41 for work on the kernel or on drivers, which are written in it. There is no memory checker in a kernel to save you, so the rules have to be in your head."
+lessons = ["pointers", "arrays", "past-the-end", "structs", "heap", "dangling", "lists", "pool", "bits"]
 build = "Your own `malloc` and `free` on top of one large array. Merge neighbouring free blocks, and write a test that allocates and frees at random a million times."
 
 [[stages]]
 title = "What a call and a crash look like"
 why = "Switching from one program to another means saving registers and a stack pointer, and loading others. If you know what a stack frame is, that is one page of code. If not, it is magic."
-lessons = ["frames", "recursion", "return-address", "registers", "load-store", "calls", "keep-promises"]
+lessons = ["frames", "recursion", "return-address", "registers", "load-store", "calls", "keep-promises", "function-pointers", "who-runs-next"]
 build = "Two functions that take turns: a tiny thread library that switches stacks, with about thirty lines of assembly at its heart."
 
 [[stages]]
@@ -38,20 +56,20 @@ build = "The first four MIT exercises, in public, with your own explanation of o
 
 [[stages]]
 title = "One change in Linux"
-why = "37 of the 42 mention Linux. An accepted change is on record for ever, with your name on it, and anyone can read how you dealt with the review."
+why = "36 of the 46 mention Linux. An accepted change is on record for ever, with your name on it, and anyone can read how you dealt with the review."
 elsewhere = [
     { topic = "How a change gets in, from the people who take it", source = "Submitting patches: the essential guide to getting your code into the kernel", url = "https://docs.kernel.org/process/submitting-patches.html" },
 ]
 build = "One accepted patch. Begin with something small that a maintainer wants, such as a failing self-test, and expect to send it three times."
 
 [asked]
-postings = 42
-companies = 17
+postings = 46
+companies = 23
 canada = 2
-counted = "2026-12-22"
-reading = "Linux comes up more often than any language. A third ask for profiling, and nearly as many for Rust, which has been moving into the kernel."
-skills = [["Linux", 37], ["Kernel or drivers", 34], ["C", 30], ["C++", 27], ["Python", 19], ["Profiling", 15], ["Rust", 13], ["Threads and locks", 7], ["Computer architecture", 7], ["RISC-V", 4]]
-common = [["C", 30], ["C++", 27], ["Python", 19], ["Rust", 13], ["Linux", 37], ["Assembly", 0]]
+counted = "2026-12-23"
+reading = "Linux comes up more often than any language. A third ask for profiling, and as many for Rust, which has been moving into the kernel."
+skills = [["Kernel or drivers", 41], ["Linux", 36], ["C++", 34], ["C", 33], ["Python", 21], ["Profiling", 17], ["Rust", 16], ["Graphics cards", 15], ["Threads and locks", 9], ["Computer architecture", 8]]
+common = [["C", 33], ["C++", 34], ["Python", 21], ["Rust", 16], ["Linux", 36], ["Assembly", 1]]
 seen = [
     { title = "Junior Linux Kernel Engineer, Ubuntu", company = "Canonical", place = "From home, worldwide", url = "https://job-boards.greenhouse.io/canonical/jobs/5370815" },
     { title = "Systems Intern: validation, software, design, architecture", company = "Tenstorrent", place = "Toronto and Vancouver", url = "https://job-boards.greenhouse.io/tenstorrentuniversity/jobs/5264407007" },
