@@ -2,7 +2,6 @@
 //! place: `web/lib/engine.ts`.
 
 use lowstack_engine::grade::{grade as run_checks, Exercise};
-use lowstack_engine::ideas::IDEAS;
 use lowstack_engine::machine::{End, Inputs, Limits, Run};
 use lowstack_engine::questions::{Ask, Question};
 use lowstack_engine::view::Overview;
@@ -151,15 +150,4 @@ pub fn grade(source: &str, exercise: &str) -> Result<String, JsError> {
 pub fn mark(question: &str, given: &str) -> Result<String, JsError> {
     let q: Question = read(question)?;
     Ok(json(&q.mark(given)))
-}
-
-#[wasm_bindgen]
-pub fn options(question: &str, seed: u32) -> Result<String, JsError> {
-    let q: Question = read(question)?;
-    Ok(json(&q.options(seed as u64)))
-}
-
-#[wasm_bindgen]
-pub fn ideas() -> String {
-    json(IDEAS)
 }
