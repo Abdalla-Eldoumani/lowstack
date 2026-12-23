@@ -1,55 +1,108 @@
 .main {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--s8);
+  gap: var(--s7);
   padding-top: var(--s7);
 }
-.head {
-  display: grid;
-  gap: var(--s5);
-  font-size: 1.12rem;
-}
-.main section {
-  display: grid;
-  grid-template-columns: minmax(0, 4fr) minmax(0, 9fr);
-  gap: var(--s4) var(--s7);
-  padding-top: var(--s4);
-  border-top: 2px solid var(--ink);
+.soft {
+  color: var(--soft);
 }
 
-.topics,
+.head {
+  display: grid;
+  gap: var(--s6);
+  margin-bottom: var(--s5);
+}
+.ways {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: var(--s6) var(--s7);
+}
+.ways > div {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: start;
+  gap: var(--s4);
+  padding-top: var(--s4);
+  border-top: 2px solid var(--ink);
+  font-size: 1.08rem;
+}
+.ways p {
+  max-width: 34rem;
+}
+
+.topic {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 9fr);
+  align-items: start;
+  gap: var(--s4) var(--s7);
+  scroll-margin-top: var(--s5);
+}
+.topic h2 {
+  font-size: 1.5rem;
+}
+.about {
+  display: grid;
+  gap: var(--s2);
+}
+.list,
 .ideas {
   padding: 0;
   list-style: none;
+  border-top: 2px solid var(--ink);
 }
-.topics li,
-.ideas li {
-  padding-block: 0.9rem;
+.list li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--s3);
+  min-height: 3rem;
   border-bottom: 1px solid var(--rule);
 }
-.topics li:first-child,
-.ideas li:first-child {
-  padding-top: 0.2rem;
+/* The same box as in front of a lesson: empty, being written, full. */
+.list li::before {
+  content: '';
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 2px solid var(--ink);
 }
-.topics a {
+.list [data-state='begun']::before {
+  background: var(--mark);
+}
+.list [data-state='done']::before {
+  background: var(--ink);
+}
+.list a {
   color: var(--ink);
-  font-size: 1.3rem;
-  font-weight: 750;
+  font-size: 1.12rem;
+  font-weight: 700;
   font-variation-settings:
     'MONO' 0,
     'CASL' 1;
+  text-decoration-color: transparent;
+}
+.list a:hover {
+  text-decoration-color: currentColor;
+}
+/* The whole row can be pressed. */
+.list a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
 }
 .ideas li {
   display: grid;
   gap: var(--s2);
   max-width: 44rem;
+  padding-block: 0.9rem;
 }
-.when {
-  color: var(--soft);
+.ideas li + li {
+  border-top: 1px solid var(--rule);
 }
 
 @media (max-width: 56rem) {
-  .main section {
+  .topic {
     grid-template-columns: minmax(0, 1fr);
   }
 }
