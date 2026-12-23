@@ -26,6 +26,10 @@ export default function Page() {
         <li>The timeline can be opened as a table, with a row for every line that ran and a column for every variable.</li>
         <li>A colour is never the only sign. Every wire has its name next to it, and right and wrong have a mark and a word.</li>
         <li>Text and controls have a contrast of at least 4.5 to 1 in both the light and the dark version.</li>
+        <li>
+          The buttons of the board can be told to stay down until they are pressed again, so nobody has to hold a key while something
+          happens.
+        </li>
         <li>If your device asks for less motion, runs jump to where they end instead of playing.</li>
         <li>An instructor can give a student more time in every lab check, up to three times as much. Other students are not told.</li>
         <li>
@@ -35,7 +39,7 @@ export default function Page() {
 
       <h2>What does not work yet</h2>
       <ul>
-        <li>The board needs a button to be held down while something happens. That is hard with some switches and voice controls.</li>
+        <li>The picture on the board’s screen can be read as a list of rows. That is not enough to play a game on it.</li>
         <li>
           We have checked the pages with an automatic tool and with the keyboard. People who use a screen reader every day have not tried
           them yet.
