@@ -2,7 +2,7 @@
 
 import type { Lane, Look } from '@/lib/engine'
 import { useScrolls } from '@/lib/useScrolls'
-import { colour, type WireOf } from '@/lib/wires'
+import { colour, line, type WireOf } from '@/lib/wires'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import css from './Wires.module.css'
 
@@ -73,6 +73,15 @@ const short = (text: string, room: number) => {
   return most >= 5 ? `${text.slice(0, most - 1)}…` : ''
 }
 
+/** How wide a letter of a name is. */
+const LETTER = 8.5
+
+/** A name that is too long loses its beginning, because elements differ at the end. */
+const ending = (name: string, room: number) => {
+  const most = Math.floor(room / LETTER)
+  return name.length <= most ? name : `…${name.slice(1 - most)}`
+}
+
 function Tag({ x, y, text, fresh }: { x: number; y: number; text: string; fresh?: boolean }) {
   return (
     <g>
@@ -107,7 +116,8 @@ export function Wires({ machine, step, go, wire, wait }: Props) {
   const { placed, boxes, height: tall } = useMemo(() => arrange(lanes, wire, height), [lanes, wire, height])
 
   const narrow = room < 560
-  const gutter = narrow ? 64 : 92
+  const longest = Math.max(...lanes.map((l) => l.name.length), 0)
+  const gutter = Math.max(narrow ? 64 : 92, Math.min(narrow ? 98 : 152, longest * LETTER + 18))
   const count = Math.max(1, end - start)
   const width = Math.max(count > 26 ? 34 : 44, Math.min(134, (room - gutter - 16) / count))
   const x = (k: number) => (k - start) * width
@@ -203,8 +213,8 @@ export function Wires({ machine, step, go, wire, wait }: Props) {
       <div className={css.gutter} style={{ width: gutter, height: tall + HEAD + 8 }} aria-hidden="true">
         <span className={css.lines}>line</span>
         {now.map((p) => (
-          <span key={p.lane.id} className={css.who} style={{ top: HEAD + p.y, '--wire': colour(p.wire) } as React.CSSProperties}>
-            {p.lane.name}
+          <span key={p.lane.id} className={css.who} style={{ top: HEAD + p.y, '--wire': line(p.wire) } as React.CSSProperties}>
+            {ending(p.lane.name, gutter - 18)}
           </span>
         ))}
       </div>
