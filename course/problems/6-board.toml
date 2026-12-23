@@ -1,5 +1,6 @@
 [[problem]]
 id = "a-bar"
+after = "blink"
 topic = "board"
 level = 1
 title = "A bar for the volume"
@@ -27,6 +28,7 @@ checks = [
 
 [[problem]]
 id = "there-and-back"
+after = "blink"
 topic = "board"
 level = 2
 title = "There and back again"
@@ -75,6 +77,7 @@ checks = [
 
 [[problem]]
 id = "count-the-presses"
+after = "button"
 topic = "board"
 level = 2
 title = "Count the presses"
@@ -128,6 +131,7 @@ checks = [
 
 [[problem]]
 id = "sos"
+after = "blink"
 topic = "board"
 level = 2
 title = "Three short, three long"
