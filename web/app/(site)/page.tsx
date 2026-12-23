@@ -13,9 +13,9 @@ export default function Page() {
         <h2>Nearly right is hard to notice</h2>
         <div className={css.words}>
           <p>
-            Most people who learn C carry a few ideas that are nearly right. A function can change what I pass to it. A line only changes the
-            variable it names. After <code>free</code>, the pointer is empty. They survive every lecture, because a program built on them
-            often runs.
+            Most people who learn C carry a few ideas that are nearly right. A function can change what I pass to it. A line only changes
+            the variable it names. After <code>free</code>, the pointer is empty. They survive every lecture, because a program built on
+            them often runs.
           </p>
           <p>
             So Lowstack asks before it shows. When your answer is wrong, it can say which idea it came from, because it has run your program
@@ -55,8 +55,8 @@ export default function Page() {
         <div className={css.words}>
           <p>
             A program that passes its tests no longer tells you whether the student understands it. Lowstack can ask each student three
-            questions about the code they handed in: what a variable holds on line 14, which line writes past the end, where a pointer leads.
-            The answers come from running that code, so they are marked at once and nobody has to write them.
+            questions about the code they handed in: what a variable holds on line 14, which line writes past the end, where a pointer
+            leads. The answers come from running that code, so they are marked at once and nobody has to write them.
           </p>
           <p>
             <Link href="/teach/">How it works in a course</Link>
