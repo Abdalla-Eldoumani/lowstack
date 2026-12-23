@@ -31,9 +31,8 @@ export function Timeline({ machine, step, go, wire, first, last, still }: Props 
         flush
         aside={
           <Help>
-            Every row is a variable, and time runs to the right. The numbers on top are the lines that ran, one after the other. A
-            curve from one row to another means that the value on the second was made from the first. Dots are a variable that nobody
-            has set yet.
+            Every row is a variable, and time runs to the right. The numbers on top are the lines that ran, one after the other. A curve
+            from one row to another means that the value on the second was made from the first. Dots are a variable that nobody has set yet.
           </Help>
         }
       >
@@ -53,8 +52,8 @@ export function Moment({ machine, step, wire, panel = 'none' }: Omit<Props, 'go'
         name={machine.lang === 'asm' ? 'Registers and memory, right now' : 'Memory, right now'}
         aside={
           <Help>
-            Every box is a piece of memory that belongs to a variable. The number on its left is its address. A line leads from a
-            pointer to what it points to. The box that changed last is marked.
+            Every box is a piece of memory that belongs to a variable. The number on its left is its address. A line leads from a pointer to
+            what it points to. The box that changed last is marked.
           </Help>
         }
       >
