@@ -74,6 +74,34 @@
   background: #a9b4bc;
   box-shadow: inset 0 0.25rem 0 #6d7982;
 }
+/* A small arrow on the side to which the key points. */
+.key {
+  position: relative;
+}
+.key::after {
+  content: '';
+  position: absolute;
+  inset: 0.16rem 0;
+  width: 0.62rem;
+  height: 0.36rem;
+  margin: 0 auto auto;
+  background: currentColor;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.key[data-way='down']::after {
+  margin-block: auto 0;
+  rotate: 180deg;
+}
+.key[data-way='left']::after {
+  inset: 0 0.1rem;
+  margin: auto auto auto 0;
+  rotate: -90deg;
+}
+.key[data-way='right']::after {
+  inset: 0 0.1rem;
+  margin: auto 0 auto auto;
+  rotate: 90deg;
+}
 
 .signals {
   display: grid;
