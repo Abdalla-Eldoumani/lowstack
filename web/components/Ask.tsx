@@ -29,6 +29,7 @@ export function Ask({ q, seed, choices: offered, given, give, send, verdict }: P
   return (
     <form
       className={css.ask}
+      data-ask
       onSubmit={(e) => {
         e.preventDefault()
         if (!over && given.trim()) send()
