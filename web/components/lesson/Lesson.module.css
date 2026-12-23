@@ -1,0 +1,93 @@
+.picture {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s3);
+}
+
+.passed {
+  padding: var(--s4);
+  border: 2px solid var(--good);
+  border-radius: var(--r-key);
+  font-variation-settings: 'MONO' 0, 'CASL' 0.8;
+}
+.printed {
+  padding: 0.1em 0.4em;
+  border: 1.5px solid var(--ink);
+  font-weight: 700;
+  white-space: pre-wrap;
+}
+
+.checks {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  list-style: none;
+}
+.checks li {
+  display: grid;
+  grid-template-columns: 1.6rem 1fr;
+  gap: var(--s2);
+  padding-block: 0.55rem;
+  border-top: 1px solid var(--rule);
+}
+.checks svg {
+  margin-top: 0.1rem;
+}
+.checks .ok svg {
+  color: var(--good);
+}
+.checks .no svg {
+  color: var(--bad);
+}
+.checks p {
+  color: var(--soft);
+}
+.checks .no p {
+  color: var(--ink);
+}
+.empty {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0.25rem 0 0 0.15rem;
+  border: 2px solid var(--rule);
+}
+
+.hints {
+  display: grid;
+  gap: var(--s2);
+  padding: 0;
+  list-style: none;
+}
+.hints li {
+  padding-left: var(--s4);
+  border-left: 4px solid var(--ink);
+}
+
+.end {
+  display: grid;
+  gap: var(--s6);
+  max-width: 44rem;
+  padding-block: var(--s7) calc(var(--bar) + var(--s8));
+}
+.end h2 {
+  font-size: clamp(1.9rem, 1.3rem + 2.4vw, 3rem);
+}
+.end h2:focus {
+  outline: none;
+}
+.tripped {
+  display: grid;
+  gap: var(--s4);
+  padding: 0;
+  list-style: none;
+}
+.tripped q {
+  font-weight: 700;
+  font-variation-settings: 'MONO' 0, 'CASL' 1;
+}
+.sources {
+  padding-left: 1.1rem;
+}
+.sources li + li {
+  margin-top: var(--s2);
+}
