@@ -21,7 +21,8 @@ use serde_json::{json, Value};
 const GRACE: i64 = 10;
 
 /// Enough for any program a student hands in, and a bound on what one press of a button can cost.
-const LIMITS: Limits = Limits { steps: 30_000, instructions: 3_000_000, millis: 20_000, output: 10_000, believes: "" };
+const LIMITS: Limits =
+    Limits { steps: 30_000, instructions: 3_000_000, millis: 20_000, output: 10_000, believes: "", forget: false };
 
 #[derive(Deserialize)]
 pub struct Open {
