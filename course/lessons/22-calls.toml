@@ -2,6 +2,7 @@ id = "calls"
 title = "How does it find the way back?"
 minutes = 10
 can = "say what call and ret do, and why a function that calls another has to use the stack."
+terms = ["call and ret", "return address", "ra", "stack pointer"]
 ideas = ["ret-knows"]
 after = ["branches", "frames"]
 lang = "asm"
