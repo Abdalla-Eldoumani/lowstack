@@ -131,7 +131,7 @@ hints = [
     "`static int last = 0;` keeps it. Print only if `number` is larger than `last`.",
     "Leave `return arrives();` where it is. Even for a copy the sender needs an answer, or it would go on for ever.",
 ]
-note = "TCP does this for every byte you send over the web. It also keeps many messages on the way at once, because waiting for each single answer would be far too slow. Between Calgary and Frankfurt an answer takes more than a tenth of a second."
+note = "TCP does this for every byte you send over the web. It also keeps many messages on the way at once, because waiting for each single answer would be far too slow. From Calgary to Frankfurt and back, even light in a glass fibre needs 74 thousandths of a second."
 
 [step.exercise]
 lang = "c"
