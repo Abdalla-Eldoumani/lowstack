@@ -1,0 +1,80 @@
+id = "learning"
+title = "Machine-learning systems"
+short = "Make neural networks run fast, so that people can afford them."
+picture = [
+    "................",
+    "..b.............",
+    ".bbb77..........",
+    "..b...7.e.......",
+    ".......eee7.....",
+    "......7.e..7....",
+    "..b..7......7.d.",
+    ".bbb7........ddd",
+    "..b.7.......7.d.",
+    ".....7.....7....",
+    "......7.e.7.....",
+    ".......eee......",
+    "..b...7.e.......",
+    ".bbb77..........",
+    "..b.............",
+    "................",
+]
+what = '''
+A model is a few billion numbers and a great many multiplications. Other people invent it. You see to it that the graphics cards calculate instead of waiting, that the numbers fit into memory, and that the answer comes while somebody is still looking at the screen. For this you do not have to understand every paper. You have to understand machines.
+'''
+day = [
+    "Find out why a graphics card that costs as much as a car is only half busy.",
+    "Store the same model in half the memory, and prove that it still gives good answers.",
+    "Rewrite one small function that runs ten billion times a day.",
+    "Fit the requests of a thousand people together so that they share the work.",
+]
+honest = '''
+Python with PyTorch is what these teams write every day, and you need it next to everything here: 62 of the 101 postings name Python and 43 name PyTorch or JAX. Our lessons give you the layer below. We have no graphics card, and we say where to get one for free.
+'''
+
+[[stages]]
+title = "What a network is made of"
+why = "It is less than you think: multiply, add, compare, and change a number a little when it was wrong."
+lessons = ["arrays", "grid", "fractions", "neuron", "matrix"]
+build = "A network that recognizes handwritten digits, in plain C and without any library. It fits into 300 lines, and afterwards nothing about it is magic."
+
+[[stages]]
+title = "Memory is what you wait for"
+why = "30 of the 101 name quantization, which means smaller numbers. 40 name profiling, which means finding out what you are waiting for."
+lessons = ["small-numbers", "eight-bits", "count-work", "cache"]
+elsewhere = [
+    { topic = "Where the time goes on a graphics card, in plain words", source = "Horace He, Making Deep Learning Go Brrrr From First Principles", url = "https://horace.io/brrr_intro.html" },
+    { topic = "A language model that runs, in about 700 lines of C", source = "Andrej Karpathy, llama2.c", url = "https://github.com/karpathy/llama2.c" },
+]
+build = "Take llama2.c and make it faster three times: change a loop, use smaller numbers, use several cores. Write down the words per second after each step."
+
+[[stages]]
+title = "A thousand small processors"
+why = "72 of the 101 mention graphics cards, and 43 name CUDA, the language for those from NVIDIA."
+elsewhere = [
+    { topic = "The language, from the people who make it", source = "NVIDIA, CUDA Programming Guide", url = "https://docs.nvidia.com/cuda/cuda-programming-guide/index.html" },
+    { topic = "How to think about many processors at once, with public slides and exercises", source = "Stanford CS 149, Parallel Computing", url = "https://gfxcourses.stanford.edu/cs149/fall24" },
+    { topic = "A graphics card in your browser, free within limits", source = "Google Colab", url = "https://colab.research.google.com/" },
+]
+build = "Multiply two large tables on a graphics card, first in the obvious way and then in tiles. Compare both with NVIDIA's own library, and explain what is left of the difference."
+
+[[stages]]
+title = "More than one machine"
+why = "42 of the 101 ask for several computers that work as one, and 31 for Kubernetes, which looks after them."
+elsewhere = [
+    { topic = "What goes wrong when hundreds of cards train one model, free", source = "Stas Bekman, Machine Learning Engineering Open Book", url = "https://github.com/stas00/ml-engineering" },
+]
+build = "Serve a small model to a hundred people at once from one computer. Show how long each of them waits, on average and in the worst case, before and after your changes."
+
+[asked]
+postings = 101
+companies = 36
+canada = 8
+counted = "2026-12-23"
+reading = "Graphics cards before any language. Python for everyone, and C++ or CUDA for the part that has to be fast. Two thirds of the postings name one of those two."
+skills = [["Graphics cards", 72], ["Python", 62], ["C++", 53], ["CUDA", 43], ["PyTorch or JAX", 43], ["Distributed systems", 42], ["Profiling", 40], ["Kubernetes", 31], ["Smaller numbers (quantization)", 30], ["Rust", 22]]
+common = [["C", 11], ["C++", 53], ["Python", 62], ["Rust", 22], ["Linux", 16], ["Assembly", 2]]
+seen = [
+    { title = "AI Performance Engineer, New Grad", company = "SambaNova Systems", place = "Austin and San Jose", url = "https://sambanova.ai/sambanova-available-positions/?gh_jid=6224936004" },
+    { title = "Inference Intern", company = "Etched", place = "San Jose", url = "https://jobs.ashbyhq.com/Etched/6f23713f-5409-45b7-aae8-adb8710cdbc3" },
+]
