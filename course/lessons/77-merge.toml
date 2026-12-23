@@ -2,6 +2,7 @@ id = "merge"
 title = "Two rows into one"
 minutes = 13
 can = "join two sorted lists without sorting anything, and see why that is the fastest way to sort."
+terms = ["merge sort", "sorting", "divide and conquer"]
 after = ["count-work"]
 
 [programs]
