@@ -49,7 +49,7 @@
 }
 .asked dl > div {
   display: grid;
-  grid-template-columns: minmax(8rem, 15rem) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
   align-items: center;
   gap: var(--s4);
   padding-block: 0.42rem;
@@ -65,7 +65,8 @@
 }
 .asked dd::before {
   content: '';
-  width: calc(var(--share) * 0.86);
+  /* What is left after the number next to it. */
+  width: calc((100% - 3.2rem) * var(--share));
   height: 1rem;
   background: var(--ink);
 }
@@ -184,6 +185,9 @@
   .asked,
   .stage {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .asked dl > div {
+    grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
   }
   .build {
     grid-area: auto;
