@@ -1,0 +1,57 @@
+id = "systems"
+title = "Operating systems and drivers"
+short = "The program that every other program depends on."
+what = '''
+You work on the layer that hands out memory, shares the processor between hundreds of programs, and talks to disks and networks on their behalf. A mistake here does not crash one program. It crashes the machine.
+'''
+day = [
+    "Read a report that says it hangs once a week, and work out how that could be possible.",
+    "Write or repair the driver for a new piece of hardware.",
+    "Send a change to people you have never met, and defend it in public by email.",
+    "Measure where the time goes, before touching anything.",
+]
+honest = '''
+This is a small field, and the first job in it is hard to get. It has one great advantage. Linux is developed in the open, so nobody can stop you from doing the work before you have the job.
+'''
+
+[[stages]]
+title = "Own every byte"
+why = "30 of the 42 postings ask for C by name, and 34 for work on the kernel or on drivers, which are written in it. There is no memory checker in a kernel to save you, so the rules have to be in your head."
+lessons = ["pointers", "arrays", "past-the-end", "structs", "heap", "dangling", "lists", "bits"]
+build = "Your own `malloc` and `free` on top of one large array. Merge neighbouring free blocks, and write a test that allocates and frees at random a million times."
+
+[[stages]]
+title = "What a call and a crash look like"
+why = "Switching from one program to another means saving registers and a stack pointer, and loading others. If you know what a stack frame is, that is one page of code. If not, it is magic."
+lessons = ["frames", "recursion", "return-address", "registers", "load-store", "calls", "keep-promises"]
+build = "Two functions that take turns: a tiny thread library that switches stacks, with about thirty lines of assembly at its heart."
+
+[[stages]]
+title = "Read a whole kernel"
+why = "xv6 is a complete Unix-like kernel that was written to be read. It runs on RISC-V, the assembly you have just learned."
+elsewhere = [
+    { topic = "The kernel, with a book that explains it", source = "xv6 for RISC-V, from MIT", url = "https://github.com/mit-pdos/xv6-riscv" },
+    { topic = "Exercises that add system calls, page tables, locks and a file system to it", source = "MIT 6.1810, Operating System Engineering", url = "https://pdos.csail.mit.edu/6.1810/2025/" },
+    { topic = "The ideas behind it", source = "Operating Systems: Three Easy Pieces", url = "https://pages.cs.wisc.edu/~remzi/OSTEP/" },
+]
+build = "The first four MIT exercises, in public, with your own explanation of one bug that cost you an evening."
+
+[[stages]]
+title = "One change in Linux"
+why = "37 of the 42 mention Linux. An accepted change is on record for ever, with your name on it, and anyone can read how you dealt with the review."
+elsewhere = [
+    { topic = "How a change gets in, from the people who take it", source = "Submitting patches: the essential guide to getting your code into the kernel", url = "https://docs.kernel.org/process/submitting-patches.html" },
+]
+build = "One accepted patch. Begin with something small that a maintainer wants, such as a failing self-test, and expect to send it three times."
+
+[asked]
+postings = 42
+companies = 17
+canada = 2
+counted = "2026-12-22"
+reading = "Linux comes up more often than any language. A third ask for profiling, and nearly as many for Rust, which has been moving into the kernel."
+skills = [["Linux", 37], ["Kernel or drivers", 34], ["C", 30], ["C++", 27], ["Python", 19], ["Profiling", 15], ["Rust", 13], ["Threads and locks", 7], ["Computer architecture", 7], ["RISC-V", 4]]
+seen = [
+    { title = "Junior Linux Kernel Engineer, Ubuntu", company = "Canonical", place = "From home, worldwide", url = "https://job-boards.greenhouse.io/canonical/jobs/5370815" },
+    { title = "Systems Intern: validation, software, design, architecture", company = "Tenstorrent", place = "Toronto and Vancouver", url = "https://job-boards.greenhouse.io/tenstorrentuniversity/jobs/5264407007" },
+]
