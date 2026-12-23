@@ -2,6 +2,7 @@ id = "grid"
 title = "Rows behind rows"
 minutes = 9
 can = "say where `a[r][c]` lies in memory, and hand a table to a function."
+terms = ["two-dimensional arrays", "matrices", "row-major order"]
 ideas = ["columns-first"]
 after = ["arrays", "pointer-steps"]
 
