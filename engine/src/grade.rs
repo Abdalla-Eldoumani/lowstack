@@ -6,6 +6,7 @@ use crate::float::show_real;
 use crate::isa::FA0;
 use crate::lexer::{lex, Tok};
 use crate::machine::{Arg, Call, End, Inputs, Limits, Run};
+use crate::program::{SCREEN, SCREEN_END, SCREEN_SIDE};
 use crate::types::Ty;
 use crate::{build_for, Lang, Problem};
 use serde::{Deserialize, Serialize};
@@ -61,6 +62,34 @@ pub enum Test {
     /// What the LEDs show at these moments, in milliseconds.
     Leds {
         at: Vec<(u32, u32)>,
+    },
+    /// What the screen shows at this moment. A row has a hexadecimal digit for every dot, `.` for a
+    /// black one, and `?` for one that does not matter. So do dots that are left out.
+    Screen {
+        ms: u32,
+        rows: Vec<String>,
+    },
+    /// It gets by with this much work.
+    Work {
+        #[serde(default)]
+        stdin: String,
+        #[serde(default)]
+        call: Option<Call>,
+        #[serde(default)]
+        instructions: Option<u64>,
+        #[serde(default)]
+        misses: Option<u32>,
+    },
+    /// What the sensor measures stays between two values, from one moment to another.
+    Keeps {
+        from: u32,
+        to: u32,
+        low: i32,
+        high: i32,
+    },
+    /// The LEDs change no more often than this.
+    Switches {
+        most: usize,
     },
 }
 
@@ -177,6 +206,84 @@ pub fn grade(source: &str, ex: &Exercise) -> Report {
                     (None, None) => (true, "The LEDs change when they should.".into(), Some(i)),
                 }
             }
+            Test::Screen { ms, rows } => {
+                let i = go(&mut runs, given.clone());
+                let r = &runs[i].1;
+                let wanted = rows.iter().enumerate().flat_map(|(y, row)| {
+                    row.chars()
+                        .enumerate()
+                        .filter(|(_, c)| *c != '?')
+                        .map(move |(x, c)| (x, y, c.to_digit(16).unwrap_or(0)))
+                });
+                let seen = r.screen_at(*ms);
+                let side = SCREEN_SIDE as usize;
+                let miss = wanted.map(|(x, y, c)| (x, y, c, seen[y * side + x] as u32 & 15)).find(|d| d.2 != d.3);
+                match (stopped(r), miss) {
+                    (Some(why), _) => (false, why, Some(i)),
+                    (None, Some((x, y, want, got))) => (
+                        false,
+                        format!(
+                            "After {ms} ms the dot at SCREEN[{y}][{x}] should be {want}, which is {}, and it is {got}, which is {}.",
+                            COLOURS[want as usize], COLOURS[got as usize]
+                        ),
+                        Some(i),
+                    ),
+                    (None, None) => (true, format!("After {ms} ms the picture is right."), Some(i)),
+                }
+            }
+            Test::Work { stdin, call, instructions, misses } => {
+                let i = go(&mut runs, Inputs { stdin: stdin.clone(), call: call.clone(), ..given.clone() });
+                let r = &runs[i].1;
+                let counts = [
+                    (instructions.unwrap_or(u64::MAX), r.work.instructions, "instructions"),
+                    (misses.map_or(u64::MAX, u64::from), r.work.misses as u64, "trips to memory"),
+                ];
+                let used: Vec<_> = counts.iter().filter(|c| c.0 != u64::MAX).collect();
+                match (stopped(r), used.iter().find(|c| c.1 > c.0)) {
+                    (Some(why), _) => (false, why, Some(i)),
+                    (None, Some((most, took, what))) => (
+                        false,
+                        format!("It takes {} {what}, and it should get by with {}.", grouped(*took), grouped(*most)),
+                        Some(i),
+                    ),
+                    (None, None) => {
+                        let took: Vec<_> = used.iter().map(|c| format!("{} {}", grouped(c.1), c.2)).collect();
+                        (true, format!("It takes {}.", took.join(" and ")), Some(i))
+                    }
+                }
+            }
+            Test::Keeps { from, to, low, high } => {
+                let i = go(&mut runs, given.clone());
+                let r = &runs[i].1;
+                // Every value that held at some moment in between, and the one it came in with.
+                let first = r.levels.iter().rposition(|l| l.0 <= *from).unwrap_or(0);
+                let out = r.levels[first.min(r.levels.len())..]
+                    .iter()
+                    .take_while(|l| l.0 <= *to)
+                    .find(|l| !(*low..=*high).contains(&l.1));
+                match (stopped(r), out) {
+                    (Some(why), _) => (false, why, Some(i)),
+                    (None, Some((ms, v))) => (
+                        false,
+                        format!(
+                            "After {} ms the sensor is at {v}, and it should be between {low} and {high}.",
+                            ms.max(from)
+                        ),
+                        Some(i),
+                    ),
+                    (None, None) => (true, format!("It stays between {low} and {high}."), Some(i)),
+                }
+            }
+            Test::Switches { most } => {
+                let i = go(&mut runs, given.clone());
+                let r = &runs[i].1;
+                let n = r.pins.len();
+                let detail = match stopped(r) {
+                    Some(why) => why,
+                    None => format!("The lights change {n} times, and {most} should be enough."),
+                };
+                (n <= *most && stopped(r).is_none(), detail, Some(i))
+            }
             Test::Uses { word } => (
                 words.contains(word),
                 if words.contains(word) { String::new() } else { format!("Your code does not use {word}.") },
@@ -223,13 +330,49 @@ impl Exercise {
     /// The first call the checks make: what to run when the program has no main.
     pub fn first_call(&self) -> Option<Call> {
         self.checks.iter().find_map(|c| match &c.test {
-            Test::Returns { call, .. } | Test::Leaves { call, .. } => Some(call.clone()),
+            Test::Returns { call, .. } | Test::Leaves { call, .. } | Test::Work { call: Some(call), .. } => {
+                Some(call.clone())
+            }
             _ => None,
         })
     }
 }
 
+/// The colours of the screen. The number is four bits: 1 for blue, 2 for green, 4 for red, 8 for bright.
+const COLOURS: [&str; 16] = [
+    "black",
+    "blue",
+    "green",
+    "cyan",
+    "red",
+    "purple",
+    "brown",
+    "light gray",
+    "dark gray",
+    "bright blue",
+    "bright green",
+    "bright cyan",
+    "bright red",
+    "pink",
+    "yellow",
+    "white",
+];
+
+/// 12345 as 12,345.
+fn grouped(n: u64) -> String {
+    let s = n.to_string();
+    let parts: Vec<&str> = s.as_bytes().rchunks(3).rev().map(|c| std::str::from_utf8(c).expect("digits")).collect();
+    parts.join(",")
+}
+
 impl Run {
+    /// Every dot of the screen as it is after so many milliseconds.
+    pub fn screen_at(&self, ms: u32) -> Vec<u8> {
+        let mut dots = vec![0; (SCREEN_END - SCREEN) as usize];
+        self.dots.iter().take_while(|d| d.0 <= ms as u64 * 1000).for_each(|d| dots[d.1 as usize] = d.2);
+        dots
+    }
+
     /// An array or text argument as the call left it, read the way `like` is written.
     fn given(&self, arg: usize, like: &Arg) -> Option<Arg> {
         let lists = |a: &&Arg| !matches!(a, Arg::Int(_) | Arg::Real(_));
