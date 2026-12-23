@@ -89,7 +89,16 @@ function Door({ a, begin }: { a: AssignmentView; begin: (s: SittingView) => void
       <form onSubmit={send} className={css.door}>
         <label htmlFor="code">The code your instructor has given you</label>
         <div>
-          <input id="code" name="code" className="field machine" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={10} required />
+          <input
+            id="code"
+            name="code"
+            className="field machine"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            maxLength={10}
+            required
+          />
           <button type="submit" className="key">
             Begin
           </button>
@@ -160,7 +169,10 @@ function OneQuestion({ s, next }: { s: SittingView; next: (s: SittingView) => vo
         back={{ href: `/assignment/?id=${s.assignment}`, name: 'Leave' }}
         title={s.title}
         label="Questions of this check"
-        segments={Array.from({ length: s.total }, (_, i) => ({ name: `Question ${i + 1}`, state: i < n ? 'past' : i === n ? 'now' : 'next' }))}
+        segments={Array.from({ length: s.total }, (_, i) => ({
+          name: `Question ${i + 1}`,
+          state: i < n ? 'past' : i === n ? 'now' : 'next',
+        }))}
       />
       <main id="main">
         <Frame
@@ -198,7 +210,8 @@ function OneQuestion({ s, next }: { s: SittingView; next: (s: SittingView) => vo
             <JobBar
               job={
                 <>
-                  <span className={left < 60 ? css.soon : undefined}>{clock(left)} left.</span> {note || 'This is your own program. Say what it does.'}
+                  <span className={left < 60 ? css.soon : undefined}>{clock(left)} left.</span>{' '}
+                  {note || 'This is your own program. Say what it does.'}
                 </>
               }
               action={n + 1 === s.total ? 'Send my last answer' : 'Send my answer'}
