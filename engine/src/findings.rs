@@ -152,7 +152,6 @@ impl Run {
         let end = at as u64 + size as u64;
         let within = |a: u32, b: u32| at >= a && end <= b as u64;
         let data_end = DATA + self.p.data.len() as u32;
-        let what = self.blamed(m).map(|s| self.p.text(s).to_string()).unwrap_or_default();
         let v = verb(write);
         if at < TEXT {
             let detail = "Nothing is stored at address 0, on purpose, so the machine stops here. On Linux this is a segmentation fault. Check that the pointer is not NULL before using it.";
@@ -196,6 +195,7 @@ impl Run {
         {
             return Ok(());
         }
+        let what = self.blamed(m).map_or("", |s| self.p.text(s));
         let place = if what.is_empty() || self.p.lang == Lang::Asm { String::new() } else { format!(" for {what}") };
         let detail = if at >= MEM_SIZE {
             "This machine's addresses go from 0x0000 to 0xffff. The pointer holds something that is not an address, so it was probably never set, or was overwritten."
