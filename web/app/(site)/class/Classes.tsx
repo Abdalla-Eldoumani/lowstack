@@ -1,0 +1,291 @@
+'use client'
+
+import css from '@/components/class/class.module.css'
+import { Gate } from '@/components/class/Gate'
+import { api, type ClassView, type Me, said, useFetched, useParam, when } from '@/lib/api'
+import Link from 'next/link'
+import { useId, useState } from 'react'
+
+export function Classes() {
+  const id = useParam('id')
+  if (id === undefined) return <main id="main" className={`page ${css.main}`} />
+  return (
+    <Gate why="Classes are where you hand in programs and take lab checks. Everything else on Lowstack works without an account.">
+      {(me, again) => (id ? <OneClass key={id} id={id} me={me} /> : <AllClasses me={me} again={again} />)}
+    </Gate>
+  )
+}
+
+const go = (id: string) => window.location.assign(`${process.env.BASE_PATH}/class/?id=${id}`)
+
+function AllClasses({ me, again }: { me: Me; again: () => void }) {
+  const [error, setError] = useState('')
+  const id = useId()
+  const send = (path: string) => async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    setError('')
+    try {
+      const made = await api<{ id: string }>('POST', path, Object.fromEntries(new FormData(e.currentTarget)))
+      go(made.id)
+    } catch (err) {
+      setError(said(err))
+    }
+  }
+  return (
+    <main id="main" className={`page ${css.main}`}>
+      <header className={css.head}>
+        <div>
+          <h1>Your classes</h1>
+          <p>
+            Signed in as {me.user.name}, {me.user.email}.
+          </p>
+        </div>
+        <button type="button" className="quiet" onClick={() => api('POST', '/logout', {}).then(again, again)}>
+          Sign out
+        </button>
+      </header>
+
+      {me.classes.length > 0 && (
+        <ul className={css.list}>
+          {me.classes.map((c) => (
+            <li key={c.id}>
+              <Link href={`/class/?id=${c.id}`}>{c.name}</Link>
+              <span>
+                {c.term}
+                {c.teaches ? `, you teach it, ${c.students} ${c.students === 1 ? 'student' : 'students'}` : ''}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p role="alert" className={css.error}>
+        {error}
+      </p>
+      <div className={css.parts}>
+        <form className={`${css.part} ${css.form}`} onSubmit={send('/classes/join')}>
+          <h2>Join a class</h2>
+          <div>
+            <label htmlFor={`${id}c`}>The code from your instructor</label>
+            <input id={`${id}c`} name="code" className="field machine" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={12} required />
+          </div>
+          <div className={css.row}>
+            <button type="submit" className="key">
+              Join
+            </button>
+          </div>
+        </form>
+        <form className={`${css.part} ${css.form}`} onSubmit={send('/classes')}>
+          <h2>Teach a class</h2>
+          <div>
+            <label htmlFor={`${id}n`}>Name of the course</label>
+            <input id={`${id}n`} name="name" className="field" placeholder="Computing Machinery, section 2" maxLength={120} required />
+          </div>
+          <div>
+            <label htmlFor={`${id}t`}>Term</label>
+            <input id={`${id}t`} name="term" className="field" placeholder="Winter 2027" maxLength={40} required />
+          </div>
+          <div className={css.row}>
+            <button type="submit" className="key second">
+              Make the class
+            </button>
+          </div>
+        </form>
+      </div>
+      <Account me={me} again={again} />
+    </main>
+  )
+}
+
+/** Taking one's data along, and leaving. */
+function Account({ me, again }: { me: Me; again: () => void }) {
+  const [sure, setSure] = useState(false)
+  const [error, setError] = useState('')
+  return (
+    <section className={css.part}>
+      <h2>Your data</h2>
+      <p className="prose">
+        The server keeps your name, your email, the programs you handed in and your answers in lab checks. You can take a copy, and you can
+        delete all of it.
+      </p>
+      <div className={css.row}>
+        <a href={`${process.env.API}/me/export`} download="lowstack.json">
+          Download everything about me
+        </a>
+        {sure ? (
+          <>
+            <button
+              type="button"
+              className="key small"
+              onClick={() => api('DELETE', '/me').then(again, (e: unknown) => setError(said(e)))}
+            >
+              Yes, delete {me.user.email} and all of it
+            </button>
+            <button type="button" className="quiet" onClick={() => setSure(false)}>
+              Keep it
+            </button>
+          </>
+        ) : (
+          <button type="button" className="quiet" onClick={() => setSure(true)}>
+            Delete my account
+          </button>
+        )}
+      </div>
+      <p role="alert" className={css.error}>
+        {error}
+      </p>
+    </section>
+  )
+}
+
+function OneClass({ id, me }: { id: string; me: Me }) {
+  const { data: c, error, again } = useFetched<ClassView>(`/classes/${encodeURIComponent(id)}`)
+  const [failed, setFailed] = useState('')
+  const [asked, setAsked] = useState<string | null>(null)
+  if (error) {
+    return (
+      <main id="main" className={`page ${css.main}`}>
+        <h1>This class is not yours</h1>
+        <p>{error.message}</p>
+        <p>
+          <Link href="/class/">Your classes</Link>
+        </p>
+      </main>
+    )
+  }
+  if (!c) return <main id="main" className={`page ${css.main}`} aria-busy="true" />
+  const students = c.people?.filter((p) => !p.teaches) ?? []
+  const act = (p: Promise<unknown>, then: () => void = again) =>
+    p.then(
+      () => {
+        setFailed('')
+        setAsked(null)
+        then()
+      },
+      (e: unknown) => setFailed(said(e)),
+    )
+  return (
+    <main id="main" className={`page ${css.main}`}>
+      <header className={css.head}>
+        <div>
+          <p>
+            <Link href="/class/">Your classes</Link>
+          </p>
+          <h1>{c.name}</h1>
+          <p>{c.term}</p>
+        </div>
+        {c.code && (
+          <div>
+            <p>Students join with this code</p>
+            <p className={css.code}>{c.code}</p>
+          </div>
+        )}
+      </header>
+      <p role="alert" className={css.error}>
+        {failed}
+      </p>
+
+      <section className={css.part}>
+        <div className={css.head}>
+          <h2>Assignments</h2>
+          {c.teaches && (
+            <Link className="key small" href={`/assignment/new/?class=${c.id}`}>
+              New assignment
+            </Link>
+          )}
+        </div>
+        {c.assignments.length === 0 ? (
+          <p>{c.teaches ? 'None yet. Make the first one: it can be a task from our lessons, or your own.' : 'Your instructor has not set any yet.'}</p>
+        ) : (
+          <ul className={css.list}>
+            {c.assignments.map((a) => (
+              <li key={a.id}>
+                <Link href={`/assignment/?id=${a.id}`}>{a.title}</Link>
+                <span>
+                  {[
+                    a.due ? `due ${when(a.due)}` : 'no due date',
+                    c.teaches ? `${a.handedIn} of ${students.length} handed in` : a.mine ? `you pass ${a.mine.replace('/', ' of ')} checks` : 'not handed in yet',
+                    c.teaches ? (a.checked ? `${a.checked} lab checks done` : null) : a.sat ? 'lab check done' : null,
+                    a.open ? 'lab check open now' : null,
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {c.people && (
+        <section className={css.part}>
+          <h2>People</h2>
+          <div className={css.wide}>
+            <table className={css.table}>
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Email</th>
+                  <th scope="col">Role</th>
+                  <th scope="col">
+                    <span className="unseen">Change</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {c.people.map((p) => (
+                  <tr key={p.id}>
+                    <th scope="row">{p.name}</th>
+                    <td>{p.email}</td>
+                    <td>{p.teaches ? 'instructor' : 'student'}</td>
+                    <td>
+                      {p.id !== me.user.id &&
+                        (asked === `out ${p.id}` ? (
+                          <span className={css.row}>
+                            <button type="button" className="key small" onClick={() => act(api('DELETE', `/classes/${c.id}/people/${p.id}`))}>
+                              Yes, remove {p.name} and their work
+                            </button>
+                            <button type="button" className="quiet" onClick={() => setAsked(null)}>
+                              Keep
+                            </button>
+                          </span>
+                        ) : (
+                          <span className={css.row}>
+                            <button
+                              type="button"
+                              className="quiet"
+                              onClick={() => act(api('PUT', `/classes/${c.id}/people/${p.id}`, { teaches: !p.teaches }))}
+                            >
+                              {p.teaches ? 'Make a student' : 'Make an instructor'}
+                            </button>
+                            <button type="button" className="quiet" onClick={() => setAsked(`out ${p.id}`)}>
+                              Remove
+                            </button>
+                          </span>
+                        ))}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div>
+            {asked === 'class' ? (
+              <span className={css.row}>
+                <button type="button" className="key small" onClick={() => act(api('DELETE', `/classes/${c.id}`), () => go(''))}>
+                  Yes, delete the class and everybody’s work in it
+                </button>
+                <button type="button" className="quiet" onClick={() => setAsked(null)}>
+                  Keep it
+                </button>
+              </span>
+            ) : (
+              <button type="button" className="quiet" onClick={() => setAsked('class')}>
+                Delete this class
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+    </main>
+  )
+}
