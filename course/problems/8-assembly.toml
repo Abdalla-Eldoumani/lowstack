@@ -1,5 +1,6 @@
 [[problem]]
 id = "the-larger-one"
+after = "branches"
 topic = "assembly"
 level = 1
 title = "The larger of two"
@@ -30,6 +31,7 @@ checks = [
 
 [[problem]]
 id = "without-a-sign"
+after = "branches"
 topic = "assembly"
 level = 1
 title = "Without the minus"
@@ -61,6 +63,7 @@ checks = [
 
 [[problem]]
 id = "one-to-n"
+after = "branches"
 topic = "assembly"
 level = 2
 title = "One plus two plus three"
@@ -99,6 +102,7 @@ checks = [
 
 [[problem]]
 id = "how-long-in-assembly"
+after = "walk-array"
 topic = "assembly"
 level = 2
 title = "strlen, by hand"
@@ -137,6 +141,7 @@ checks = [
 
 [[problem]]
 id = "how-many-are-odd"
+after = "walk-array"
 topic = "assembly"
 level = 3
 title = "How many are odd?"
