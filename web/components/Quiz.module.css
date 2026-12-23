@@ -1,0 +1,16 @@
+.quiz {
+  display: grid;
+  gap: var(--s4);
+  padding: var(--s4) var(--s5) var(--s5);
+  border: 2px solid var(--ink);
+  border-radius: var(--r-key);
+}
+.count {
+  color: var(--soft);
+}
+.said {
+  margin-bottom: var(--s3);
+  font-size: 1.2rem;
+  font-weight: 750;
+  font-variation-settings: 'MONO' 0, 'CASL' 1;
+}
