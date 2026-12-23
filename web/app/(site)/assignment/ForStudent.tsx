@@ -6,7 +6,7 @@ import { Editor } from '@/components/Editor'
 import { noted } from '@/components/Findings'
 import { Rich } from '@/components/Rich'
 import { api, type AssignmentView, said, when } from '@/lib/api'
-import { grade, type Report } from '@/lib/engine'
+import { type Check, grade, type Report } from '@/lib/engine'
 import { save, useSaved } from '@/lib/progress'
 import { useEngine } from '@/lib/useMachine'
 import { many } from '@/lib/words'
@@ -19,6 +19,17 @@ function unseen(all: number, passed: number | null) {
   if (passed === null) return all === 1 ? 'It runs when you hand in.' : 'They run when you hand in.'
   if (all === 1) return passed ? 'It passed.' : 'It did not pass.'
   return passed === all ? 'All of them passed.' : `${passed} of them passed.`
+}
+
+/** How the checks went just now. The list of them may be out of sight. */
+function told({ problem, results }: Report, checks: Check[]) {
+  if (problem) return `Line ${problem.line} does not make sense to the compiler yet.`
+  const all = checks.length
+  const failed = results.findIndex((r) => !r.passed)
+  if (all === 1) return failed < 0 ? 'The check passes.' : 'The check does not pass yet.'
+  if (failed < 0) return `All ${all} checks in the list pass.`
+  const good = results.filter((r) => r.passed).length
+  return `${good} of ${all} checks in the list pass. The first one that does not is “${checks[failed]?.name}”.`
 }
 
 /** What a student sees: the task, the editor, and where they stand. */
@@ -113,6 +124,7 @@ export function ForStudent({ a, again }: { a: AssignmentView; again: () => void 
             </button>
           </div>
           <p role="status">
+            {report && `${told(report, a.exercise.checks)} `}
             {same
               ? `Handed in on ${when(mine.made)}, and ${passed} of ${a.exercise.checks.length + hidden} checks pass.`
               : mine
