@@ -1,0 +1,105 @@
+id = "branches"
+title = "If and while, taken apart"
+minutes = 10
+can = "read a loop made of branches and jumps, and write one."
+after = ["load-store"]
+lang = "asm"
+
+[programs]
+halve = '''
+main:
+    li   t0, 100
+    li   a0, 0
+loop:
+    beqz t0, done
+    srli t0, t0, 1
+    addi a0, a0, 1
+    j    loop
+done:
+    ret
+'''
+bigger = '''
+main:
+    li   a0, 12
+    li   a1, 30
+    bge  a0, a1, done
+    mv   a0, a1
+done:
+    ret
+'''
+
+[[step]]
+kind = "read"
+title = "Go there if"
+text = '''
+There is no `if` down here, and no `while`. There is only this: compare two registers, and depending on the answer either go on with the next line or jump to a label.
+
+`beqz t0, done` jumps to `done` if t0 is zero. `bge a0, a1, done` jumps if a0 is greater than or equal to a1. `j loop` always jumps.
+
+To read a branch, say both cases out loud. If it is true, we go there. If not, we **fall through** to the next line.
+'''
+program = "bigger"
+at = { line = 4 }
+
+[[step]]
+kind = "predict"
+title = "Jump, or fall through?"
+text = "This is `if (a0 < a1) a0 = a1;` in assembly. Which line comes next?"
+program = "bigger"
+ask = { kind = "next", line = 4 }
+note = "The branch asks the opposite of the `if`. C says when to do something, and the branch says when to skip it. Compilers turn almost every `if` around like this."
+
+[[step]]
+kind = "predict"
+title = "Count the rounds"
+text = '''
+`srli t0, t0, 1` pushes all the bits of t0 one place to the right, which halves it and drops the rest. The loop goes on until nothing is left of 100.
+'''
+program = "halve"
+ask = { kind = "times", line = 7 }
+note = "100, 50, 25, 12, 6, 3, 1, 0. It answers how many bits you need to write a number down."
+
+[[step]]
+kind = "write"
+title = "Add them up"
+text = '''
+`sum` gets n in `a0` and should return 1 + 2 + ... + n. For 0 or less it returns 0.
+'''
+start = '''
+sum:
+
+    ret
+'''
+solution = '''
+sum:
+    li   t0, 0
+next:
+    blez a0, done
+    add  t0, t0, a0
+    addi a0, a0, -1
+    j    next
+done:
+    mv   a0, t0
+    ret
+'''
+hints = [
+    "Keep the total in `t0`, starting at 0. Then add a0, and make a0 one smaller. Go round until it is used up.",
+    "The loop needs a way out at the top: `blez a0, done` leaves when a0 is less than or equal to zero.",
+    "The answer has to be in `a0` when you return: `mv a0, t0`.",
+]
+note = "Counting down is a habit worth having here. A comparison with zero needs no second register."
+
+[step.exercise]
+lang = "asm"
+checks = [
+    { name = "sum(10) is 55", kind = "returns", call = { name = "sum", args = [10] }, value = 55 },
+    { name = "sum(1) is 1", kind = "returns", call = { name = "sum", args = [1] }, value = 1 },
+    { name = "sum(0) is 0", kind = "returns", call = { name = "sum", args = [0] }, value = 0 },
+    { name = "sum(-3) is 0", kind = "returns", call = { name = "sum", args = [-3] }, value = 0 },
+]
+
+[[step]]
+kind = "own"
+title = "About your own program"
+text = "Three questions about your loop."
+count = 3
