@@ -45,7 +45,7 @@ title = "Take it from the front"
 text = "The simplest one there is. An array, and a number that says how much of it is gone."
 program = "front"
 until = { line = 18 }
-notice = "Fast, and four lines long. But there is no way to give anything back. Games use it all the same: they throw away everything at once when a picture is finished, by setting `used` to 0."
+notice = "Fast, and four lines long. But there is no way to give anything back. Games use it anyway: they throw away everything at once when a picture is finished, by setting `used` to 0."
 
 [[step]]
 kind = "read"
