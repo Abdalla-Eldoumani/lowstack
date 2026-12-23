@@ -9,6 +9,7 @@ import type { Idea } from '@/lib/engine'
 import { LEVELS } from '@/lib/practice'
 import { save, useSaved } from '@/lib/progress'
 import { useEngine, useRun } from '@/lib/useMachine'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { Frame } from './Frame'
@@ -18,7 +19,10 @@ import { Own } from './Own'
 import { Predict } from './Predict'
 import { Strip } from './Strip'
 import { Watch } from './Watch'
-import { Write } from './Write'
+
+/** The editor is half of the code of this page, and most lessons begin with something else. */
+const load = () => import('./Write').then((m) => m.Write)
+const Write = dynamic(load)
 
 const hashStep = () => Number(window.location.hash.slice(1)) - 1
 
@@ -52,6 +56,11 @@ export function Player({ lesson, next, before, problems }: Props) {
     // Only when the lesson opens. After that the reader is in charge.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lesson.id, total])
+
+  // So that it is there before anybody gets to it.
+  useEffect(() => {
+    if (ready) void load()
+  }, [ready])
 
   const goTo = useCallback(
     (to: number) => {
