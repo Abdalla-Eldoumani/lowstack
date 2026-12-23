@@ -1,0 +1,95 @@
+id = "registers"
+title = "Thirty-two boxes and an instruction"
+minutes = 8
+can = "read simple RISC-V instructions and work out by hand what they leave in the registers."
+after = ["addresses"]
+lang = "asm"
+
+[programs]
+sums = '''
+main:
+    li   a0, 6
+    li   a1, 4
+    add  a2, a0, a1
+    sub  a1, a2, a1
+    add  a0, a1, a1
+    ret
+'''
+
+[[step]]
+kind = "read"
+title = "No variables down here"
+text = '''
+A processor cannot work on memory directly. It has a handful of boxes of its own, called **registers**, and it does its arithmetic there. A RISC-V processor has 32 of them, each 32 bits wide.
+
+You will use these: `a0` to `a7` carry values into a function, and `a0` carries the answer out. `t0` to `t6` are for scratch work.
+
+Each line is one instruction, and each instruction does one small thing. The first register is where the result goes: `add a2, a0, a1` means a2 = a0 + a1. `li` puts a number into a register.
+
+On an ARM or an Intel chip the names are different. The way of thinking is the same.
+'''
+program = "sums"
+at = { line = 2 }
+
+[[step]]
+kind = "predict"
+title = "Which one is the target?"
+text = '''
+Line 5 uses `a1` twice. Do the first four instructions in your head.
+'''
+program = "sums"
+ask = { kind = "value", line = 5 }
+note = "Both sources are read first, and only then is the result stored. That is why a register can be source and target at once."
+
+[[step]]
+kind = "watch"
+title = "All six instructions"
+text = "Run to the end. The register that changed last is marked."
+program = "sums"
+until = { line = 0 }
+notice = "`ret` goes back to whoever called `main`, and what is in `a0` becomes the result of the program. Your C programs end the same way: `return 12;` puts 12 into `a0` and then runs `ret`."
+
+[[step]]
+kind = "write"
+title = "Your first function"
+text = '''
+`score` gets two numbers, in `a0` and `a1`. It should return twice the first, plus the second, minus 5.
+
+The answer goes back in `a0`. When you press Run, the machine calls it with 10 and 3.
+'''
+start = '''
+score:
+
+    ret
+'''
+solution = '''
+score:
+    add  a0, a0, a0
+    add  a0, a0, a1
+    addi a0, a0, -5
+    ret
+'''
+hints = [
+    "Twice a number is the number plus itself.",
+    "To add a fixed number, use `addi`. There is no `subi`, so add a negative one: `addi a0, a0, -5`.",
+]
+note = "There is no `subi` in RISC-V because `addi` can already do it. The people who designed it left out everything that is not needed, and the whole basic set has only about 40 instructions."
+
+[step.exercise]
+lang = "asm"
+checks = [
+    { name = "score(10, 3) is 18", kind = "returns", call = { name = "score", args = [10, 3] }, value = 18 },
+    { name = "score(0, 0) is -5", kind = "returns", call = { name = "score", args = [0, 0] }, value = -5 },
+    { name = "score(-4, 100) is 87", kind = "returns", call = { name = "score", args = [-4, 100] }, value = 87 },
+]
+
+[[step]]
+kind = "own"
+title = "About your own program"
+text = "Two questions about your `score`."
+count = 2
+
+[[source]]
+fact = "The RV32I base set has about 40 instructions."
+from = "The RISC-V Instruction Set Manual, Volume I, chapter RV32I Base Integer Instruction Set"
+url = "https://docs.riscv.org/reference/isa/unpriv/rv32.html"
