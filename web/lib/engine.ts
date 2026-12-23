@@ -367,7 +367,6 @@ export function longest(source: string, ex: Exercise): number | null {
 }
 
 export const mark = (q: Question, given: string): Verdict => JSON.parse(wasm.mark(JSON.stringify(q), given))
-export const options = (q: Question, seed: number): string[] => JSON.parse(wasm.options(JSON.stringify(q), seed))
 
 /** A board that is switched on. It keeps nothing, so it can stay on. */
 export class Live {
