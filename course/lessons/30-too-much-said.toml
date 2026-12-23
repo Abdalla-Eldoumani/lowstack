@@ -1,0 +1,136 @@
+id = "too-much-said"
+title = "The answer that said too much"
+minutes = 9
+can = "spot a program that believes a length it was told, and explain what it gives away."
+after = ["return-address", "structs"]
+
+[programs]
+echo = '''
+#include <stdio.h>
+#include <string.h>
+
+struct memory {
+    char message[8];
+    char password[12];
+};
+
+void answer(const struct memory *m, int length) {
+    printf("%.*s\n", length, m->message);
+}
+
+int main(void) {
+    struct memory m;
+    strcpy(m.password, "kestrel41");
+    memcpy(m.message, "are you?", 8);
+    answer(&m, 8);
+    answer(&m, 17);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "read"
+title = "Are you still there?"
+text = '''
+Two computers that keep a connection open ask each other from time to time whether the other one is still there. One sends a few letters and says how many there are. The other sends the same letters back.
+
+Here is the side that answers. It gets the message, and it gets the length that came with it. `%.*s` prints a text, but no more than `length` characters of it.
+'''
+program = "echo"
+at = { line = 17 }
+
+[[step]]
+kind = "predict"
+title = "Eight letters, and a claim of seventeen"
+text = '''
+The second question also contains eight letters. But whoever sent it says that there are seventeen. What is sent back?
+'''
+program = "echo"
+ask = { kind = "prints", line = 10, time = 2 }
+note = "Nothing was broken into and nothing crashed. There is not even a trace. The program was asked a polite question and gave a very complete answer."
+
+[[step]]
+kind = "read"
+title = "This one has a name"
+text = '''
+In April 2014 it turned out that OpenSSL, the program that keeps the connections of a large part of the web secret, had been answering like this for two years. One question could bring back up to 64 kilobytes of the server's memory, and you could ask as often as you liked. Passwords were in there, and sometimes the server's own secret key.
+
+They called it Heartbleed, because the question was known as a heartbeat. The cause was a missing comparison. The repair was a handful of lines, and the important one says: if the length you claim is more than what you sent, there is no answer.
+'''
+
+[[step]]
+kind = "write"
+title = "Do not believe it"
+text = '''
+`answer` is now told both numbers: how many letters are `claimed`, and how many have really `arrived`. Send the message back only if the claim can be true. Otherwise print nothing at all.
+
+A negative claim cannot be true either.
+'''
+start = '''
+#include <stdio.h>
+#include <string.h>
+
+struct memory {
+    char message[8];
+    char password[12];
+};
+
+void answer(const struct memory *m, int claimed, int arrived) {
+    printf("%.*s\n", claimed, m->message);
+}
+
+int main(void) {
+    struct memory m;
+    strcpy(m.password, "kestrel41");
+    memcpy(m.message, "are you?", 8);
+    answer(&m, 8, 8);
+    answer(&m, 17, 8);
+    answer(&m, 3, 8);
+    answer(&m, -1, 8);
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+#include <string.h>
+
+struct memory {
+    char message[8];
+    char password[12];
+};
+
+void answer(const struct memory *m, int claimed, int arrived) {
+    if (claimed < 0 || claimed > arrived) {
+        return;
+    }
+    printf("%.*s\n", claimed, m->message);
+}
+
+int main(void) {
+    struct memory m;
+    strcpy(m.password, "kestrel41");
+    memcpy(m.message, "are you?", 8);
+    answer(&m, 8, 8);
+    answer(&m, 17, 8);
+    answer(&m, 3, 8);
+    answer(&m, -1, 8);
+    return 0;
+}
+'''
+hints = [
+    "Compare the two numbers before anything is printed, and `return` if they do not fit together.",
+    "There are two ways to be wrong: more than has arrived, and less than nothing.",
+]
+note = "Every number that comes from outside is a claim. A length, an index, a price, a date. Checking claims where they enter is most of what secure programming is."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "Two answers, and nothing more", kind = "prints", text = "are you?\nare" },
+    { name = "The password is never read", kind = "clean" },
+]
+
+[[source]]
+fact = "Heartbleed: a missing bounds check in OpenSSL 1.0.1 to 1.0.1f, up to 64 kilobytes per request, repaired on 7 April 2014."
+from = "OpenSSL Security Advisory, 7 April 2014, CVE-2014-0160"
+url = "https://openssl-library.org/news/secadv/20140407.txt"
