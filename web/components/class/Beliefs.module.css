@@ -11,13 +11,6 @@
   gap: var(--s1);
   max-width: 44rem;
 }
-.ideas q {
-  font-size: 1.15rem;
-  font-weight: 720;
-  font-variation-settings:
-    'MONO' 0,
-    'CASL' 1;
-}
 .boxes {
   display: flex;
   flex-wrap: wrap;
