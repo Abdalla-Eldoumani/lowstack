@@ -1,0 +1,42 @@
+.ideas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr));
+  gap: var(--s5) var(--s7);
+  padding: 0;
+  list-style: none;
+}
+.ideas li {
+  display: grid;
+  align-content: start;
+  gap: var(--s1);
+  max-width: 44rem;
+}
+.ideas q {
+  font-size: 1.15rem;
+  font-weight: 720;
+  font-variation-settings:
+    'MONO' 0,
+    'CASL' 1;
+}
+.boxes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding-block: 0.25rem;
+}
+.boxes i {
+  width: 0.85rem;
+  height: 0.85rem;
+  border: 1.5px solid var(--ink);
+}
+.boxes .on {
+  background: var(--ink);
+}
+.many {
+  gap: 2px;
+}
+.many i {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-width: 1px;
+}
