@@ -2,6 +2,7 @@ id = "registers"
 title = "Thirty-two boxes and an instruction"
 minutes = 8
 can = "read simple RISC-V instructions and work out by hand what they leave in the registers."
+terms = ["RISC-V", "instructions", "addi", "registers"]
 ideas = ["sub-backwards"]
 after = ["addresses"]
 lang = "asm"
