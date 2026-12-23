@@ -17,11 +17,13 @@ export interface Saved {
   /** Wrong ideas that have shown up in an answer, and how it went since. */
   ideas: Record<string, Memo>
   drills: Record<string, Memo>
+  /** Small problems, and when they were solved. */
+  solved: Record<string, number>
   code: Record<string, string>
 }
 
 const KEY = 'lowstack'
-const EMPTY: Saved = { lessons: {}, ideas: {}, drills: {}, code: {} }
+const EMPTY: Saved = { lessons: {}, ideas: {}, drills: {}, solved: {}, code: {} }
 export const DAY = 86_400_000
 
 let saved: Saved | null = null
