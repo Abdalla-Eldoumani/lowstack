@@ -505,7 +505,14 @@ impl Run {
 
     // ---- memory, through the checks
 
+    /// The library is not made of instructions here, so each byte it touches counts as one.
+    fn charge(&mut self, bytes: u32) {
+        self.time += bytes as u64;
+        self.micros += bytes as u64;
+    }
+
     fn byte(&mut self, at: u32, obj: u32) -> Res<u8> {
+        self.charge(1);
         self.check(at, 1, false, obj, NO_BASE, Meta::default())?;
         Ok(self.peek(at, 1) as u8)
     }
@@ -577,6 +584,7 @@ impl Run {
     }
 
     fn check_each(&mut self, at: u32, n: u32, write: bool, obj: u32, end: Option<u32>) -> Res<()> {
+        self.charge(n);
         let mut said = self.findings.len();
         for k in 0..n {
             let p = at.wrapping_add(k);
