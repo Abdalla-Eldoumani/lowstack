@@ -2,6 +2,7 @@ id = "who-runs-next"
 title = "The important one has to wait"
 minutes = 14
 can = "write the part of an operating system that decides which program runs next, and avoid a trap that nearly cost a mission to Mars."
+terms = ["scheduler", "operating system", "priority inversion", "priority inheritance", "real-time"]
 after = ["structs", "arrays"]
 
 [programs]
