@@ -1,0 +1,104 @@
+id = "one-line-at-a-time"
+title = "One line at a time"
+minutes = 6
+can = "read a program as a list of small changes, and say what every variable holds at any point in it."
+
+[programs]
+cups = '''
+#include <stdio.h>
+
+int main(void) {
+    int cups = 4;
+    int spare = cups;
+    cups = cups + 2;
+    printf("%d %d\n", cups, spare);
+    return 0;
+}
+'''
+trade = '''
+#include <stdio.h>
+
+int main(void) {
+    int left = 3;
+    int right = 7;
+    left = right;
+    right = left;
+    printf("%d %d\n", left, right);
+    return 0;
+}
+'''
+
+[[step]]
+kind = "watch"
+title = "Watch it run"
+text = '''
+A program changes one thing, then the next, then the next. Nothing else is going on.
+
+Press **Step** to run one line. The panel beside the code shows what every variable holds at that moment, and the sentence under it says what just changed. You can also go back.
+'''
+program = "cups"
+until = { line = 0 }
+notice = "`spare` stayed at 4 while `cups` went to 6. Line 5 copied the value that was in `cups` at the time, and that was the end of the connection between them."
+
+[[step]]
+kind = "predict"
+title = "Your turn to be the machine"
+text = '''
+This program is meant to swap two numbers. Read it the way the machine does: one line, one change.
+'''
+program = "trade"
+ask = { kind = "prints", line = 8 }
+note = "By the time line 7 runs, the 3 is gone. Line 6 wrote over it, and nothing had kept a copy."
+
+[[step]]
+kind = "write"
+title = "Save the 3"
+text = '''
+Change the program so that it really swaps the two, and prints `7 3`.
+
+Someone has to hold on to the 3 before line 6 overwrites it.
+'''
+start = '''
+#include <stdio.h>
+
+int main(void) {
+    int left = 3;
+    int right = 7;
+    left = right;
+    right = left;
+    printf("%d %d\n", left, right);
+    return 0;
+}
+'''
+solution = '''
+#include <stdio.h>
+
+int main(void) {
+    int left = 3;
+    int right = 7;
+    int kept = left;
+    left = right;
+    right = kept;
+    printf("%d %d\n", left, right);
+    return 0;
+}
+'''
+hints = [
+    "You need a third variable. Give it its value before anything is overwritten.",
+    "`int kept = left;` has to come before `left = right;`.",
+    "At the end, `right` should get its value from the variable that kept the 3.",
+]
+note = "Every swap you will ever write has this shape: keep one, overwrite it, then use what you kept."
+
+[step.exercise]
+lang = "c"
+checks = [
+    { name = "It prints 7 3", kind = "prints", text = "7 3" },
+    { name = "It still has both variables", kind = "uses", word = "right" },
+]
+
+[[step]]
+kind = "own"
+title = "About your own program"
+text = "Two questions about the code you just wrote. The answers come from running it."
+count = 2
