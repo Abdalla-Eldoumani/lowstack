@@ -1,16 +1,16 @@
 [[unit]]
 id = "control"
 title = "Which line runs next"
-intro = "Conditions, `switch` and loops, and the places where C does something other than what it seems to say."
+intro = "A program is a list of small changes. Start there, then come conditions, `switch` and loops, and the places where C does something other than what it seems to say."
 ground = true
-lessons = ["conditions", "switch", "stop-early"]
+lessons = ["one-line-at-a-time", "conditions", "switch"]
 
 [[unit]]
 id = "memory"
 title = "Memory you can point at"
 intro = "Where variables live, what a pointer holds, and why a function sometimes cannot change what you gave it."
 ground = true
-lessons = ["one-line-at-a-time", "addresses", "pointers", "swap", "arrays", "pointer-steps", "past-the-end", "strings", "same-text", "walk-text", "grid", "structs"]
+lessons = ["addresses", "pointers", "swap", "arrays", "pointer-steps", "past-the-end", "stop-early", "strings", "same-text", "walk-text", "grid", "structs"]
 
 [[unit]]
 id = "lifetime"
@@ -28,7 +28,7 @@ lessons = ["bits", "fields", "small-numbers", "fractions", "fixed-point", "byte-
 
 [[unit]]
 id = "assembly"
-title = "The processor's own language"
+title = "The processor’s own language"
 intro = "RISC-V assembly, from the first instruction to functions that keep their promises, and then your own C turned into it."
 ground = true
 lessons = ["registers", "load-store", "branches", "walk-array", "calls", "keep-promises", "from-c"]
