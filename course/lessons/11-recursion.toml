@@ -2,6 +2,7 @@ id = "recursion"
 title = "Every call has its own copy"
 minutes = 8
 can = "follow a function that calls itself, and say what each waiting call is holding."
+ideas = ["starts-over", "one-call-only"]
 after = ["frames"]
 
 [programs]
