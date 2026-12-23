@@ -15,6 +15,7 @@ const config: NextConfig = {
     BASE_PATH: basePath,
     // Where the server answers. Empty means that this copy of the site has none.
     API: process.env.API ?? '',
+    CONTACT: process.env.CONTACT ?? '',
   },
 }
 
