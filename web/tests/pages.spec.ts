@@ -73,6 +73,21 @@ test('somebody can draw on the board of the front page, with a mouse, with keys 
   await accessible(page)
 })
 
+test('the timeline is drawn where it belongs and does not slide there', async ({ page }) => {
+  await page.addInitScript(() => {
+    const slid: string[] = []
+    Object.assign(window, { slid })
+    addEventListener('transitionrun', (e) => (e.target as Element).closest('[aria-label=Timeline]') && slid.push(e.propertyName), true)
+  })
+  for (const path of ['/', '/learn/one-line-at-a-time/', '/learn/swap/#2']) {
+    await page.goto('about:blank')
+    await page.goto(path)
+    await expect(page.getByRole('group', { name: 'Timeline' })).toContainText('main')
+    await page.waitForTimeout(300)
+    expect(await page.evaluate(() => (window as unknown as { slid: string[] }).slid), path).toEqual([])
+  }
+})
+
 test('every link leads somewhere', async ({ page }) => {
   const seen = new Set<string>()
   const todo = [...pages]
