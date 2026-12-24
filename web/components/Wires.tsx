@@ -99,7 +99,7 @@ export function Wires({ machine, step, go, wire, wait }: Props) {
   const total = machine.overview.steps
   const box = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState(0)
-  const keys = useScrolls(box)
+  const keys = useScrolls(box, room > 0)
 
   useLayoutEffect(() => {
     const el = box.current
@@ -219,6 +219,9 @@ export function Wires({ machine, step, go, wire, wait }: Props) {
         )}
     </svg>
   )
+
+  // Drawn before its width is known, the timeline would slide into place in front of everybody.
+  if (!room) return <div className={css.box} ref={box} />
 
   return (
     <div className={css.box} ref={box} role="group" aria-label="Timeline" {...keys}>
