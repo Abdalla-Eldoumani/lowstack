@@ -3,7 +3,7 @@
 import { type RefObject, useEffect, useState } from 'react'
 
 /** Whether something is too large for its box. If so, the box has to take the keyboard, or only a mouse can reach the rest. */
-export function useScrolls(box: RefObject<HTMLElement | null>): { tabIndex?: 0 } {
+export function useScrolls(box: RefObject<HTMLElement | null>, drawn = true): { tabIndex?: 0 } {
   const [scrolls, setScrolls] = useState(false)
   useEffect(() => {
     const el = box.current
@@ -13,6 +13,6 @@ export function useScrolls(box: RefObject<HTMLElement | null>): { tabIndex?: 0 }
     watch.observe(el)
     for (const child of el.children) watch.observe(child)
     return () => watch.disconnect()
-  }, [box])
+  }, [box, drawn])
   return scrolls ? { tabIndex: 0 } : {}
 }
